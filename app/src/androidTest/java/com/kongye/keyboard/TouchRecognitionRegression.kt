@@ -89,6 +89,21 @@ object TouchRecognitionRegression {
                 event(6 or (1 shl 8),listOf(Point(11,b.rect.centerX(),b.rect.centerY()),Point(7,a.rect.centerX(),a.rect.centerY())))
                 event(1,listOf(Point(11,b.rect.centerX(),b.rect.centerY())))
                 check(received==listOf("a","s")) {"Pointer ID/index confused: $received"}
+                val third=letters.first {it.letters=="d"}
+                // Lift/tap the second finger again while the first stays down.
+                // Android may reuse its pointer ID before queued letters commit.
+                repeat(40) {
+                    received.clear()
+                    event(0,listOf(Point(7,a.rect.centerX(),a.rect.centerY())))
+                    event(5 or (1 shl 8),listOf(Point(7,a.rect.centerX(),a.rect.centerY()),Point(11,b.rect.centerX(),b.rect.centerY())))
+                    event(6 or (1 shl 8),listOf(Point(7,a.rect.centerX(),a.rect.centerY()),Point(11,b.rect.centerX(),b.rect.centerY())))
+                    event(5 or (1 shl 8),listOf(Point(7,a.rect.centerX(),a.rect.centerY()),Point(11,third.rect.centerX(),third.rect.centerY())))
+                    event(6 or (1 shl 8),listOf(Point(7,a.rect.centerX(),a.rect.centerY()),Point(11,third.rect.centerX(),third.rect.centerY())))
+                    event(1,listOf(Point(7,a.rect.centerX(),a.rect.centerY())))
+                    check(received==listOf("a","s","d")) {"Reused pointer ID lost queued letters: $received"}
+                }
+                report.put("reusedPointerBursts",40).put("reusedPointerLetters",120)
+                received.clear()
                 received.clear()
                 event(0,listOf(Point(7,a.rect.centerX(),a.rect.centerY())))
                 event(2,listOf(Point(7,b.rect.centerX(),b.rect.centerY())))
@@ -119,6 +134,9 @@ object TouchRecognitionRegression {
                     output.put(JSONObject().put("kind","gap").put("between",left.label+"/"+right.label).put("x",x).put("y",y)
                         .put("selected",found.key?.label ?: "rejected").put("reason",found.reason))
                 }
+                val upper=letters.first {it.letters=="q"};val lower=letters.first {it.letters=="a"}
+                val rowGapY=(upper.rect.bottom+lower.rect.top)/2
+                check(resolve(lower.rect.centerX(),rowGapY).key!=null) {"Inter-row gap swallowed a tap"}
                 val model=TouchCalibration(ctx);model.clear()
                 val now=System.currentTimeMillis();repeat(8){model.record("fixture","a",.12f,-.08f,now)}
                 check(model.bias("fixture","a",now).count==0f) // disabled model ignores saved values

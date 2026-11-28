@@ -87,6 +87,9 @@
 -keep class com.kongye.keyboard.MarkdownTextView { *; }
 -keep class com.kongye.keyboard.FlickPreviewView { *; }
 -keep class com.kongye.keyboard.CandidateBar** { *; }
+-keep class com.kongye.keyboard.CellGridView { *; }
+-keep class com.kongye.keyboard.EmojiPanel { *; }
+-keep class com.kongye.keyboard.EmojiData { *; }
 -keep class com.kongye.keyboard.VaultPanel { *; }
 -keep class com.kongye.keyboard.VaultSaveBar { *; }
 -keep class com.kongye.keyboard.NativeMotion { *; }

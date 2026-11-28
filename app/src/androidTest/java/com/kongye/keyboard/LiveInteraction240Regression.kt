@@ -50,6 +50,31 @@ object LiveInteraction240Regression {
             event(1,inputBounds.centerX().toFloat(),inputBounds.centerY().toFloat(),focusTime)
             waitFor("keyboard window") {ui {keyboard()!=null}}
             val k=ui {keyboard()!!};val ime=k.listener as KongyeIME
+            clear()
+            val rawField=KongyeIME::class.java.getDeclaredField("seq").apply {isAccessible=true}
+            val rowsField=KeyboardView::class.java.getDeclaredField("rows").apply {isAccessible=true}
+            var expectedTouch=""
+            for(group in "nihaowomen".repeat(3).chunked(3)) {
+                ui {
+                    val rows=rowsField.get(k) as List<*>
+                    val points=rows.filterIsInstance<Row>().flatMap {it.keys}.associate {it.letters to PointF(it.rect.centerX(),it.rect.centerY())}
+                    fun send(action:Int,letters:List<Char>) {
+                        val now=SystemClock.uptimeMillis()
+                        val props=letters.mapIndexed {index,_->MotionEvent.PointerProperties().apply {id=if(index==0)7 else 11;toolType=MotionEvent.TOOL_TYPE_FINGER}}.toTypedArray()
+                        val coords=letters.map {ch->MotionEvent.PointerCoords().apply {val point=points.getValue(ch.toString());x=point.x;y=point.y;pressure=1f;size=.1f}}.toTypedArray()
+                        val e=MotionEvent.obtain(now,now,action,letters.size,props,coords,0,0,1f,1f,0,0,android.view.InputDevice.SOURCE_TOUCHSCREEN,0)
+                        try{k.onTouchEvent(e)}finally{e.recycle()}
+                    }
+                    send(0,listOf(group[0]))
+                    for(ch in group.drop(1)) {
+                        send(5 or (1 shl 8),listOf(group[0],ch));send(6 or (1 shl 8),listOf(group[0],ch))
+                    }
+                    send(1,listOf(group[0]))
+                    expectedTouch+=group
+                    check((rawField.get(ime) as List<*>).joinToString("")==expectedTouch) {"Live touch lost/reordered letters: expected=$expectedTouch actual=${rawField.get(ime)}"}
+                }
+            }
+            report("Real IME touch input retained all 30 letters with reused pointer IDs and composing refreshes")
             fun type(raw:String) {for(ch in raw){ui {ime.onKey(Key(Kind.LETTER,ch.toString()))};if(!pinyinOnly)Thread.sleep(20)}}
             val raw="woxiwangmingtiandajiakeyiyiqiqugongyuanwanranhouzaizheliyiqichidunfan"
             clear();type(raw)

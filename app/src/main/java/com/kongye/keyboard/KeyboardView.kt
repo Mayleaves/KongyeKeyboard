@@ -673,6 +673,9 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private val presses = LinkedHashMap<Int, Press>()
+    // Pointer IDs can be reused before an earlier finger lifts. Completed
+    // letters must remain in DOWN order independently of the active ID map.
+    private val orderedLetters = ArrayList<Press>()
     private var longTask: Runnable? = null
     private var repeatTask: Runnable? = null
     /** 删除键松手后的平滑回弹动画 */
@@ -702,6 +705,7 @@ class KeyboardView(context: Context) : View(context) {
         longTask = null
         repeatTask = retainRepeat
         presses.clear()
+        orderedLetters.clear()
         syncPopupOverlay()
         if (cursorMode && !externalCursorMode) {
             cursorMode = false
@@ -728,6 +732,7 @@ class KeyboardView(context: Context) : View(context) {
                 val p = Press(e.getPointerId(i), k, e.getX(i), e.getY(i))
                 p.sample=sample;p.decision=decision;p.calibration=calibrationTarget
                 presses[p.id] = p
+                if(k.kind in listOf(Kind.LETTER,Kind.CHAR,Kind.SEP))orderedLetters.add(p)
                 down(p)
             }
             MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) {
@@ -749,14 +754,14 @@ class KeyboardView(context: Context) : View(context) {
                 if(it.key.kind !in listOf(Kind.LETTER,Kind.CHAR,Kind.SEP))release(it,!it.cancelled)
                 flushCompletedPresses()
             }
-            MotionEvent.ACTION_CANCEL -> presses.values.toList().forEach { release(it, false) }
+            MotionEvent.ACTION_CANCEL -> (orderedLetters+presses.values).distinct().forEach { release(it, false) }
         }
         return true
     }
 
     private fun flushCompletedPresses() {
         while(true) {
-            val p=presses.values.firstOrNull {it.key.kind in listOf(Kind.LETTER,Kind.CHAR,Kind.SEP)} ?: return
+            val p=orderedLetters.firstOrNull() ?: return
             if(!p.completed)return
             release(p,!p.cancelled)
         }
@@ -982,7 +987,8 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun release(p: Press, fire: Boolean) {
-        presses.remove(p.id)
+        if(presses[p.id]===p)presses.remove(p.id)
+        orderedLetters.remove(p)
         syncPopupOverlay()
         longTask?.let { handler.removeCallbacks(it) }
         longTask = null

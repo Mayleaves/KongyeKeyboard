@@ -1488,6 +1488,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     private fun renderBar() {
+        bar.floatingToolActive=floating
         if (root == null) return
         keyboard.touchContext=if(!passwordField && sink==Sink.NONE)seq.joinToString("") else ""
         renderFullHandBar()

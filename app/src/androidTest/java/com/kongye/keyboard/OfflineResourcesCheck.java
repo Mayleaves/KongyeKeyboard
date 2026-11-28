@@ -62,6 +62,7 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("handwriting-components".equals(mode)) {HandwritingComponentRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-touch".equals(mode)) {HandwritingTouchRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("touch-recognition".equals(mode)) {TouchRecognitionRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("keyboard-panels".equals(mode)) {KeyboardPanelRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("home-search-back".equals(mode)) {HomeSearchBackRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("settings-navigation".equals(mode)) {SettingsNavigationRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("input-coverage".equals(mode)) {InputCoverageRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
@@ -89,6 +90,7 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("correction-live".equals(mode)) {CorrectionLiveRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fuzzy-switches".equals(mode)) {FuzzySwitchRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("correction-switches".equals(mode)) {CorrectionSwitchRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("correction-matrix".equals(mode)) {CorrectionMatrixRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("paired-symbols".equals(mode)) {PairedSymbolsRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("clip-suggestion".equals(mode)) {ClipSuggestionRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("backup-resources".equals(mode)) {BackupResourceRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}

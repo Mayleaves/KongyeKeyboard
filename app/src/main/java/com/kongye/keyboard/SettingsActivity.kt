@@ -148,9 +148,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
-import kotlinx.coroutines.flow.first
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -528,9 +525,6 @@ class SettingsActivity : ComponentActivity() {
         val mainScroll = rememberScrollState()
         val scope=rememberCoroutineScope()
         val pageStateHolder=rememberSaveableStateHolder()
-        val imeInsets=WindowInsets.ime
-        val density=LocalDensity.current
-        var pendingNavigation by remember {mutableStateOf<Page?>(null)}
 
         fun enterPage(target: Page) {
             if (target != page) {
@@ -544,25 +538,14 @@ class SettingsActivity : ComponentActivity() {
         }
 
         fun navigateTo(target: Page) {
-            // A focused search must stop relocating the outgoing scroll column.
-            // Let the IME finish resizing that page before sliding in its child.
+            // Stop search relocation and begin the horizontal transition in this
+            // click. The transition has no size interpolation as IME insets change.
             focusManager.clearFocus(force=true)
             keyboardController?.hide()
-            if(imeInsets.getBottom(density)>0)pendingNavigation=target
-            else {pendingNavigation=null;enterPage(target)}
-        }
-
-        LaunchedEffect(pendingNavigation) {
-            val target=pendingNavigation ?: return@LaunchedEffect
-            snapshotFlow {imeInsets.getBottom(density)}.first {it==0}
-            // Commit after the final inset has been laid out, not in the same frame.
-            withFrameNanos { }
             enterPage(target)
-            pendingNavigation=null
         }
 
         fun navigateBack() {
-            pendingNavigation=null
             backward=true
             noticeFocus.value=null
             page = if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex) else Page.MAIN
@@ -573,7 +556,6 @@ class SettingsActivity : ComponentActivity() {
         BackHandler(enabled = page != Page.MAIN) { navigateBack() }
         HomeSearchBackHandler(page==Page.MAIN && mainQuery.isNotEmpty() && !showSplash &&
             !overlayShown.value && !updateDialogVisible.value) {
-            pendingNavigation=null
             focusManager.clearFocus(force=true)
             keyboardController?.hide()
             mainQuery=""

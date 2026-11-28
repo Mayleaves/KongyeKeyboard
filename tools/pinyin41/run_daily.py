@@ -23,9 +23,9 @@ PACKAGE = 'com.kongye.keyboard'
 RUNNER = PACKAGE+'.test/'+PACKAGE+'.OfflineResourcesCheck'
 # Learning/UI suites use isolated fixtures or restore backups, but should be run
 # against a dedicated emulator rather than interrupting a person's phone.
-EXTRA_MODES = {'pinyin-adversarial', 'pinyin-400', 'fuzzy-switches', 'correction-switches', 'learning-400',
+EXTRA_MODES = {'pinyin-adversarial', 'pinyin-400', 'fuzzy-switches', 'correction-switches', 'correction-matrix', 'learning-400',
                'pinyin-live-400', 'floating-layout-400', 'floating-layout-live-400',
-               'layout-400', 'orientation-keyboard', 'settings-preview', 'settings-navigation', 'punctuation-flicks',
+               'layout-400', 'orientation-keyboard', 'settings-preview', 'settings-navigation', 'keyboard-panels', 'punctuation-flicks',
                'typing-stats', 'stats-report-ui', 'input-coverage', 'candidate-pinyin-selection', 'candidate-mode', 'partial-delete', 'handwriting-touch','touch-recognition','live-240'}
 PHONE_SAFE = {'pinyin-adversarial', 'pinyin-400', 'correction-switches', 'layout-400'}
 
@@ -144,9 +144,9 @@ def main():
                 token=uuid.uuid4().hex
                 code,text=execute([ADB,'-s',args.serial,'shell','am','instrument','-w','-e','mode',mode,'-e','runToken',token,RUNNER],folder/f'{mode}.log')
                 record={'name':mode,'kind':'regression','passed':success(code,text)}
-                if mode=='fuzzy-switches':
+                if mode in {'fuzzy-switches','correction-matrix'}:
                     target=folder/f'{mode}.json'
-                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/fuzzy-switches/results.json',target],folder/f'pull-{mode}.log')
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():
                         data=json.loads(target.read_text('utf8'))
                         fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
@@ -156,8 +156,8 @@ def main():
                         total=[c['totalMs'] for c in data['cases'] if isinstance(c.get('totalMs'),(int,float))]
                         record.update(firstBatchP50Ms=percentile(first,.5),firstBatchP95Ms=percentile(first,.95),totalP95Ms=percentile(total,.95))
                         record['passed'] &= fresh and not data['failures'] and data['settingsPreserved'] and data['personalDataPreserved']
-                        if not fresh:record['error']='Stale, incomplete or mismatched fuzzy-switch report'
-                    else:record.update(passed=False,error='No fuzzy-switch device report')
+                        if not fresh:record['error']='Stale, incomplete or mismatched report: '+mode
+                    else:record.update(passed=False,error='No device report: '+mode)
                 summary['runs'].append(record);save()
             summary['status']='PASSED' if all(r.get('passed',True) for r in summary['runs']) else 'FAILED'
             if any(r.get('status')=='SKIPPED' for r in summary['runs']) and summary['status']=='PASSED': summary['status']='PARTIAL'

@@ -67,6 +67,8 @@ class CandidateBar(context: Context) : View(context) {
     private var widths = FloatArray(0)
     private var tools: List<String> = emptyList()
     private var activeTool: String? = null
+    var floatingToolActive=false
+        set(value) {if(field!=value){field=value;invalidate()}}
     private var message = ""
     private var clipSuggest = ""
     private var clipPressedZone = 0 // 1: 粘贴胶囊, 2: 分词, 3: 关闭
@@ -291,7 +293,7 @@ class CandidateBar(context: Context) : View(context) {
         for ((i, t) in tools.withIndex()) {
             val cx = p + slot * i + slot / 2
             var tint = skin.barFg
-            if (t == activeTool) {
+            if (t == activeTool || t=="float" && floatingToolActive) {
                 fill.color = if (skin.toolHiBg != 0) skin.toolHiBg else skin.modBg
                 rect.set(cx - 22 * d, cy - 15 * d, cx + 22 * d, cy + 15 * d)
                 c.drawRoundRect(rect, 15 * d, 15 * d, fill)

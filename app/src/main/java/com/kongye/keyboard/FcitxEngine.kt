@@ -195,8 +195,16 @@ object FcitxEngine {
             val exact=first?.n==count && reading==raw
             val nativeRepair=first?.n==count && reading.length==raw.length && reading!=raw && SpellingAssist.wordCost(raw,first.py.orEmpty())<=15
             val matchedMixed=first!=null && first.n==count && !first.correction && mixed.any {it.n==count && it.w==first.w}
-            val variants=if(first?.abbr==true || matchedMixed || nativeRepair || exact && raw.length>6 && displayParts.size>=3 && displayParts.all { Lexicon.isCompleteSyllable(it) })emptyList()
-                else SpellingAssist.repairs(raw,current)
+            val protectedPhrase=first?.abbr==true || matchedMixed || nativeRepair ||
+                exact && raw.length>6 && displayParts.size>=3 && displayParts.all { Lexicon.isCompleteSyllable(it) }
+            // Keep the original phrase first, but don't let its valid initials
+            // suppress every optional neighboring-key spelling. Probe only the
+            // unresolved interior boundary, within a fixed alternative budget.
+            val boundary=if(SpellingAssist.correctionFlags and 1!=0 && (first?.abbr==true || matchedMixed))
+                SpellingAssist.sentenceVariants(raw,displayParts,current).take(4) else emptyList()
+            val extra=if(SpellingAssist.correctionFlags and 4!=0 && raw.length in 4..32 &&
+                raw.all {it in 'a'..'z'} && raw.last()==raw[raw.lastIndex-1])listOf(raw.dropLast(1)) else emptyList()
+            val variants=(extra+boundary+if(protectedPhrase)emptyList() else SpellingAssist.repairs(raw,current)).distinct().take(12)
             for(variant in variants) {
                 if(!current()) throw java.util.concurrent.CancellationException()
                 prepare(variant,current)

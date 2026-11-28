@@ -104,6 +104,7 @@ class CellGridView(context: Context) : View(context) {
     var fg = Color.BLACK
     var downBg = Color.LTGRAY
     var onPick: ((Int) -> Unit)? = null
+    var adaptiveText = false
 
     private val d = resources.displayMetrics.density
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
@@ -113,35 +114,50 @@ class CellGridView(context: Context) : View(context) {
     private var pressed = -1
     private var dx = 0f
     private var dy = 0f
+    private val cells = ArrayList<RectF>()
+
+    private fun sizeFor(s:String)=if(adaptiveText&&EmojiData.isKaomoji(s))15f else textSize
+    private fun layoutCells(w:Int) {
+        cells.clear()
+        val cw=w.toFloat()/columns.coerceAtLeast(1);val ch=cellH*d
+        var row=0;var col=0
+        for(s in items) {
+            text.textSize=sizeFor(s)*d
+            val span=if(adaptiveText&&cw>0)ceil((text.measureText(s)+12*d)/cw).toInt().coerceIn(1,columns) else 1
+            if(col+span>columns){row++;col=0}
+            cells.add(RectF(col*cw,row*ch+3*d,(col+span)*cw,(row+1)*ch+3*d))
+            col+=span
+        }
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val rows = ceil(items.size / columns.toFloat()).toInt()
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (rows * cellH * d + 6 * d).toInt())
+        val w=MeasureSpec.getSize(widthMeasureSpec)
+        layoutCells(w)
+        setMeasuredDimension(w,((cells.lastOrNull()?.bottom ?: 3*d)+3*d).toInt())
     }
 
     override fun onDraw(c: Canvas) {
-        val cw = width / columns.toFloat()
-        val ch = cellH * d
-        text.textSize = textSize * d
         text.color = fg
-        val fm = text.fontMetrics
         for ((i, s) in items.withIndex()) {
-            val x = (i % columns) * cw
-            val y = (i / columns) * ch + 3 * d
+            val box=cells.getOrNull(i) ?: continue
+            text.textSize=sizeFor(s)*d
+            val room=(box.width()-10*d).coerceAtLeast(1f)
+            val measured=text.measureText(s)
+            if(measured>room)text.textSize*=room/measured
+            val fm=text.fontMetrics
             if (i == pressed) {
                 fill.color = downBg
-                rect.set(x + 2 * d, y + 2 * d, x + cw - 2 * d, y + ch - 2 * d)
+                rect.set(box.left+2*d,box.top+2*d,box.right-2*d,box.bottom-2*d)
                 c.drawRoundRect(rect, 10 * d, 10 * d, fill)
             }
-            c.drawText(s, x + cw / 2, y + ch / 2 - (fm.ascent + fm.descent) / 2, text)
+            c.save();c.clipRect(box)
+            c.drawText(s,box.centerX(),box.centerY()-(fm.ascent+fm.descent)/2,text)
+            c.restore()
         }
     }
 
     private fun indexAt(x: Float, y: Float): Int {
-        val col = (x / (width / columns.toFloat())).toInt()
-        val row = ((y - 3 * d) / (cellH * d)).toInt()
-        val i = row * columns + col
-        return if (col in 0 until columns && row >= 0 && i < items.size) i else -1
+        return cells.indexOfFirst {it.contains(x,y)}
     }
 
     /** 长按（收藏） */

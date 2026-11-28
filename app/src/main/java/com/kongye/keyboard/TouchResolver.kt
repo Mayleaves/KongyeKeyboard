@@ -27,7 +27,7 @@ object TouchResolver {
             if(k.rect.width()<=0 || k.rect.height()<=0)return@mapNotNull null
             // Bounded extensions fill narrow key gaps without making indented row
             // margins or the split-keyboard gap behave as oversized letter keys.
-            val expand=if(separator(k))0f else when(k.kind){Kind.SPACE,Kind.DEL,Kind.ENTER->6f;else->3f}*density
+            val expand=if(separator(k))0f else 6f*density
             val allowed=RectF(k.rect).apply {inset(-expand,-expand)}
             if(separator(k))allowed.inset(2*density,2*density)
             if(separator(k) && !allowed.contains(s.x,s.y))return@mapNotNull null

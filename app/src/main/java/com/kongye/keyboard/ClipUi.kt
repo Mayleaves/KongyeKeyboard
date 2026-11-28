@@ -56,7 +56,7 @@ object EmojiData {
         else -> THINGS.split(' ')
     }
 
-    fun isKaomoji(s: String) = s.length > 3
+    fun isKaomoji(s: String) = s.length>3 && s.codePoints().noneMatch {it in 0x1F000..0x1FAFF || it==0x200D || it==0xFE0F}
 }
 
 /** 表情面板：Emoji / 颜文字 / 收藏；支持左右滑动切换大类，长按任意一个收藏或取消收藏 */
@@ -103,14 +103,15 @@ class EmojiPanel(
     fun updateFavs(newFavs: List<String>) { favs = newFavs; if (main == 2) render() }
 
     private fun page(index: Int): View {
-        val isKao = main == 1 || main == 2 && favs.any { EmojiData.isKaomoji(it) }
+        val isKao = main == 1
         val data = when (main) {
             0 -> EmojiData.emojiTab(index, recent)
             1 -> Kaomoji.CATS[index].second
             else -> favs
         }
         val grid = CellGridView(context).apply {
-            columns = if (isKao) 3 else 8; textSize = if (isKao) 15f else 26f
+            adaptiveText = true
+            columns = if (isKao) 3 else 8; textSize = 26f
             cellH = if (isKao) 50f else 46f; fg = skin.candFg; downBg = skin.keyDown
             items = data
             onPick = { i -> data.getOrNull(i)?.let(onEmoji) }
