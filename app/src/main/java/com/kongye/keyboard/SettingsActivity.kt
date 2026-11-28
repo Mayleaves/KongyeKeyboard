@@ -398,7 +398,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun openUpdateDialog() {
         updateDialogVisible.value=true
-        if(release.value==null && AppUpdate.installation.value==AppUpdate.Installation.Idle)checkUpdate(false)
+        if(AppUpdate.installation.value==AppUpdate.Installation.Idle)checkUpdate(false)
     }
 
     private fun downloadUpdate(rel:UpdateChecker.Release) {
@@ -2960,9 +2960,23 @@ class SettingsActivity : ComponentActivity() {
                 BasicText("检查更新",style=TextStyle(color=pal.ink,fontSize=15.sp,fontWeight=FontWeight.Medium))
                 BasicText(if(newer)"发现新版本 "+tag else sub,style=TextStyle(color=if(newer)pal.accent else pal.text2,fontSize=12.sp,lineHeight=17.sp),modifier=Modifier.padding(top=4.dp))
             }
-            if(newer)Box(Modifier.size(7.dp).clip(CircleShape).background(pal.accent))
-            else Image(painterResource(R.drawable.ic_refresh),null,Modifier.size(18.dp),colorFilter=ColorFilter.tint(pal.text2))
+            if(newer && !checkingUpdate)Box(Modifier.size(7.dp).clip(CircleShape).background(pal.accent))
+            else UpdateCheckIcon(pal,18.dp)
         }
+    }
+
+    @Composable
+    private fun UpdateCheckIcon(pal:Pal,size:Dp) {
+        val rotation=if(checkingUpdate) {
+            val transition=rememberInfiniteTransition(label="updateCheck")
+            val angle by transition.animateFloat(0f,360f,
+                infiniteRepeatable(tween(900,easing=LinearEasing)),label="updateCheckRotation")
+            angle
+        } else 0f
+        Image(painterResource(R.drawable.ic_refresh),"检查更新图标",
+            Modifier.size(size).graphicsLayer {rotationZ=rotation}
+                .semantics {stateDescription=if(checkingUpdate)"旋转中" else "已停止"},
+            colorFilter=ColorFilter.tint(pal.accent))
     }
 
     @Composable
@@ -3037,79 +3051,328 @@ class SettingsActivity : ComponentActivity() {
             rel.apkUrl == null -> "暂无适配本机的安装包。"
             else -> "下载完成后即可安装。"
         }
+        val notes = remember(rel?.tag, rel?.notes) {
+            if (rel == null || rel.notes.isBlank()) emptyList() else parseDialogNotes(rel.notes)
+        }
+        val showNotes = newer && !complete && !ready && notes.isNotEmpty()
+        val isError = failure != null || (!checkingUpdate && rel == null)
+        val detailBanner = detail?.takeUnless { showNotes && it == "下载完成后即可安装。" }
+        val showNoticeBanner = !complete && failure == null && downloadState.value.isNotBlank()
+        val dark = pal == DARK
+        val notesBg = if (dark) Color(0xFF14151A) else Color(0xFFF6F7FA)
+        val iconBg = when {
+            isError -> pal.bad.copy(alpha = if (dark) .16f else .10f)
+            complete -> pal.ok.copy(alpha = if (dark) .16f else .11f)
+            else -> pal.accent.copy(alpha = if (dark) .16f else .10f)
+        }
+        val iconTint = when {
+            isError -> pal.bad
+            complete -> pal.ok
+            else -> pal.accent
+        }
         androidx.compose.ui.window.Dialog(
             onDismissRequest = dismiss,
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Column(
-                Modifier.widthIn(max = 400.dp).fillMaxWidth(.9f).heightIn(max = 560.dp)
-                    .clip(RoundedCornerShape(24.dp)).background(pal.card).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.widthIn(max = 388.dp).fillMaxWidth(.91f).heightIn(max = 580.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(pal.card)
+                    .border(1.dp, pal.line.copy(alpha = if (dark) .95f else .8f), RoundedCornerShape(26.dp))
+                    .animateContentSize(animationSpec = tween(180))
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(pal.tile),
-                        contentAlignment = Alignment.Center) {
-                        Image(painterResource(R.drawable.ic_download), null, Modifier.size(22.dp),
-                            colorFilter = ColorFilter.tint(pal.accent))
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(iconBg)
+                            .border(1.dp, iconTint.copy(alpha = if (dark) .22f else .14f), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (checkingUpdate) UpdateCheckIcon(pal, 21.dp)
+                        else Image(
+                            painterResource(if (complete) R.drawable.ic_done else R.drawable.ic_download),
+                            null,
+                            Modifier.size(21.dp),
+                            colorFilter = ColorFilter.tint(iconTint),
+                        )
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        BasicText(title, style = TextStyle(color = pal.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold))
-                        if (newer && rel != null && !complete) {
-                            BasicText("v$version → ${rel.tag}", style = TextStyle(color = pal.text2, fontSize = 13.sp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        BasicText(title, style = TextStyle(color = pal.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                        if (newer && !complete) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(6.dp)).background(pal.tile)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                ) {
+                                    BasicText(
+                                        "v$version",
+                                        style = TextStyle(color = pal.text2, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                                    )
+                                }
+                                BasicText("→", style = TextStyle(color = pal.text2.copy(alpha = .7f), fontSize = 11.sp))
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(6.dp))
+                                        .background(pal.accent.copy(alpha = if (dark) .20f else .11f))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                ) {
+                                    BasicText(
+                                        rel?.tag.orEmpty(),
+                                        style = TextStyle(color = pal.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                    )
+                                }
+                            }
+                        } else if (!checkingUpdate && !complete && rel == null) {
+                            BasicText("当前版本 v$version", style = TextStyle(color = pal.text2, fontSize = 12.sp, fontFeatureSettings = "tnum"))
                         }
+                    }
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape).background(pal.tile)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = dismiss)
+                            .semantics { contentDescription = "关闭更新弹窗" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(painterResource(R.drawable.ic_close), null, Modifier.size(15.dp),
+                            colorFilter = ColorFilter.tint(pal.text2))
                     }
                 }
                 if (transferring || checkingUpdate) {
-                    UpdateProgress(pal, progressText, progressValue, progress)
+                    UpdateProgress(pal, progressText, progressValue, progress, when {
+                        validatingUpdate.value -> "正在核对签名与文件完整性"
+                        downloading.value -> "下载完成后将自动校验并准备安装"
+                        confirmation != null -> "请在系统弹窗中确认覆盖安装"
+                        busy -> "覆盖安装会保留现有词库与设置"
+                        else -> "正在连接发布服务器检查最新版本"
+                    })
                 } else {
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (detail != null) {
-                            BasicText(detail, style = TextStyle(
-                                color = if (failure != null) pal.bad else pal.text2, fontSize = 14.sp, lineHeight = 22.sp))
+                    if (detailBanner != null) {
+                        val bannerBg = if (isError) pal.bad.copy(alpha = if (dark) .14f else .08f) else pal.tile
+                        val dotColor = when {
+                            isError -> pal.bad
+                            complete || ready || !newer -> pal.ok
+                            else -> pal.text2
                         }
-                        if (!complete && failure == null && downloadState.value.isNotBlank()) {
-                            BasicText(downloadState.value, style = TextStyle(color = pal.text2, fontSize = 13.sp))
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bannerBg)
+                                .border(1.dp, if (isError) pal.bad.copy(alpha = .2f) else pal.line, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 13.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                            BasicText(
+                                detailBanner,
+                                Modifier.weight(1f),
+                                style = TextStyle(color = if (isError) pal.bad else pal.ink, fontSize = 13.5.sp, lineHeight = 20.sp),
+                            )
                         }
-                        if (newer && !complete && !ready && rel != null && rel.notes.isNotBlank()) {
-                            MarkdownBody(pal, rel.notes.take(480))
+                    }
+                    if (showNoticeBanner) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.tile)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(pal.text2.copy(alpha = .7f)))
+                            BasicText(
+                                downloadState.value,
+                                Modifier.weight(1f),
+                                style = TextStyle(color = pal.text2, fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                            )
+                        }
+                    }
+                    if (showNotes) {
+                        val noteScroll = rememberScrollState()
+                        Box(
+                            Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 272.dp)
+                                .clip(RoundedCornerShape(16.dp)).background(notesBg)
+                                .border(1.dp, pal.line, RoundedCornerShape(16.dp)),
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().verticalScroll(noteScroll)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                BasicText(
+                                    "更新内容",
+                                    style = TextStyle(color = pal.text2, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                )
+                                notes.forEach { block ->
+                                    when (block) {
+                                        is DialogNoteBlock.Heading -> BasicText(
+                                            block.text,
+                                            Modifier.padding(top = 3.dp),
+                                            style = TextStyle(color = pal.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp),
+                                        )
+                                        is DialogNoteBlock.Bullet -> Row(
+                                            Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.Top,
+                                        ) {
+                                            Box(
+                                                Modifier.padding(top = 7.dp).size(5.dp).clip(CircleShape)
+                                                    .background(pal.accent.copy(alpha = .78f)),
+                                            )
+                                            BasicText(
+                                                styledDialogNoteText(block.text, pal),
+                                                Modifier.weight(1f),
+                                                style = TextStyle(color = pal.ink.copy(alpha = .92f), fontSize = 13.sp, lineHeight = 20.sp),
+                                            )
+                                        }
+                                        is DialogNoteBlock.Paragraph -> BasicText(
+                                            styledDialogNoteText(block.text, pal),
+                                            style = TextStyle(color = pal.text2, fontSize = 12.5.sp, lineHeight = 19.sp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            if (noteScroll.canScrollForward) {
+                                Box(
+                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp)
+                                        .background(Brush.verticalGradient(listOf(Color.Transparent, notesBg))),
+                                )
+                            }
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line.copy(alpha = .75f)))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (!transferring && !complete) {
-                        BasicText("更新历史", style = TextStyle(color = pal.text2, fontSize = 14.sp),
-                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
-                                dismiss()
-                                onHistory()
-                            }.padding(vertical = 12.dp))
+                        Box(
+                            Modifier.height(40.dp).clip(RoundedCornerShape(12.dp))
+                                .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                    dismiss()
+                                    onHistory()
+                                }
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText("更新历史", style = TextStyle(color = pal.text2, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+                        }
+                        Spacer(Modifier.weight(1f))
+                    } else {
                         Spacer(Modifier.weight(1f))
                     }
                     when {
-                        downloading.value && !validatingUpdate.value -> Pill(pal, "取消下载", false) { updateDownloadCancelled = true }
-                        confirmation != null -> Pill(pal, "继续安装", true) { AppUpdate.requestConfirmation(this@SettingsActivity, confirmation) }
-                        transferring || complete || checkingUpdate -> Pill(pal, "关闭", complete, dismiss)
-                        ready && rel != null -> Pill(pal, if (permission) "安装更新" else "允许安装", true) { installUpdate(rel) }
-                        newer && rel != null && rel.apkUrl != null -> Pill(pal, "下载更新", true) {
+                        downloading.value && !validatingUpdate.value -> DialogActionButton(pal, "取消下载", false) { updateDownloadCancelled = true }
+                        confirmation != null -> DialogActionButton(pal, "继续安装", true) { AppUpdate.requestConfirmation(this@SettingsActivity, confirmation) }
+                        transferring || complete || checkingUpdate -> DialogActionButton(pal, "关闭", complete, dismiss)
+                        ready && rel != null -> DialogActionButton(pal, if (permission) "安装更新" else "允许安装", true) { installUpdate(rel) }
+                        newer && rel != null && rel.apkUrl != null -> DialogActionButton(pal, "下载更新", true) {
                             AppUpdate.clearInstallationResult(this@SettingsActivity)
                             downloadUpdate(rel)
                         }
-                        rel == null -> Pill(pal, "重新检查", true) {
+                        rel == null -> DialogActionButton(pal, "重新检查", true) {
                             AppUpdate.clearInstallationResult(this@SettingsActivity)
                             checkUpdate(false)
                         }
-                        else -> Pill(pal, "关闭", false, dismiss)
+                        else -> DialogActionButton(pal, "关闭", false, dismiss)
                     }
                 }
             }
         }
     }
 
+    private sealed class DialogNoteBlock {
+        class Heading(val text: String) : DialogNoteBlock()
+        class Bullet(val text: String) : DialogNoteBlock()
+        class Paragraph(val text: String) : DialogNoteBlock()
+    }
+
+    private fun parseDialogNotes(source: String): List<DialogNoteBlock> {
+        val result = ArrayList<DialogNoteBlock>()
+        var skippedTopH1 = false
+        for (rawLine in source.lineSequence()) {
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.all { it == '-' || it == '_' || it == '*' } && line.length >= 3) continue
+            when {
+                line.startsWith("# ") && !skippedTopH1 -> {
+                    skippedTopH1 = true
+                }
+                line.startsWith("### ") -> result.add(DialogNoteBlock.Heading(line.removePrefix("### ").trim()))
+                line.startsWith("## ") -> result.add(DialogNoteBlock.Heading(line.removePrefix("## ").trim()))
+                line.startsWith("# ") -> result.add(DialogNoteBlock.Heading(line.removePrefix("# ").trim()))
+                line.startsWith("- ") -> result.add(DialogNoteBlock.Bullet(line.removePrefix("- ").trim()))
+                line.startsWith("* ") -> result.add(DialogNoteBlock.Bullet(line.removePrefix("* ").trim()))
+                line.startsWith("• ") -> result.add(DialogNoteBlock.Bullet(line.removePrefix("• ").trim()))
+                else -> result.add(DialogNoteBlock.Paragraph(line))
+            }
+        }
+        return result
+    }
+
+    private fun styledDialogNoteText(raw: String, pal: Pal): AnnotatedString {
+        val builder = AnnotatedString.Builder()
+        var i = 0
+        while (i < raw.length) {
+            if (raw.startsWith("**", i)) {
+                val end = raw.indexOf("**", i + 2)
+                if (end > i + 2) {
+                    val start = builder.length
+                    builder.append(raw.substring(i + 2, end))
+                    builder.addStyle(SpanStyle(color = pal.ink, fontWeight = FontWeight.SemiBold), start, builder.length)
+                    i = end + 2
+                    continue
+                }
+            }
+            if (raw[i] == '`') {
+                val end = raw.indexOf('`', i + 1)
+                if (end > i + 1) {
+                    val start = builder.length
+                    builder.append(raw.substring(i + 1, end))
+                    builder.addStyle(
+                        SpanStyle(color = pal.searchMatch, background = pal.tile, fontWeight = FontWeight.Medium),
+                        start,
+                        builder.length,
+                    )
+                    i = end + 1
+                    continue
+                }
+            }
+            builder.append(raw[i])
+            i++
+        }
+        return builder.toAnnotatedString()
+    }
+
     @Composable
-    private fun UpdateProgress(pal: Pal, status: String, value: String?, progress: Float?) {
+    private fun DialogActionButton(pal: Pal, text: String, strong: Boolean, onClick: () -> Unit) {
+        val shape = RoundedCornerShape(50)
+        Box(
+            Modifier.height(42.dp).clip(shape)
+                .background(if (strong) pal.accent else pal.tile)
+                .then(if (strong) Modifier else Modifier.border(1.dp, pal.line, shape))
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text,
+                style = TextStyle(
+                    color = if (strong) pal.onAccent else pal.ink,
+                    fontSize = 14.sp,
+                    fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+            )
+        }
+    }
+
+    @Composable
+    private fun UpdateProgress(pal: Pal, status: String, value: String?, progress: Float?, caption: String? = null) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.tile).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.tile)
+                .border(1.dp, pal.line, RoundedCornerShape(16.dp))
+                .padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -3117,13 +3380,13 @@ class SettingsActivity : ComponentActivity() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicText(status, Modifier.weight(1f),
-                    style = TextStyle(color = pal.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+                    style = TextStyle(color = pal.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
                 if (value != null) {
-                    BasicText(value, style = TextStyle(color = pal.searchMatch, fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+                    BasicText(value, style = TextStyle(color = pal.accent, fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
                 }
             }
-            val track = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(pal.track)
+            val track = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(pal.track)
                 .semantics {
                     contentDescription = status
                     progressBarRangeInfo = if (progress == null) ProgressBarRangeInfo.Indeterminate
@@ -3148,6 +3411,9 @@ class SettingsActivity : ComponentActivity() {
                     drawRoundRect(pal.accent, topLeft = Offset(size.width * position, 0f),
                         size = Size(size.width * .32f, size.height), cornerRadius = CornerRadius(size.height / 2f))
                 }
+            }
+            if (!caption.isNullOrBlank()) {
+                BasicText(caption, style = TextStyle(color = pal.text2, fontSize = 12.sp, lineHeight = 17.sp))
             }
         }
     }

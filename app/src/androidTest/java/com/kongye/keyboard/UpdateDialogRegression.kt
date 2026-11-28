@@ -29,7 +29,7 @@ object UpdateDialogRegression {
         fun tree(n:Node?):List<Node> = if(n==null)emptyList() else listOf(n)+(0 until n.childCount).flatMap {tree(n.getChild(it))}
         fun nodes():List<Node>{
             auto.clearCache()
-            return tree(auto.rootInActiveWindow) + auto.windows.flatMap {tree(it.root)}
+            return tree(auto.rootInActiveWindow) + auto.windows.filter {it.root?.packageName?.toString()==ctx.packageName}.flatMap {tree(it.root)}
         }
         fun has(t:String)=nodes().any {it.text?.lines()?.contains(t)==true||it.contentDescription?.toString()==t}
         fun hasProgress(expected:Float?)=nodes().any { node ->
@@ -76,11 +76,31 @@ object UpdateDialogRegression {
             val fraction=state<Float?>("downloadProgress");val validating=state<Boolean>("validatingUpdate")
             val original=listOf(rel.value,file.value,download.value,message.value,progress.value,fraction.value,validating.value)
             try {
+                val checkState=state<Boolean>("checkingUpdate\$delegate")
+                fun rotating()=nodes().any {it.contentDescription?.toString()=="检查更新图标"&&it.stateDescription?.toString()=="旋转中"}
+                fun iconPixels():Int {
+                    val icon=nodes().first {it.contentDescription?.toString()=="检查更新图标"&&it.stateDescription?.toString()=="旋转中"}
+                    val rect=android.graphics.Rect();icon.getBoundsInScreen(rect)
+                    val b=checkNotNull(auto.takeScreenshot());var hash=1
+                    for(y in rect.top.coerceAtLeast(0) until rect.bottom.coerceAtMost(b.height))
+                        for(x in rect.left.coerceAtLeast(0) until rect.right.coerceAtMost(b.width))hash=31*hash+b.getPixel(x,y)
+                    b.recycle();return hash
+                }
+                ui {checkState.value=true}
+                waitFor("checking icon rotates"){rotating()}
+                val firstIcon=iconPixels();SystemClock.sleep(190)
+                check(iconPixels()!=firstIcon) {"Checking refresh icon stayed static"}
+                capture("00-检查更新-旋转图标")
+                ui {checkState.value=false}
+                waitFor("checking icon stops"){!rotating()}
+                i.sendStatus(0,Bundle().apply {putString("stream","Refresh icon changes rendered pixels while checking and stops when checking finishes\n")})
                 val version=UpdateChecker.currentVersion(ctx)
-                val future=UpdateChecker.Release("v99.0.0","UI state regression only","https://github.com/Mayleaves/KongyeKeyboard/releases/download/v99.0.0/test.apk","")
-                ui {rel.value=future;file.value=null;message.value="有新版本 v99.0.0";progress.value=""}
-                waitFor("download required"){has("发现新版本")&&has("下载更新")};check(!has("安装更新"))
+                val richNotes="# 空叶键盘 99.0.0\n\n- 修复双指快打时触点 ID 复用覆盖待提交字母的问题，按按下顺序独立排队；补齐按键行间的触控空隙。\n- 邻键纠错增加有预算的备用拼写分支，保留原候选优先级；补齐重复尾字母的完整消费纠错。\n- 最近表情中的长颜文字按内容宽度排列，避免越界或相互重叠；点击区域随条目宽度调整。\n- 悬浮键盘工具按钮显示持续选中底色，拼音气泡与圆角卡片自然衔接。\n- 搜索键盘打开时，点击菜单立即横向切页，键盘同时收起，取消等待步骤；保留搜索内容和首页滚动位置。\n- 优化打字报告与更新弹窗视觉层级，支持 `arm64` 与通用安装包校验。"
+                val future=UpdateChecker.Release("v99.0.0",richNotes,"https://github.com/Mayleaves/KongyeKeyboard/releases/download/v99.0.0/test.apk","")
+                ui {rel.value=future;file.value=null;message.value="有新版本 v99.0.0";progress.value="下载已取消"}
+                waitFor("download required"){has("发现新版本")&&has("下载更新")&&has("更新内容")&&!has("空叶键盘 99.0.0")};check(!has("安装更新"))
                 capture("02-检查更新-原页面弹窗")
+                ui {progress.value=""}
                 ui {download.value=true;fraction.value=.37f}
                 waitFor("download progress"){has("正在下载安装包")&&has("37%")&&hasProgress(.37f)&&has("取消下载")}
                 check(!has("安装更新"))
