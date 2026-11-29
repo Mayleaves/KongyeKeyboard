@@ -54,6 +54,7 @@ public final class OfflineResourcesCheck extends Instrumentation {
             Context ctx = getTargetContext();
             if ("pinyin-live-400".equals(mode)) {LiveInteraction240Regression.INSTANCE.run(this,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("learning-400".equals(mode)) {FcitxRegression.INSTANCE.learning(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if (mode.startsWith("phrase-learning-")) {PhraseLearningRegression.INSTANCE.run(this,mode.substring(16));finish(Activity.RESULT_OK,new Bundle());return;}
             if ("layout-400".equals(mode)) {Layout400Regression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("pinyin-400".equals(mode)) {Pinyin400Regression.INSTANCE.run(this);report("PINYIN 4.0 COVERAGE PASSED");finish(Activity.RESULT_OK,new Bundle());return;}
             if ("resource-policy".equals(mode)) {ResourcePolicyRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}

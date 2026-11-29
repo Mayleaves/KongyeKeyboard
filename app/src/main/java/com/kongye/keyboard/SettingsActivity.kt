@@ -2151,7 +2151,7 @@ class SettingsActivity : ComponentActivity() {
 
                 StatsHeading(pal,"词库与学习")
                 Card(pal) {ActionRow(pal,"整句增强词库",if(ResourcePacks.ready(this@SettingsActivity,"grammar")) "已下载；基础词库已可用" else "基础拼音已可用，可下载整句增强词库","管理") {go(Page.RESOURCES)}}
-                SettingsToggle(pal,"记住选词",Prefs.LEARN,true,tick,"记住主动选择的非首选词；最多保留最近 4096 条记录",showExample=false)
+                SettingsToggle(pal,"记住选词",Prefs.LEARN,true,tick,"记住主动选择的非首选词；同一串拼音分段选出的词也会合并记住，最多保留最近 4096 条记录",showExample=false)
                 var forgetHint by remember {mutableStateOf("")}
                 Card(pal) {ActionRow(pal,"清除选词记录",forgetHint.ifEmpty {"清除本机学习的选词与自造词"},"清除") {
                     if(confirmed("forget")) {

@@ -241,7 +241,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         val selectedPinyin: List<String> = emptyList(),
     )
     private class Pick(val w: String, val syl: List<String>, val keys: List<String>, val isRaw: Boolean,
-        var before: CandidateSnapshot? = null)
+        var before: CandidateSnapshot? = null,val learnChoice:Boolean=false)
 
     private lateinit var prefs: SharedPreferences
     private val main = Handler(Looper.getMainLooper())
@@ -2023,19 +2023,12 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if(statsAllowed())TypingStats.of(this).choiceFromReading(statsMode(),taken.count {it!="'"},statsChars(c.w),cands.indexOf(c)<=0,
             taken.joinToString(""),if(!zh && !c.w.lowercase().startsWith(taken.joinToString("").lowercase()))c.w else c.py)
         pyCaret = -1
-        val syl = c.e?.syl?.toList() ?: c.py?.split(' ')?.takeIf {c.abbr && it.none(String::isBlank)}
+        val syl = c.e?.syl?.toList() ?: c.py?.split(' ', '\'')?.filter(String::isNotBlank)?.takeIf {it.isNotEmpty()}
             ?: Lexicon.decode(taken.filter { it != "'" })
-        picks.add(Pick(c.w, syl, taken, c.e == null, before))
+        picks.add(Pick(c.w, syl, taken, c.e == null, before,explicitChoice && learnOn() && zh))
         candidatePinyin.reset();unfilteredPinyinCandidates=null
         // Keep at most eight recent candidate pages; older picks still retain their original keys.
         if(picks.size>8) picks[picks.size-9].before=null
-        if (explicitChoice && learnOn() && zh) {
-            val reading=c.py?.split(' ')?.filter {it.isNotEmpty()}.orEmpty()
-            if(reading.isNotEmpty() && reading.all {it in Lexicon.pinyinSyllables()} &&
-                c.w.codePoints().allMatch {Character.UnicodeScript.of(it)==Character.UnicodeScript.HAN}) {
-                Lexicon.learnPhrase(c.w,reading);Lexicon.save()
-            }
-        }
         if (letterCount() == 0) { seq.clear(); finishPicks() } else refreshComposing()
     }
 
@@ -2044,6 +2037,17 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         val text = pendingText()
         lastHomophone=if(zh)text.takeLast(1) else ""
         commitOut(text+if(!zh && V3Prefs.enabled(this,V3Prefs.EN_SPACE)) " " else "")
+        if(zh && learnOn() && picks.any {it.learnChoice}) {
+            fun valid(p:Pick)=p.syl.size==p.w.codePointCount(0,p.w.length) &&
+                p.syl.all {it in Lexicon.pinyinSyllables()} &&
+                p.w.codePoints().allMatch {Character.UnicodeScript.of(it)==Character.UnicodeScript.HAN}
+            picks.filter {it.learnChoice && valid(it)}.forEach {Lexicon.learnPhrase(it.w,it.syl)}
+            // One composition can be assembled from several chosen characters.
+            // Learn that confirmed phrase too, using each candidate's canonical
+            // reading. Removed/undone picks no longer contribute to learning.
+            if(picks.size>1 && picks.all(::valid))Lexicon.learnPhrase(text,picks.flatMap {it.syl})
+            Lexicon.save()
+        }
         picks.clear()
         cands = emptyList()
         tabPresentationRaw="";tabPresentation=""
