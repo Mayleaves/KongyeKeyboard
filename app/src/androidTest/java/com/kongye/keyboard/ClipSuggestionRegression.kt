@@ -3,6 +3,7 @@ package com.kongye.keyboard
 import android.app.Instrumentation
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -18,17 +19,23 @@ object ClipSuggestionRegression {
         auto.serviceInfo=auto.serviceInfo.apply {flags=flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS}
         @Suppress("UNCHECKED_CAST") fun <T> ui(block:()->T):T {var result:Any?=null;var error:Throwable?=null;i.runOnMainSync{try{result=block()}catch(t:Throwable){error=t}};error?.let {throw it};return result as T}
         val d=ctx.resources.displayMetrics.density
-        val short="你好"
+        val short="5d4f"
         val long="里面的一些离线模型，词库之类的，软件设置和自定义按键都可以备份。".repeat(8)
         ui {
-            for(scale in listOf(1f,1.3f))for(widthDp in listOf(240,392,700)) {
+            for(scale in listOf(.85f,1f,1.1f,1.15f,1.3f))for(widthDp in listOf(240,280,392,700)) {
                 val bar=CandidateBar(ctx).apply {uiScale=scale}
                 bar.measure(View.MeasureSpec.makeMeasureSpec((widthDp*d).toInt(),View.MeasureSpec.EXACTLY),0)
                 bar.layout(0,0,bar.measuredWidth,bar.measuredHeight)
                 fun span(value:String):IntRange {
                     bar.showClipSuggestion(value)
                     val image=Bitmap.createBitmap(bar.width,bar.height,Bitmap.Config.ARGB_8888)
-                    val canvas=Canvas(image);canvas.drawColor(bar.skin.kbBg);bar.draw(canvas)
+                    val drawn=ArrayList<String>()
+                    val canvas=object:Canvas(image) {
+                        override fun drawText(text:String,x:Float,y:Float,paint:Paint) {drawn.add(text);super.drawText(text,x,y,paint)}
+                    }
+                    canvas.drawColor(bar.skin.kbBg);bar.draw(canvas)
+                    if(value.length<=8)check(value in drawn) {"Short clipboard truncated: '$value' -> $drawn at width=$widthDp scale=$scale"}
+                    else check(drawn.any {it.endsWith("…")}) {"Long clipboard preview must remain bounded"}
                     val xs=(0 until image.width).filter {image.getPixel(it,image.height/2)==bar.skin.keyBg}
                     check(xs.isNotEmpty());val range=xs.first()..xs.last();image.recycle()
                     check(kotlin.math.abs(range.first+range.last-bar.width)<=3) {"Clipboard pill is not centered"}
@@ -36,6 +43,7 @@ object ClipSuggestionRegression {
                     return range
                 }
                 check(span(short).count()<span(long).count()) {"Short clipboard pill did not shrink"}
+                if(widthDp>=280)for(value in listOf("5d8a2b","123456","a1b2c3d4","你好","复制成功"))span(value)
             }
         }
         fun descendants(v:View):List<View> = listOf(v)+(if(v is ViewGroup)(0 until v.childCount).flatMap {descendants(v.getChildAt(it))} else emptyList())
@@ -79,6 +87,6 @@ object ClipSuggestionRegression {
             tap(live.width/2f);check(events.lastOrNull()=="paste") {"Center touch: "+events}
         } finally {ui {live.listener=original;live.showTools(Prefs.tools(ctx))}}
         auto.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        i.sendStatus(0,Bundle().apply {putString("stream","CLIP SUGGESTION PASSED: centered content-sized pill across narrow/wide and scaled layouts; left split, center paste, right close callbacks; blank margins inert; real Sony keyboard screenshots.\n")})
+        i.sendStatus(0,Bundle().apply {putString("stream","CLIP SUGGESTION PASSED: short text drawn in full across narrow/wide and scaled layouts; long text bounded; left split, center paste, right close callbacks; blank margins inert; actual keyboard screenshots.\n")})
     }
 }

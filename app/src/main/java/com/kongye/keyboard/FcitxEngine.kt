@@ -183,7 +183,13 @@ object FcitxEngine {
             val variants=linkedSetOf(raw.replace('v','u'),raw.replace('u','v')).apply {remove(raw)}
             for(variant in variants) {
                 prepare(variant,current)
-                for(c in collect(variant,raw,96))if(result.none {it.w==c.w})result.add(c)
+                for(c in collect(variant,raw,96)) {
+                    val previous=result.indexOfFirst {it.w==c.w}
+                    if(previous<0)result.add(c)
+                    // A prefix candidate for the same word must not hide a
+                    // fuzzy spelling that consumes more of the original input.
+                    else if(result[previous].n<c.n)result[previous]=c
+                }
             }
             prepare(raw,current)
         }

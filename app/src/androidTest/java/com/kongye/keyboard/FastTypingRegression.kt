@@ -1,0 +1,149 @@
+package com.kongye.keyboard
+
+import android.app.Instrumentation
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.*
+import android.view.inspector.WindowInspector
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+
+/** Synthetic MotionEvents on the production keyboard + real editor + draw callbacks.
+ * Draw-start timing does not measure hardware presentation or human accuracy. */
+object FastTypingRegression {
+    @JvmOverloads
+    fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false) {
+        check(android.os.Build.MODEL.startsWith("sdk_") || phoneAuthorized) {"Physical UI testing requires explicit authorization"}
+        val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
+        fun digest():String? {val f=File(ctx.filesDir,"user_lexicon.txt");return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}else null}
+        val personal=digest();val output=JSONArray();val frames=JSONArray()
+        fun safeEditor(live:KongyeIME) {
+            val info=live.currentInputEditorInfo
+            check(info?.packageName==ctx.packageName+".test" &&
+                (info.imeOptions and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0) {"Test editor lost focus; no input sent"}
+        }
+        @Suppress("UNCHECKED_CAST") fun <T> ui(f:()->T):T {var v:Any?=null;var e:Throwable?=null;i.runOnMainSync {try{v=f()}catch(t:Throwable){e=t}};e?.let {throw it};return v as T}
+        fun report(s:String)=i.sendStatus(0,Bundle().apply {putString("stream",s+"\n")})
+        fun waitFor(label:String,f:()->Boolean){val end=SystemClock.uptimeMillis()+30000;while(SystemClock.uptimeMillis()<end){if(f())return;SystemClock.sleep(10)};error("Timed out: $label")}
+        fun tree(v:View):List<View> = listOf(v)+(if(v is ViewGroup)(0 until v.childCount).flatMap {tree(v.getChildAt(it))}else emptyList())
+        fun views()=WindowInspector.getGlobalWindowViews().flatMap(::tree)
+        // Direct class/literal lookups let the release test shrinker adapt names
+        // using the product mapping; an indirect string helper cannot be adapted.
+        val seq=KongyeIME::class.java.getDeclaredField("seq").apply {isAccessible=true}
+        val resolved=KongyeIME::class.java.getDeclaredField("resolvedKeys").apply {isAccessible=true}
+        val pending=KongyeIME::class.java.getDeclaredField("candidatesPending").apply {isAccessible=true}
+        val candidates=KongyeIME::class.java.getDeclaredField("cands").apply {isAccessible=true}
+        val rows=KeyboardView::class.java.getDeclaredField("rows").apply {isAccessible=true}
+        val items=CandidateBar::class.java.getDeclaredField("items").apply {isAccessible=true}
+        var ime:KongyeIME?=null;var observed:ViewTreeObserver?=null;var draw:ViewTreeObserver.OnDrawListener?=null
+        var choreographer:Choreographer?=null;var sampling=false;var lastFrame=0L
+        val frameCallback=object:Choreographer.FrameCallback {
+            override fun doFrame(at:Long) {if(!sampling)return;if(lastFrame!=0L)frames.put((at-lastFrame)/1e6);lastFrame=at;choreographer?.postFrameCallback(this)}
+        }
+        var passed=false;var failure="";var prewarmMs=0L
+        try {
+            if(warm) {val start=SystemClock.uptimeMillis();Lexicon.load(ctx);PinyinEngine.initialize(ctx);prewarmMs=SystemClock.uptimeMillis()-start}
+            ui {prefs.edit().putBoolean(Prefs.FLOAT,false).putBoolean(Prefs.ZH,true).putString(Prefs.LAYOUT,"26")
+                .putBoolean(Prefs.VAULT,false).putBoolean(Prefs.LEARN,false).putBoolean(V3Prefs.STATS_ENABLED,false).commit()}
+            val auto=i.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand("am start -W -f 0x10008000 -n com.kongye.keyboard.test/com.kongye.keyboard.TypingFormActivity --ez show_keyboard true --ez bottom true")).use {it.readBytes()}
+            SystemClock.sleep(1200);i.waitForIdleSync()
+            waitFor("real editor and keyboard"){ui {views().filterIsInstance<KeyboardView>().any {it.isShown&&!it.preview &&
+                (it.listener as? KongyeIME)?.let {v->v.isInputViewShown && v.currentInputConnection!=null && v.currentInputEditorInfo?.packageName==ctx.packageName+".test"}==true}}}
+            val keyboard=ui {views().filterIsInstance<KeyboardView>().first {it.isShown&&!it.preview}}
+            val live=ui {keyboard.listener as KongyeIME};ime=live
+            val bar=ui {views().filterIsInstance<CandidateBar>().first {it.isShown && it.listener===live}}
+            var expected="";var lastUp=Long.MAX_VALUE;var drawn=0L;var drawnWord="";var firstDraw=0L;var firstDrawWord=""
+            @Suppress("UNCHECKED_CAST") fun raw()=(seq.get(live) as List<String>).joinToString("")
+            @Suppress("UNCHECKED_CAST") fun settled()=resolved.get(live)==expected.map(Char::toString) && !pending.getBoolean(live)
+            @Suppress("UNCHECKED_CAST") fun firstWord()=(candidates.get(live) as List<Cand>).firstOrNull()?.w
+            ui {
+                observed=bar.viewTreeObserver
+                draw=ViewTreeObserver.OnDrawListener {
+                    if(lastUp!=Long.MAX_VALUE && resolved.get(live)==expected.map(Char::toString) && raw()==expected && bar.isShown) {
+                        val first=firstWord()
+                        @Suppress("UNCHECKED_CAST") val shown=(items.get(bar) as List<CandItem>).firstOrNull()?.w
+                        if(first!=null && first==shown) {
+                            if(firstDraw==0L){firstDraw=SystemClock.uptimeMillis();firstDrawWord=first}
+                            if(drawn==0L && settled()){drawn=SystemClock.uptimeMillis();drawnWord=first}
+                        }
+                    }
+                }
+                observed!!.addOnDrawListener(draw)
+                sampling=true;choreographer=Choreographer.getInstance();choreographer!!.postFrameCallback(frameCallback)
+            }
+            fun send(action:Int,letters:List<Char>) {
+                safeEditor(live)
+                @Suppress("UNCHECKED_CAST") val centers=(rows.get(keyboard) as List<Row>).flatMap {it.keys}.filter {it.kind==Kind.LETTER}.associateBy {it.letters}
+                val now=SystemClock.uptimeMillis()
+                val properties=letters.mapIndexed {n,_->MotionEvent.PointerProperties().apply {id=if(n==0)7 else 11;toolType=MotionEvent.TOOL_TYPE_FINGER}}.toTypedArray()
+                val coords=letters.map {c->val key=centers.getValue(c.toString());MotionEvent.PointerCoords().apply {x=key.rect.centerX();y=key.rect.centerY();pressure=1f;size=.1f}}.toTypedArray()
+                val event=MotionEvent.obtain(now,now,action,letters.size,properties,coords,0,0,1f,1f,0,0,InputDevice.SOURCE_TOUCHSCREEN,0)
+                try {check(keyboard.onTouchEvent(event))}finally {event.recycle()}
+            }
+            fun type(text:String,overlap:Boolean,delay:Long) {
+                for((number,group) in text.chunked(if(overlap)3 else 1).withIndex()) {
+                    ui {
+                        send(MotionEvent.ACTION_DOWN,listOf(group[0]))
+                        for(c in group.drop(1)) {send(MotionEvent.ACTION_POINTER_DOWN or (1 shl 8),listOf(group[0],c));send(MotionEvent.ACTION_POINTER_UP or (1 shl 8),listOf(group[0],c))}
+                        if(number==text.chunked(if(overlap)3 else 1).lastIndex)lastUp=SystemClock.uptimeMillis()
+                        send(MotionEvent.ACTION_UP,listOf(group[0]))
+                    }
+                    if(delay>0)SystemClock.sleep(delay)
+                }
+            }
+            for(overlap in listOf(false,true))for((n,text) in listOf("jintiandehuiyiyijingjieshule","mingtianwomenyiqiqugongyuanwan",
+                "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi").withIndex()) {
+                ui {safeEditor(live);live.onKey(Key(Kind.RESET));expected=text;drawn=0;drawnWord="";firstDraw=0;firstDrawWord="";lastUp=Long.MAX_VALUE}
+                val delay=if(n==1)8L else 0L
+                val readyAtStart=PinyinEngine.ready;val nativeAtStart=FcitxEngine.ready
+                val start=SystemClock.uptimeMillis();type(text,overlap,delay)
+                val inputEnd=SystemClock.uptimeMillis()
+                val readyAtEnd=PinyinEngine.ready;val nativeAtEnd=FcitxEngine.ready
+                check(ui {raw()==text}){"Raw letters lost or reordered"}
+                waitFor("candidate settled"){ui {settled() && firstWord()!=null}}
+                val settledAt=SystemClock.uptimeMillis()
+                waitFor("matching candidate draw"){ui {drawn>0}}
+                SystemClock.sleep(200)
+                check(ui {raw()==text && settled() && firstWord()==drawnWord}){"Stale result overwrote the final candidate"}
+                output.put(JSONObject().put("input",text).put("overlappingFingers",overlap).put("groupDelayMs",delay)
+                    .put("inputDispatchBurstMs",inputEnd-start).put("inputAndSettleObservedMs",settledAt-start)
+                    .put("pinyinReadyAtFirstDown",readyAtStart).put("nativeReadyAtFirstDown",nativeAtStart)
+                    .put("pinyinReadyAtLastUp",readyAtEnd).put("nativeReadyAtLastUp",nativeAtEnd)
+                    .put("lastUpToSettledObservedMs",settledAt-lastUp).put("lastUpToCandidateDrawStartMs",drawn-lastUp)
+                    .put("lastUpToFirstCandidateDrawStartMs",firstDraw-lastUp).put("firstCandidateAtFirstDraw",firstDrawWord)
+                    .put("firstCandidate",drawnWord).put("rawPreserved",true).put("stableAfter200ms",true))
+                ui {safeEditor(live);repeat(text.length){live.onKey(Key(Kind.DEL))};check(raw().isEmpty())}
+                SystemClock.sleep(150);check(ui {raw().isEmpty()}){"Deleted letters reappeared"}
+                report("${if(overlap)"Overlapping" else "Single"} $text preserved; first-draw=${firstDraw-lastUp}ms; final-draw=${drawn-lastUp}ms; continuous delete clean")
+            }
+            val replacement="mingtianjian"
+            ui {safeEditor(live);live.onKey(Key(Kind.RESET))};type("wozhenbuzhidaonijiaoshenme",false,0)
+            ui {safeEditor(live);live.onKey(Key(Kind.RESET));expected=replacement;drawn=0;firstDraw=0;lastUp=Long.MAX_VALUE}
+            type(replacement,false,0);waitFor("replacement after cancel"){ui {raw()==replacement && settled() && drawn>0}}
+            SystemClock.sleep(300);check(ui {raw()==replacement && settled()}){"Cancelled query overwrote replacement"}
+            output.put(JSONObject().put("kind","cancel-and-replace").put("input",replacement).put("passed",true))
+            passed=true
+        } catch(t:Throwable){failure=t.javaClass.simpleName+": "+t.message;throw t}
+        finally {
+            ui {
+                sampling=false;choreographer?.removeFrameCallback(frameCallback)
+                if(observed?.isAlive==true && draw!=null)observed!!.removeOnDrawListener(draw)
+                ime?.takeIf {it.currentInputEditorInfo?.packageName==ctx.packageName+".test"}?.onKey(Key(Kind.RESET))
+                val e=prefs.edit().clear();saved.forEach {(k,v)->when(v){is String->e.putString(k,v);is Boolean->e.putBoolean(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Float->e.putFloat(k,v);is Set<*> -> @Suppress("UNCHECKED_CAST")e.putStringSet(k,v as Set<String>)}};e.commit()
+            }
+            File(ctx.getExternalFilesDir(null),"fast-typing").apply {mkdirs()}.resolve("results.json").writeText(JSONObject()
+                .put("runToken",token).put("complete",true).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
+                .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT).put("passed",passed).put("failure",failure)
+                .put("physicalUiAuthorized",phoneAuthorized)
+                .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",digest()==personal)
+                .put("enginePrewarmed",warm).put("prewarmMs",prewarmMs)
+                .put("measurement","synthetic dispatch to first and final matching candidate draw-start; not display presentation or human touch latency")
+                .put("cases",output).put("frameIntervalsMs",frames).toString(2))
+        }
+        check(prefs.all==saved && digest()==personal)
+        report("FAST TYPING PASSED: single/overlapping input, repeated pointer IDs, raw preservation, stable final draw, delete and cancellation; data restored")
+    }
+}

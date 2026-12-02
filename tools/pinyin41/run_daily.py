@@ -23,11 +23,15 @@ PACKAGE = 'com.kongye.keyboard'
 RUNNER = PACKAGE+'.test/'+PACKAGE+'.OfflineResourcesCheck'
 # Learning/UI suites use isolated fixtures or restore backups, but should be run
 # against a dedicated emulator rather than interrupting a person's phone.
-EXTRA_MODES = {'pinyin-adversarial', 'pinyin-400', 'fuzzy-switches', 'correction-switches', 'correction-matrix', 'learning-400',
+EXTRA_MODES = {'pinyin-adversarial', 'pinyin-400', 'umlaut-display', 'fuzzy-switches', 'correction-switches', 'correction-matrix', 'learning-400', 'lexicon-daily',
                'pinyin-live-400', 'floating-layout-400', 'floating-layout-live-400',
                'layout-400', 'orientation-keyboard', 'settings-preview', 'settings-navigation', 'keyboard-panels', 'punctuation-flicks',
-               'typing-stats', 'stats-report-ui', 'input-coverage', 'candidate-pinyin-selection', 'candidate-mode', 'partial-delete', 'handwriting-touch','touch-recognition','live-240'}
-PHONE_SAFE = {'pinyin-adversarial', 'pinyin-400', 'correction-switches', 'layout-400'}
+               'landscape-editor', 'sink-editor', 'composition', 'phone-smoke','phone-fast-typing','phone-fast-typing-warm',
+               'typing-stats', 'stats-report-ui', 'input-coverage', 'candidate-pinyin-selection', 'candidate-mode', 'partial-delete', 'handwriting-touch','handwriting-punctuation','handwriting-symbols','touch-recognition','fast-typing','fast-typing-warm','clip-suggestion','live-240'}
+EXTRA_MODES.add('floating-edit')
+EXTRA_MODES.add('phone-smoke-landscape')
+PHONE_SAFE = {'pinyin-adversarial', 'pinyin-400', 'correction-switches', 'layout-400','floating-edit','landscape-editor'}
+PHONE_UI = {'phone-smoke','phone-smoke-landscape','phone-fast-typing','phone-fast-typing-warm'}
 
 
 def digest(p):
@@ -59,6 +63,7 @@ def main():
     p.add_argument('--modes', nargs='*', choices=sorted(EXTRA_MODES), default=['pinyin-adversarial','pinyin-400'])
     p.add_argument('--build', action='store_true')
     p.add_argument('--install', action='store_true')
+    p.add_argument('--phone-ui',action='store_true',help='Use only after explicit user authorization; enables confined phone UI tests')
     args = p.parse_args()
     if not args.splits and not args.modes: p.error('Select at least one corpus or regression mode')
     check_corpora()
@@ -71,7 +76,7 @@ def main():
         now = datetime.now(TZ)
         folder = base/now.strftime('%Y-%m-%d')/(now.strftime('%H%M%S')+'-'+uuid.uuid4().hex[:6])
         folder.mkdir(parents=True)
-        summary = {'started':now.isoformat(), 'serial':args.serial, 'runs':[], 'status':'RUNNING'}
+        summary = {'started':now.isoformat(), 'serial':args.serial, 'runs':[], 'status':'RUNNING','phoneUiAuthorized':args.phone_ui}
         def save():
             (folder/'summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
         save()
@@ -95,8 +100,8 @@ def main():
             summary.update(model=model.strip(), abi=abi.strip())
             metadata = json.loads((ROOT/'app/build/outputs/apk/release/output-metadata.json').read_text('utf8'))
             versions = {e['versionName'] for e in metadata['elements']}
-            if len(versions)!=1 or not next(iter(versions)).startswith('4.1.'):
-                raise RuntimeError('Expected a 4.1.x test APK, not a stale 4.0 artifact')
+            if len(versions)!=1 or not next(iter(versions)).startswith(('4.1.','4.2.')):
+                raise RuntimeError('Expected a 4.1.x/4.2.x test APK, not a stale artifact')
             summary['version']=next(iter(versions))
             if not any(name in abi for name in ('x86_64','arm64-v8a')): raise RuntimeError('Unsupported test device ABI: '+abi.strip())
             arch = 'x86_64' if 'x86_64' in abi else 'arm64-v8a'
@@ -137,14 +142,48 @@ def main():
                 else: record.update(passed=False,error='No device report; inspect instrumentation log')
                 print(json.dumps(record,ensure_ascii=False),flush=True); save()
             for mode in args.modes:
-                if not args.serial.startswith('emulator-') and mode not in PHONE_SAFE:
+                if not args.serial.startswith('emulator-') and mode not in PHONE_SAFE and not(args.phone_ui and mode in PHONE_UI):
                     summary['runs'].append({'name':mode,'kind':'regression','status':'SKIPPED','reason':'Requires dedicated emulator for learning/UI interaction'})
                     print('Skipped dedicated-emulator mode '+mode,flush=True);save();continue
                 print('Running '+mode,flush=True)
                 token=uuid.uuid4().hex
-                code,text=execute([ADB,'-s',args.serial,'shell','am','instrument','-w','-e','mode',mode,'-e','runToken',token,RUNNER],folder/f'{mode}.log')
+                code,text=execute([ADB,'-s',args.serial,'shell','am','instrument','-w','-e','mode',mode,'-e','runToken',token,'-e','phoneUiAuthorized',str(args.phone_ui).lower(),RUNNER],folder/f'{mode}.log')
                 record={'name':mode,'kind':'regression','passed':success(code,text)}
-                if mode in {'fuzzy-switches','correction-matrix'}:
+                if mode in {'fast-typing','fast-typing-warm','phone-fast-typing','phone-fast-typing-warm'}:
+                    target=folder/f'{mode}.json'
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/fast-typing/results.json',target],folder/f'pull-{mode}.log')
+                    if pulled==0 and target.exists():
+                        data=json.loads(target.read_text('utf8'))
+                        fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
+                        record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'])
+                        record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
+                        times=[c['lastUpToCandidateDrawStartMs'] for c in data['cases'] if 'lastUpToCandidateDrawStartMs' in c]
+                        record.update(candidateDrawStartP50Ms=percentile(times,.5),candidateDrawStartP95Ms=percentile(times,.95))
+                        first_draw=[c['lastUpToFirstCandidateDrawStartMs'] for c in data['cases'] if 'lastUpToFirstCandidateDrawStartMs' in c]
+                        record.update(firstCandidateDrawStartP50Ms=percentile(first_draw,.5),firstCandidateDrawStartP95Ms=percentile(first_draw,.95))
+                        if not fresh:record['error']='Stale or incomplete fast typing report'
+                    else:record.update(passed=False,error='No fast typing report')
+                if mode in {'phone-smoke','phone-smoke-landscape'}:
+                    target=folder/f'{mode}.json'
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/phone-smoke/results.json',target],folder/f'pull-{mode}.log')
+                    if pulled==0 and target.exists():
+                        data=json.loads(target.read_text('utf8'))
+                        fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
+                        record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'])
+                        record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
+                        if not fresh:record['error']='Stale or incomplete phone smoke report'
+                    else:record.update(passed=False,error='No phone UI report')
+                if mode=='handwriting-symbols':
+                    target=folder/f'{mode}.json'
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
+                    if pulled==0 and target.exists():
+                        data=json.loads(target.read_text('utf8'))
+                        fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
+                        record.update(cases=len(data['cases']),failures=len(data['failures']))
+                        record['passed'] &= fresh and not data['failures']
+                        if not fresh:record['error']='Stale or incomplete symbol report'
+                    else:record.update(passed=False,error='No symbol report')
+                if mode in {'fuzzy-switches','correction-matrix','lexicon-daily'}:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():

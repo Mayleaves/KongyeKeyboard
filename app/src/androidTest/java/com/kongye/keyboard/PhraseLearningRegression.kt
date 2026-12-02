@@ -64,12 +64,22 @@ object PhraseLearningRegression {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .putExtra("learning",true).putExtra("show_keyboard",true).putExtra("bottom",true)
             i.context.startActivity(intent)
-            waitFor("real IME"){ui {keyboard()?.listener is KongyeIME}}
+            // An already visible IME can belong to the editor being replaced.
+            // Wait for the newly launched test field and its delayed show request
+            // before sending letters; onStartInput otherwise clears that input.
+            waitFor("focused test editor"){nodes().any {it.contentDescription?.toString()=="独立输入测试框" && it.isFocused}}
+            i.waitForIdleSync();SystemClock.sleep(800)
+            waitFor("real IME"){ui {
+                val current=keyboard()?.listener as? KongyeIME
+                current!=null && current.isInputViewShown && current.currentInputConnection!=null &&
+                    current.currentInputEditorInfo?.packageName==ctx.packageName+".test"
+            }}
             val ime=ui {keyboard()!!.listener as KongyeIME}
             fun type(raw:String) {
                 ui {ime.onKey(Key(Kind.RESET))}
                 for(c in raw)ui {ime.onKey(Key(Kind.LETTER,c.toString()))}
-                waitFor("settled $raw"){ui {resolved.get(ime)==raw.map(Char::toString)&&!pending.getBoolean(ime)}}
+                try {waitFor("settled $raw"){ui {resolved.get(ime)==raw.map(Char::toString)&&!pending.getBoolean(ime)}}}
+                catch(t:Throwable){report(ui {"Unsettled $raw: keys=${seq.get(ime)}, resolved=${resolved.get(ime)}, pending=${pending.getBoolean(ime)}"});throw t}
             }
             @Suppress("UNCHECKED_CAST") fun candidates()=ui {(cands.get(ime) as List<Cand>).toList()}
             fun choose(word:String) {

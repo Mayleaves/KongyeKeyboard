@@ -88,10 +88,13 @@ object OpenHandwriting {
         check(Looper.myLooper() == Looper.getMainLooper())
         if (!ready) return false
         val input = strokes.map { line -> line.filter { it.size >= 2 && it[0].isFinite() && it[1].isFinite() }.map { it.copyOf(2) } }.filter { it.isNotEmpty() }
+        val punctuation=HandwritingCandidates.punctuationStrokes(input)
+        val symbols=HandwritingCandidates.geometricSymbols(input)
+        fun choices(base:List<String>)=(punctuation+base.take(2)+symbols+base.drop(2)).distinct().take(32)
         val token = generation; val id = ++request; val labels = chars
         if(fallback)return TemplateHandwriting.recognize(input,primary@ {primary->
             if(token!=generation || id!=request)return@primary
-            callback(primary)
+            callback(choices(primary))
             if(supplement!=null)worker.execute {
                 val extra=runCatching {
                     appContext?.let {HandwritingComponents.load(it)}
@@ -110,11 +113,18 @@ object OpenHandwriting {
         })
         val engine = session ?: return false
         worker.execute {
-            val result = runCatching { predict(engine, labels, input) }
+            val result = runCatching {
+                val primary=predict(engine,labels,input)
+                // Fast gestures can have very few events, especially on long
+                // joined symbol strokes. Keep the original model ordering and
+                // supplement it with uniformly sampled geometry on the same model.
+                val extra=if(input.any {it.size in 2..40})predict(engine,labels,uniformStrokes(input)) else emptyList()
+                (primary+extra).distinct()
+            }
             main.post {
                 if (token == generation && id == request) {
                     result.onFailure { failure = it.javaClass.simpleName + ": " + it.message }
-                    callback(result.getOrDefault(emptyList()))
+                    callback(choices(result.getOrDefault(emptyList())))
                 }
             }
             if(supplement!=null && token==generation && id==request) {
@@ -173,11 +183,32 @@ object OpenHandwriting {
                 val values = (output[0] as OnnxTensor).floatBuffer
                 val scores = FloatArray(values.remaining()); values.get(scores)
                 return scores.indices.asSequence().filter { index ->
-                    index < labels.size && labels[index].codePointCount(0, labels[index].length) == 1 &&
-                        Character.UnicodeScript.of(labels[index].codePointAt(0)) == Character.UnicodeScript.HAN
+                    index < labels.size && HandwritingCandidates.supportedModelLabel(labels[index])
                 }.sortedByDescending { scores[it] }.take(12).map { labels[it] }.toList()
             } finally { output.close() }
         } finally { attention.close(); input.close() }
+    }
+
+    private fun uniformStrokes(strokes:List<List<FloatArray>>):List<List<FloatArray>> = strokes.map {stroke->
+        if(stroke.size<2)stroke else {
+            val distances=DoubleArray(stroke.size)
+            for(n in 1 until stroke.size)distances[n]=distances[n-1]+kotlin.math.hypot(
+                (stroke[n][0]-stroke[n-1][0]).toDouble(),(stroke[n][1]-stroke[n-1][1]).toDouble())
+            val total=distances.last()
+            if(total<.001)listOf(stroke.first()) else {
+                var segment=1
+                // More than 40 points selects the existing 16-point long-stroke
+                // inference path, still capped to 200 total model points.
+                (0..64).map {n->
+                    val at=total*n/64
+                    while(segment<stroke.lastIndex && distances[segment]<at)segment++
+                    val span=distances[segment]-distances[segment-1]
+                    val t=if(span<=0)0f else ((at-distances[segment-1])/span).toFloat()
+                    val a=stroke[segment-1];val b=stroke[segment]
+                    floatArrayOf(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)
+                }
+            }
+        }
     }
 
     fun release() {

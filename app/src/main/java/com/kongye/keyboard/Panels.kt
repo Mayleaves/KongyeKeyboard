@@ -621,11 +621,11 @@ class EditPanelView(context: Context, private val skin: Skin, var selecting: Boo
             val gap=8*d
             val contentW=min(w-24*d,720*d)
             val left=(w-contentW)/2
-            val padW=min(144*d,h-16*d)
+            val padW=min(min(144*d,h-16*d),(contentW-32*d)/3)
             val groupW=(contentW-padW-2*16*d)/2
             val cellW=(groupW-gap)/2
             val rowH=(h-16*d-2*gap)/3
-            cx=w/2f;cy=h/2f;radius=min(64*d,(h-16*d)/2)
+            cx=w/2f;cy=h/2f;radius=min(min(64*d,(h-16*d)/2),padW/2-4*d)
             fun place(index:Int,right:Boolean,col:Int,row:Int,span:Int=1) {
                 val x=if(right) cx+padW/2+16*d else left
                 val y=8*d+row*(rowH+gap)
@@ -661,8 +661,15 @@ class EditPanelView(context: Context, private val skin: Skin, var selecting: Boo
             c.drawRoundRect(t.rect, rad, rad, fill)
             if(compact) {
                 val x=t.rect.centerX();val y=t.rect.centerY()
-                icons.draw(c,t.icon,x-20*d,y,19f,if(t.mod) skin.modFg else skin.keyFg)
-                label(c,t.label,x+13*d,y+4*d)
+                val fg=if(t.mod) skin.modFg else skin.keyFg
+                if(t.rect.width()<74*d) {
+                    val scale=min(1f,t.rect.height()/(40*d))
+                    icons.draw(c,t.icon,x,y-7*d*scale,18f*scale,fg)
+                    label(c,t.label,x,y+14*d*scale,12f*scale,fg)
+                } else {
+                    icons.draw(c,t.icon,x-20*d,y,19f,fg)
+                    label(c,t.label,x+13*d,y+4*d,13f,fg)
+                }
                 continue
             }
             // 四角的图标和字放在远离圆盘的外角
@@ -688,7 +695,7 @@ class EditPanelView(context: Context, private val skin: Skin, var selecting: Boo
             }
         }
         val a = radius * 0.68f
-        val arrowSize=if(compact) 22f else 26f
+        val arrowSize=if(compact) min(22f,radius/d*.5f) else 26f
         icons.draw(c, R.drawable.ic_chevron_up, cx, cy - a, arrowSize, skin.keyFg)
         icons.draw(c, R.drawable.ic_chevron_down, cx, cy + a, arrowSize, skin.keyFg)
         icons.draw(c, R.drawable.ic_chevron_left, cx - a, cy, arrowSize, skin.keyFg)
@@ -698,18 +705,19 @@ class EditPanelView(context: Context, private val skin: Skin, var selecting: Boo
         fill.color = if (selecting) skin.accBg else if (pressed == "select") skin.keyDown else skin.keyBg
         c.drawRoundRect(sr, 12 * d, 12 * d, fill)
         val fg = if (selecting) skin.accFg else skin.keyFg
-        text.textSize = (if(compact) 18 else 22) * d
+        val centerScale=if(compact) min(1f,radius/(40*d)) else 1f
+        text.textSize = (if(compact) 18 else 22) * d * centerScale
         text.typeface = Typeface.DEFAULT_BOLD
         text.color = fg
         c.drawText("Tт", cx, cy + 2 * d, text)
         text.typeface = Typeface.DEFAULT
-        text.textSize = 12 * d
-        c.drawText(if (selecting) "选择中" else "选择", cx, cy + 20 * d, text)
+        text.textSize = 12 * d * centerScale
+        c.drawText(if (selecting) "选择中" else "选择", cx, cy + 20 * d * centerScale, text)
     }
 
-    private fun label(c: Canvas, s: String, x: Float, y: Float) {
-        text.textSize = 13 * d
-        text.color = skin.keyFg
+    private fun label(c: Canvas, s: String, x: Float, y: Float, size:Float=13f, color:Int=skin.keyFg) {
+        text.textSize = size * d
+        text.color = color
         text.typeface = Typeface.DEFAULT
         c.drawText(s, x, y, text)
     }

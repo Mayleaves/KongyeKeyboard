@@ -235,7 +235,10 @@ class CandidateBar(context: Context) : View(context) {
         text.textSize = 14.5f * d
         text.typeface = Typeface.DEFAULT
         val available = max(0f, width - 100 * d)
-        val pillWidth = (text.measureText(clipText()) + 46 * d).coerceAtMost(available)
+        // TextUtils can ellipsize even a short string when subtracting the
+        // centered bounds leaves its exact measured width a fraction too small.
+        val wanted = kotlin.math.ceil((text.measureText(clipText()) + 48 * d).toDouble()).toFloat()
+        val pillWidth = wanted.coerceAtMost(available)
         val left = (width - pillWidth) / 2f
         return RectF(left, 7 * d, left + pillWidth, height - 7 * d)
     }

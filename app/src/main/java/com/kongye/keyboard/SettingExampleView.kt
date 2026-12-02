@@ -12,6 +12,11 @@ import android.view.View
 class SettingExampleView(private val ctx:Context):View(ctx) {
     @androidx.annotation.Keep
     companion object {
+        fun choiceHeightDp(key:String):Int = when(key) {
+            V3Prefs.CLEAR_SCOPE -> 128
+            V3Prefs.READINGS, V3Prefs.GLOSS -> 120
+            else -> 90
+        }
         fun comparisonHeightDp(key: String): Int = when (key) {
             V3Prefs.DELETE_DIRECT -> 190
             FloatingKeyboard.SPLIT -> 154
@@ -520,7 +525,7 @@ class SettingExampleView(private val ctx:Context):View(ctx) {
             document(y,false)
             graphicIcons.draw(c,R.drawable.ic_chevron_down,x+w/2,y+51*d,9f,muted)
             document(y+57*d,true)
-            text(c,when(mode){1->"保留光标后的文字";2->"保留前后段落";else->"清空全部文字"},x+9*d,145*d,w-18*d,8f,muted)
+            text(c,when(mode){1->"保留光标后的文字";2->"保留前后段落";else->"清空全部文字"},x+9*d,if(choiceOnly)height-5*d else 145*d,w-18*d,8f,muted)
             return true
         }
         fun horizontalArrow(mid:Float,cy:Float,span:Float) {
@@ -560,7 +565,7 @@ class SettingExampleView(private val ctx:Context):View(ctx) {
                 fieldWithCursor("A")
                 graphicIcons.draw(c,R.drawable.ic_chevron_up,cx,y+33*d,9f,muted)
             } else text(c,"不弹出菜单",x+9*d,y+19*d,w-18*d,11f,muted)
-            text(c,when(mode){0->"按住后滑选";1->"直接输入 A";else->"松手输入 a"},x+9*d,107*d,w-18*d,9f,muted)
+            text(c,when(mode){0->"按住后滑选";1->"直接输入 A";else->"松手输入 a"},x+9*d,if(choiceOnly)height-5*d else 107*d,w-18*d,9f,muted)
             return true
         }
         if(key==Prefs.SPACE_LONG) {
@@ -589,7 +594,7 @@ class SettingExampleView(private val ctx:Context):View(ctx) {
             paint.color=muted;paint.strokeWidth=1.6f*d;c.drawLine(mid-half,top+25*d,mid+half,top+25*d,paint)
             if(mode==0)horizontalArrow(mid,top+12*d,kotlin.math.min(20*d,(right-left)/2-5*d))
             paint.color=accent;paint.style=Paint.Style.STROKE;paint.strokeWidth=1.4f*d;c.drawCircle(mid,top+13*d,5*d,paint);paint.style=Paint.Style.FILL
-            text(c,when(mode){1->"长按连续空格";2->"长按开关语音";else->"长按后左右滑动"},x+9*d,116*d,w-18*d,9f,muted)
+            text(c,when(mode){1->"长按连续空格";2->"长按开关语音";else->"长按后左右滑动"},x+9*d,if(choiceOnly)height-5*d else 116*d,w-18*d,9f,muted)
             return true
         }
         if(key==V3Prefs.BOTTOM_CURSOR) {

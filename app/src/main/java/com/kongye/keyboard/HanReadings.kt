@@ -6,6 +6,9 @@ import java.text.Normalizer
 /** Full, polyphonic pinyin-data coverage. Native dictionaries keep word ranking. */
 @androidx.annotation.Keep
 object HanReadings {
+    /** Display only: canonical decoding/learning keys retain v. Same UTF-16
+     * length keeps composing caret and selection offsets unchanged. */
+    fun display(value:String)=value.replace('v','ü')
     @Volatile private var readings:Map<String,List<String>> = emptyMap()
     @Volatile private var bySyllable:Map<String,List<String>> = emptyMap()
     fun plain(value:String)=Normalizer.normalize(value.lowercase(),Normalizer.Form.NFD)

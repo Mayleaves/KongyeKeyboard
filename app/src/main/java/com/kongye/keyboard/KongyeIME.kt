@@ -1482,7 +1482,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             }
             val translate=gloss==1 || gloss==0 && c.w.codePointCount(0,c.w.length)<=6
             val translation=if(!translate || !CandidateGloss.available(zh))null else CandidateGloss.get(c.w,zh) ?: "…"
-            CandItem(c.w,listOfNotNull(reading,translation).joinToString(" · ").ifEmpty {null},
+            CandItem(c.w,listOfNotNull(reading?.let {if(zh)HanReadings.display(it)else it},translation).joinToString(" · ").ifEmpty {null},
                 if(translation==null && V3Prefs.enabled(this,V3Prefs.FEEDBACK))c.mask else null)
         }
     }
@@ -1637,7 +1637,9 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         val position=prefs.getInt(V3Prefs.PINYIN_POSITION,0)
         bar.reserveSpelling=zh && position==1
         val pending=pendingText()
-        val spelling=if(zh)tabDisplay() else seq.joinToString("")
+        val literal=if(zh)EnglishInput.literalSpelling(seq.joinToString(""),cands.firstOrNull()) else null
+        val rawSpelling=if(zh)tabDisplay() else seq.joinToString("")
+        val spelling=if(zh && literal==null)HanReadings.display(rawSpelling)else rawSpelling
         val composingText=pending+spelling
         bar.inputSpelling=if(zh && position==1 && seq.isNotEmpty())composingText else ""
         if((zh && position==2 || !zh && !glideSpelling) && sink==Sink.NONE && !passwordField && seq.isNotEmpty() && composingText!=appComposingText) {
@@ -1650,7 +1652,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         }
         if (pyCaret >= seq.size) pyCaret = -1
         tab.glideUnderline=glideSpelling && zh
-        val text = pending + (liveGlideRaw?.let {Lexicon.streamingDisplay(it.map {c->c.toString()})} ?: spelling)
+        val text = pending + (liveGlideRaw?.let {HanReadings.display(Lexicon.streamingDisplay(it.map {c->c.toString()}))} ?: spelling)
         tab.set(text, if (pyCaret < 0) -1 else displayIndexOf(pyCaret))
         tab.selectedPrefixLength = pending.length+candidatePinyin.underlineLength(spelling)
         val first=cands.firstOrNull()
@@ -4114,7 +4116,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         fun publish() {
             if(panel !in listOf(Panel.HAND,Panel.HAND_CANDS) || handView!==view || inkRevision!=revision || primary==null)return
             val base=primary.orEmpty()
-            handCands=HandwritingCandidates.singleCharacters(base.take(2)+structural+supplementary+base.drop(2)).take(96)
+            handCands=HandwritingCandidates.forLanguage(base.take(2)+structural+supplementary+base.drop(2),zh).take(96)
             previewHandwriting(handCands.firstOrNull().orEmpty())
             if(panel==Panel.HAND_CANDS)(panelHost.getChildAt(0) as? ExpandedCandidates)?.submit(handCands,
                 handCands.map {if(V3Prefs.enabled(this,V3Prefs.HAND_TONE))HandwritingPinyin.label(it) else null})

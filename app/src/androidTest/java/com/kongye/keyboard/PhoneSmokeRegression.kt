@@ -1,0 +1,129 @@
+package com.kongye.keyboard
+
+import android.app.Instrumentation
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.*
+import android.view.inspector.WindowInspector
+import android.view.inputmethod.EditorInfo
+import java.io.File
+import java.security.MessageDigest
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Explicitly authorized phone UI checks confined to our disposable, non-learning field. */
+object PhoneSmokeRegression {
+    @JvmOverloads fun run(i:Instrumentation,token:String,authorized:Boolean,landscape:Boolean=false) {
+        check(authorized) {"Physical UI testing requires explicit authorization"}
+        val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
+        fun digest():String? {val f=File(ctx.filesDir,"user_lexicon.txt");return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}else null}
+        val personal=digest();val records=JSONArray();var passed=false;var failure="";var ime:KongyeIME?=null
+        @Suppress("UNCHECKED_CAST") fun <T> ui(f:()->T):T {var v:Any?=null;var e:Throwable?=null;i.runOnMainSync {try{v=f()}catch(t:Throwable){e=t}};e?.let {throw it};return v as T}
+        fun waitFor(label:String,f:()->Boolean) {val end=SystemClock.uptimeMillis()+30000;while(SystemClock.uptimeMillis()<end){if(ui(f))return;SystemClock.sleep(40)};error("Timed out: $label")}
+        fun tree(v:View):List<View> = listOf(v)+(if(v is ViewGroup)(0 until v.childCount).flatMap {tree(v.getChildAt(it))}else emptyList())
+        fun views()=WindowInspector.getGlobalWindowViews().flatMap(::tree)
+        fun safe(live:KongyeIME) {
+            val info=live.currentInputEditorInfo
+            check(info!=null && info.packageName==ctx.packageName+".test" && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0) {"Independent editor lost focus; no input sent"}
+        }
+        fun report(s:String)=i.sendStatus(0,Bundle().apply {putString("stream",s+"\n")})
+        val seq=KongyeIME::class.java.getDeclaredField("seq").apply {isAccessible=true}
+        val resolved=KongyeIME::class.java.getDeclaredField("resolvedKeys").apply {isAccessible=true}
+        val pending=KongyeIME::class.java.getDeclaredField("candidatesPending").apply {isAccessible=true}
+        val candidates=KongyeIME::class.java.getDeclaredField("cands").apply {isAccessible=true}
+        val rows=KeyboardView::class.java.getDeclaredField("rows").apply {isAccessible=true}
+        val side=HandwriteView::class.java.getDeclaredMethod("sideRect",Int::class.javaPrimitiveType).apply {isAccessible=true}
+        val auto=i.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        val folder=File(ctx.getExternalFilesDir(null),"phone-smoke").apply {mkdirs()}
+        fun shot(name:String) {
+            ui {safe(checkNotNull(ime))}
+            val image=checkNotNull(auto.takeScreenshot());File(folder,"${if(landscape) "landscape-" else ""}$name.png").outputStream().use {image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()
+        }
+        fun tap(view:View,x:Float,y:Float) {
+            safe(checkNotNull(ime));val now=SystemClock.uptimeMillis()
+            for(action in intArrayOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)) {
+                val event=MotionEvent.obtain(now,SystemClock.uptimeMillis(),action,x,y,0).apply {source=InputDevice.SOURCE_TOUCHSCREEN}
+                try {check(view.onTouchEvent(event))}finally {event.recycle()}
+            }
+        }
+        try {
+            ui {prefs.edit().putBoolean(Prefs.ZH,true).putBoolean(Prefs.FLOAT,false).putBoolean(Prefs.SPLIT_LAYOUT,false)
+                .putBoolean(V3Prefs.ORIENTATION_LAYOUT,false).putString(Prefs.LAYOUT,"26").putInt(V3Prefs.ONE_HAND,0)
+                .putInt(V3Prefs.PINYIN_POSITION,0).putBoolean(Prefs.LEARN,false).putBoolean(Prefs.VAULT,false)
+                .putBoolean(V3Prefs.STATS_ENABLED,false).commit()}
+            Lexicon.load(ctx);PinyinEngine.initialize(ctx)
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand("am start -W -f 0x10008000 -n com.kongye.keyboard.test/com.kongye.keyboard.TypingFormActivity --ez show_keyboard true --ez bottom true --ez landscape $landscape")).use {it.readBytes()}
+            SystemClock.sleep(1200);i.waitForIdleSync()
+            waitFor("independent phone keyboard") {views().filterIsInstance<KeyboardView>().any {it.isShown&&!it.preview && (it.listener as? KongyeIME)?.currentInputEditorInfo?.packageName==ctx.packageName+".test"}}
+            val live=ui {views().filterIsInstance<KeyboardView>().first {it.isShown&&!it.preview}.listener as KongyeIME};ime=live
+            fun board()=views().filterIsInstance<KeyboardView>().first {it.isShown&&!it.preview && it.listener===live}
+            fun before()=live.currentInputConnection?.getTextBeforeCursor(80,0)?.toString().orEmpty()
+            for(layout in listOf("26","14","9")) {
+                ui {safe(live);live.onKey(Key(Kind.RESET));prefs.edit().putString(Prefs.LAYOUT,layout).commit()}
+                SystemClock.sleep(250);i.waitForIdleSync()
+                val keys=mutableListOf<String>()
+                for(letter in "nihao") {
+                    ui {
+                        safe(live);val b=board()
+                        @Suppress("UNCHECKED_CAST") val key=(rows.get(b) as List<Row>).flatMap {it.keys}.first {it.kind==Kind.LETTER && letter in it.letters}
+                        check(key.rect.left>=0 && key.rect.right<=b.width+1 && key.rect.top>=0 && key.rect.bottom<=b.height+1) {"Key extends outside phone keyboard"}
+                        keys.add(key.letters);tap(b,key.rect.centerX(),key.rect.centerY())
+                    }
+                    SystemClock.sleep(20)
+                }
+                waitFor("$layout decoded actual key taps") {safe(live);seq.get(live)==keys && resolved.get(live)==keys && !pending.getBoolean(live)}
+                shot("layout-$layout")
+                ui {
+                    safe(live)
+                    @Suppress("UNCHECKED_CAST") val words=candidates.get(live) as List<Cand>
+                    val index=words.indexOfFirst {it.w=="你好" && it.n==keys.size}
+                    check(index>=0) {"Actual $layout taps did not produce full 你好: ${words.take(12).map {it.w}}"}
+                    live.onCandidate(index)
+                }
+                waitFor("$layout candidate commit") {safe(live);before()=="你好"}
+                ui {safe(live);repeat(2){live.onKey(Key(Kind.DEL))}}
+                waitFor("$layout delete committed text") {safe(live);before().isEmpty()}
+                records.put(JSONObject().put("kind","layout-select-delete").put("layout",layout).put("keys",JSONArray(keys)).put("passed",true))
+                report("PHONE $layout: actual key-center taps, raw groups, full 你好 selection and two-character backspace passed")
+            }
+            ui {safe(live);prefs.edit().putString(Prefs.LAYOUT,"26").putBoolean(Prefs.FLOAT,true).commit()}
+            SystemClock.sleep(400)
+            ui {safe(live);check(board().width>0 && board().width<ctx.resources.displayMetrics.widthPixels)}
+            shot("floating");records.put(JSONObject().put("kind","floating-layout").put("passed",true))
+            ui {safe(live);live.onTool("edit")}
+            waitFor("floating edit panel") {views().filterIsInstance<EditPanelView>().any {it.isShown}}
+            SystemClock.sleep(250);shot("floating-edit")
+            records.put(JSONObject().put("kind","floating-edit-display").put("landscape",landscape).put("passed",true))
+            ui {safe(live);prefs.edit().putBoolean(Prefs.FLOAT,false).commit();live.onTool("handwrite")}
+            waitFor("phone half-screen handwriting") {views().filterIsInstance<HandwriteView>().any {it.isShown}}
+            val writing=ui {views().filterIsInstance<HandwriteView>().first {it.isShown}}
+            SystemClock.sleep(300)
+            ui {safe(live);val r=side.invoke(writing,5) as android.graphics.RectF;tap(writing,r.centerX(),r.centerY())}
+            waitFor("phone full-screen handwriting") {writing.fullScreen && views().filterIsInstance<FullHandwritingControls>().any {it.isShown}}
+            ui {
+                safe(live);val controls=views().filterIsInstance<FullHandwritingControls>().first {it.isShown}
+                val buttons=tree(controls).filter {it.contentDescription?.toString() in listOf("收回全屏手写","撤销笔画","重做笔画","空格","删除","回车")}
+                check(buttons.size==6 && buttons.all {it.width>0&&it.height>0} && buttons.maxOf {it.width}-buttons.minOf {it.width}<=1)
+                val bar=views().filterIsInstance<CandidateBar>().first {it.isShown&&it.listener===live}
+                val at=IntArray(2);bar.getLocationInWindow(at)
+                val insets=android.inputmethodservice.InputMethodService.Insets();live.onComputeInsets(insets)
+                check(insets.contentTopInsets==at[1]) {"Phone reserves hidden keyboard below full-screen handwriting"}
+            }
+            shot("full-handwriting");records.put(JSONObject().put("kind","compact-full-handwriting-insets").put("passed",true))
+            ui {safe(live);views().first {it.isShown && it.contentDescription=="收回全屏手写"}.performClick()}
+            waitFor("phone handwriting collapse") {!writing.fullScreen}
+            passed=true
+        } catch(t:Throwable) {failure=t.javaClass.simpleName+": "+t.message;throw t}
+        finally {
+            ui {
+                ime?.takeIf {it.currentInputEditorInfo?.packageName==ctx.packageName+".test"}?.let {it.onKey(Key(Kind.RESET));it.onKey(Key(Kind.ABC));it.requestHideSelf(0)}
+                val edit=prefs.edit().clear();saved.forEach {(k,v)->when(v){is String->edit.putString(k,v);is Boolean->edit.putBoolean(k,v);is Int->edit.putInt(k,v);is Long->edit.putLong(k,v);is Float->edit.putFloat(k,v);is Set<*> -> @Suppress("UNCHECKED_CAST")edit.putStringSet(k,v as Set<String>)}};edit.commit()
+            }
+            File(folder,"results.json").writeText(JSONObject().put("runToken",token).put("complete",true).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
+                .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT).put("passed",passed).put("failure",failure)
+                .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",digest()==personal).put("cases",records).toString(2))
+        }
+        check(prefs.all==saved && digest()==personal)
+        report("PHONE SMOKE PASSED: 26/14/9 actual key taps, candidate selection/delete, floating layout, compact full handwriting; settings and learning data preserved")
+    }
+}

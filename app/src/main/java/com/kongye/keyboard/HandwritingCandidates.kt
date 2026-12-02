@@ -2,6 +2,42 @@ package com.kongye.keyboard
 
 /** OCR 没有备选接口，补充的形近字和联想词排在原始识别结果后面。 */
 object HandwritingCandidates {
+    private val symbolTypes=setOf(Character.CONNECTOR_PUNCTUATION.toInt(),
+        Character.DASH_PUNCTUATION.toInt(),Character.START_PUNCTUATION.toInt(),
+        Character.END_PUNCTUATION.toInt(),Character.INITIAL_QUOTE_PUNCTUATION.toInt(),
+        Character.FINAL_QUOTE_PUNCTUATION.toInt(),Character.OTHER_PUNCTUATION.toInt(),
+        Character.MATH_SYMBOL.toInt(),Character.CURRENCY_SYMBOL.toInt(),
+        Character.MODIFIER_SYMBOL.toInt(),Character.OTHER_SYMBOL.toInt())
+    /** Keep the model's punctuation and symbol classes as well as Han; do not promote
+     * unrelated Latin/digit classes when recognizing a Chinese character. */
+    fun supportedModelLabel(text:String):Boolean {
+        if(text.codePointCount(0,text.length)!=1)return false
+        val point=text.codePointAt(0)
+        return Character.UnicodeScript.of(point)==Character.UnicodeScript.HAN ||
+            Character.getType(point) in symbolTypes
+    }
+    private val chineseMarks=mapOf("," to "，","." to "。","?" to "？","!" to "！",
+        ":" to "：",";" to "；","(" to "（",")" to "）","…" to "……")
+    fun forLanguage(recognized:List<String>,chinese:Boolean):List<String> =
+        singleCharacters(recognized).map {if(chinese)chineseMarks[it] ?: it else it}.distinct()
+    fun geometricSymbols(strokes:List<List<FloatArray>>) = HandwritingSymbolGeometry.candidates(strokes)
+
+    /** The model normalizes each axis, so nearly stationary dots can lose
+     * their shape. Only two small, vertically aligned dots qualify here. */
+    fun punctuationStrokes(strokes:List<List<FloatArray>>):List<String> {
+        if(strokes.size!=2 || strokes.any {it.isEmpty()})return emptyList()
+        val dots=strokes.map {stroke->
+            if(stroke.any {it.size<2 || !it[0].isFinite() || !it[1].isFinite()})return emptyList()
+            val left=stroke.minOf {it[0]};val right=stroke.maxOf {it[0]}
+            val top=stroke.minOf {it[1]};val bottom=stroke.maxOf {it[1]}
+            val length=stroke.zipWithNext().sumOf {(a,b)->kotlin.math.hypot((a[0]-b[0]).toDouble(),(a[1]-b[1]).toDouble())}.toFloat()
+            floatArrayOf((left+right)/2,(top+bottom)/2,maxOf(right-left,bottom-top),length)
+        }
+        val gap=kotlin.math.abs(dots[0][1]-dots[1][1])
+        return if(gap>1f && kotlin.math.abs(dots[0][0]-dots[1][0])<=gap*.18f &&
+            dots.all {it[2]<=gap*.2f && it[3]<=gap*.8f})listOf(":") else emptyList()
+    }
+
     /** A handwriting choice represents one character, never a guessed phrase. */
     fun singleCharacters(recognized:List<String>)=recognized.filter {
         it.codePointCount(0,it.length)==1 && !it.isBlank()

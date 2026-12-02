@@ -4,6 +4,7 @@ package com.kongye.keyboard;
 public final class TypingFormActivity extends android.app.Activity {
     @Override public void onCreate(android.os.Bundle state) {
         super.onCreate(state);
+        if(getIntent().getBooleanExtra("landscape",false))setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(1); root.setPadding(30, 70, 30, 20);

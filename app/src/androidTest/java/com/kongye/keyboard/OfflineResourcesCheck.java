@@ -30,9 +30,10 @@ public final class OfflineResourcesCheck extends Instrumentation {
     private String mode = "all";
     private String corpusSplit = "validation";
     private String corpusRunToken = "";
+    private boolean phoneUiAuthorized = false;
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
-        if (args != null) { mode = args.getString("mode", "all"); corpusSplit = args.getString("split", "validation"); corpusRunToken = args.getString("runToken", ""); }
+        if (args != null) { mode = args.getString("mode", "all"); corpusSplit = args.getString("split", "validation"); corpusRunToken = args.getString("runToken", ""); phoneUiAuthorized = "true".equals(args.getString("phoneUiAuthorized", "false")); }
         start();
     }
     private void report(String message) {
@@ -54,15 +55,28 @@ public final class OfflineResourcesCheck extends Instrumentation {
             Context ctx = getTargetContext();
             if ("pinyin-live-400".equals(mode)) {LiveInteraction240Regression.INSTANCE.run(this,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("learning-400".equals(mode)) {FcitxRegression.INSTANCE.learning(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("lexicon-daily".equals(mode)) {LexiconDailyRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if (mode.startsWith("phrase-learning-")) {PhraseLearningRegression.INSTANCE.run(this,mode.substring(16));finish(Activity.RESULT_OK,new Bundle());return;}
             if ("layout-400".equals(mode)) {Layout400Regression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("floating-edit".equals(mode)) {FloatingEditRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("pinyin-400".equals(mode)) {Pinyin400Regression.INSTANCE.run(this);report("PINYIN 4.0 COVERAGE PASSED");finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("umlaut-display".equals(mode)) {UmlautDisplayRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("resource-policy".equals(mode)) {ResourcePolicyRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("review306".equals(mode)) {Review306Regression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("update-install".equals(mode)) {UpdateRegression.testInstallation(this);report("INSTALLATION SESSION, PROGRESS AND CANCELLATION PASSED");finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-components".equals(mode)) {HandwritingComponentRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-touch".equals(mode)) {HandwritingTouchRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("handwriting-punctuation".equals(mode)) {HandwritingPunctuationRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("handwriting-symbols".equals(mode)) {HandwritingSymbolsRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("touch-recognition".equals(mode)) {TouchRecognitionRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("fast-typing".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("fast-typing-warm".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken,true);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("phone-fast-typing".equals(mode) || "phone-fast-typing-warm".equals(mode)) {
+                require(phoneUiAuthorized,"Phone UI test not authorized");
+                FastTypingRegression.INSTANCE.run(this,corpusRunToken,mode.endsWith("warm"),true);finish(Activity.RESULT_OK,new Bundle());return;
+            }
+            if ("phone-smoke".equals(mode)) {PhoneSmokeRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("phone-smoke-landscape".equals(mode)) {PhoneSmokeRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("keyboard-panels".equals(mode)) {KeyboardPanelRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("home-search-back".equals(mode)) {HomeSearchBackRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("settings-navigation".equals(mode)) {SettingsNavigationRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}

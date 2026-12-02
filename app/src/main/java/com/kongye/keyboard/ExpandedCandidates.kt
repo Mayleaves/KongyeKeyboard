@@ -148,10 +148,11 @@ class ExpandedCandidates(
             pinyinOptions=sounds
             pinyinButtons.removeAllViews()
             for(sound in sounds) pinyinButtons.addView(TextView(context).apply {
-                text=sound;gravity=Gravity.CENTER;setSingleLine()
+                val shown=if(style==Style.PINYIN)HanReadings.display(sound)else sound
+                text=shown;gravity=Gravity.CENTER;setSingleLine()
                 setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP)
                 setPadding((3*d).toInt(),0,(3*d).toInt(),0)
-                contentDescription=if(style==Style.ENGLISH)"输入 $sound" else "选择拼音 $sound"
+                contentDescription=if(style==Style.ENGLISH)"输入 $sound" else "选择拼音 $shown"
                 setOnClickListener {
                     if(style==Style.ENGLISH)onLiteral(sound)
                     else if(pinyinSelection.choose(sound,phonetics)) {refresh();onPinyinSelection()}

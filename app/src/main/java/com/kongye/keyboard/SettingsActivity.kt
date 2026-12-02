@@ -1659,7 +1659,7 @@ class SettingsActivity : ComponentActivity() {
                             it.ink=pal.ink.toArgb();it.muted=pal.text2.toArgb();it.tile=pal.tile.toArgb();it.accent=pal.accent.toArgb();it.choiceOnly=true;it.exampleActive=active
                             it.layoutLandscape = previewLandscape
                             it.submit(key,title,option.first,option.first,"","")
-                        },modifier=Modifier.fillMaxWidth().padding(5.dp).height(if(key==V3Prefs.READINGS || key==V3Prefs.GLOSS)120.dp else 90.dp))
+                        },modifier=Modifier.fillMaxWidth().padding(5.dp).height(SettingExampleView.choiceHeightDp(key).dp))
                         BasicText("${if(active)"●" else "○"} ${option.second}",style=TextStyle(color=if(active)pal.accent else pal.text2,fontSize=12.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal),modifier=Modifier.padding(bottom=10.dp))
                     }
                 }
