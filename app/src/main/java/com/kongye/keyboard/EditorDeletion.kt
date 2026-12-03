@@ -50,7 +50,9 @@ object EditorDeletion {
             // Rich note editors may report a successful surrounding-text edit
             // without merging paragraphs. Their native Backspace handler owns
             // paragraph boundaries (including boundaries absent from context).
-            val notes=packageName in setOf("com.coloros.note","com.oplus.note","com.oneplus.note")
+            // Xiaomi's WebView editor also owns block merging. A surrounding-
+            // text deletion at a block boundary can remove the preceding block.
+            val notes=packageName in setOf("com.coloros.note","com.oplus.note","com.oneplus.note","com.miui.notes")
             val boundary=!before.isNullOrEmpty() && before.last() in "\r\n\u2028\u2029"
             val launcher=packageName?.contains("launcher")==true || packageName=="com.miui.home"
             if(notes || launcher || selected.isNullOrEmpty() && before.isNullOrEmpty())tap(c,KeyEvent.KEYCODE_DEL)

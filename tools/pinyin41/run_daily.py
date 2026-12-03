@@ -29,9 +29,11 @@ EXTRA_MODES = {'pinyin-adversarial', 'pinyin-400', 'umlaut-display', 'fuzzy-swit
                'landscape-editor', 'sink-editor', 'composition', 'phone-smoke','phone-fast-typing','phone-fast-typing-warm',
                'typing-stats', 'stats-report-ui', 'input-coverage', 'candidate-pinyin-selection', 'candidate-mode', 'partial-delete', 'handwriting-touch','handwriting-punctuation','handwriting-symbols','touch-recognition','fast-typing','fast-typing-warm','clip-suggestion','live-240'}
 EXTRA_MODES.add('floating-edit')
+EXTRA_MODES.add('note-delete')
 EXTRA_MODES.add('phone-smoke-landscape')
-PHONE_SAFE = {'pinyin-adversarial', 'pinyin-400', 'correction-switches', 'layout-400','floating-edit','landscape-editor'}
-PHONE_UI = {'phone-smoke','phone-smoke-landscape','phone-fast-typing','phone-fast-typing-warm'}
+EXTRA_MODES.update({'phone-edit','phone-edit-landscape'})
+PHONE_SAFE = {'pinyin-adversarial', 'pinyin-400', 'correction-switches', 'layout-400','floating-edit','landscape-editor','note-delete'}
+PHONE_UI = {'phone-smoke','phone-smoke-landscape','phone-fast-typing','phone-fast-typing-warm','phone-edit','phone-edit-landscape'}
 
 
 def digest(p):
@@ -163,7 +165,7 @@ def main():
                         record.update(firstCandidateDrawStartP50Ms=percentile(first_draw,.5),firstCandidateDrawStartP95Ms=percentile(first_draw,.95))
                         if not fresh:record['error']='Stale or incomplete fast typing report'
                     else:record.update(passed=False,error='No fast typing report')
-                if mode in {'phone-smoke','phone-smoke-landscape'}:
+                if mode in {'phone-smoke','phone-smoke-landscape','phone-edit','phone-edit-landscape'}:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/phone-smoke/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():

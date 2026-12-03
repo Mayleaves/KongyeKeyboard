@@ -77,6 +77,8 @@ public final class OfflineResourcesCheck extends Instrumentation {
             }
             if ("phone-smoke".equals(mode)) {PhoneSmokeRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("phone-smoke-landscape".equals(mode)) {PhoneSmokeRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("phone-edit".equals(mode)) {PhoneSmokeRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,false,true);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("phone-edit-landscape".equals(mode)) {PhoneSmokeRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("keyboard-panels".equals(mode)) {KeyboardPanelRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("home-search-back".equals(mode)) {HomeSearchBackRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("settings-navigation".equals(mode)) {SettingsNavigationRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
@@ -116,6 +118,8 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("local-grammar".equals(mode)) {LightResourcesRegression.INSTANCE.importLocalGrammar(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("light-grammar".equals(mode)) {LightResourcesRegression.INSTANCE.grammar(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("note-delete".equals(mode)) {NoteDeletionRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("phone-miui-notes".equals(mode)) {MiuiNotesRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("phone-miui-recording".equals(mode)) {MiuiNotesRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("light-resources".equals(mode) || "light-download".equals(mode)) {LightResourcesRegression.INSTANCE.run(this,"light-download".equals(mode));finish(Activity.RESULT_OK,new Bundle());return;}
             if ("polish-offline".equals(mode)) {VoicePolishRegression.INSTANCE.run(this,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("polish-online".equals(mode)) {VoicePolishRegression.INSTANCE.run(this,false);finish(Activity.RESULT_OK,new Bundle());return;}

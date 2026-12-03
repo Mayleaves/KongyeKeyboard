@@ -20,9 +20,9 @@ object LandscapeEditorRegression {
                 panel.measure(View.MeasureSpec.makeMeasureSpec((900*d).toInt(),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec((168*d).toInt(),View.MeasureSpec.EXACTLY))
                 panel.layout(0,0,panel.measuredWidth,panel.measuredHeight)
                 val actions=listOf(
-                    Hit("undo",156f,31f),Hit("redo",296f,31f),Hit("home",156f,84f),Hit("cut",296f,84f),Hit("copy",226f,137f),
-                    Hit("end",604f,31f),Hit("all",744f,31f),Hit("del",604f,84f),Hit("paste",744f,84f),Hit("enter",674f,137f),
-                    Hit("select",450f,84f),Hit("left",406f,84f),Hit("right",494f,84f),Hit("up",450f,40f),Hit("down",450f,128f))
+                    Hit("undo",171.2f,30.7f),Hit("redo",171.2f,84f),Hit("cut",171.2f,137.3f),Hit("home",272.4f,30.7f),Hit("copy",272.4f,137.3f),
+                    Hit("end",627.6f,30.7f),Hit("all",728.8f,84f),Hit("del",728.8f,30.7f),Hit("paste",627.6f,137.3f),Hit("enter",728.8f,137.3f),
+                    Hit("select",450f,84f),Hit("left",417f,84f),Hit("right",483f,84f),Hit("up",450f,51f),Hit("down",450f,117f))
                 actions.forEach {hit ->
                     val action=hit.action;val x=hit.x;val y=hit.y
                     val now=android.os.SystemClock.uptimeMillis()

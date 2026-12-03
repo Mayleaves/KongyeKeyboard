@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -591,7 +592,7 @@ class TileGridView(context: Context, private val skin: Skin, private val items: 
 }
 
 /**
- * 编辑面板（照截图 5）：中间圆形方向盘，四角段首/段尾/复制/粘贴，左列撤销/重做/剪切，右列删除/全选/换行。
+ * 编辑面板：两侧操作列、四个弧形内凹按钮和独立方向盘，悬浮与停靠共用布局。
  */
 class EditPanelView(context: Context, private val skin: Skin, var selecting: Boolean, private val onAction: (String) -> Unit) : View(context) {
     private var compact=false
@@ -615,72 +616,83 @@ class EditPanelView(context: Context, private val skin: Skin, var selecting: Boo
     private var cy = 0f
     private var radius = 0f
 
+    private val diskGutter=Path()
+    private fun inner(t:Tile)=t.id in setOf("home","end","copy","paste")
+    private fun contentScale(t:Tile)=min(1f,min(t.rect.width()/(52*d),t.rect.height()/(48*d)))
+    private fun innerAnchor(t:Tile,scale:Float):PointF {
+        text.typeface=Typeface.DEFAULT;text.textSize=14*d*scale
+        val half=max(11*d*scale,text.measureText(t.label)/2)
+        val offset=max(t.rect.width()*.28f,half+5*d*scale).coerceAtMost(t.rect.width()/2)
+        val x=if(t.id=="home" || t.id=="copy")t.rect.left+offset else t.rect.right-offset
+        val y=if(t.id=="home" || t.id=="end")t.rect.top+18*d*scale else t.rect.bottom-32*d*scale
+        return PointF(x,y)
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        compact=w>h*1.8f && resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        if(compact) {
-            val gap=8*d
-            val contentW=min(w-24*d,720*d)
-            val left=(w-contentW)/2
-            val padW=min(min(144*d,h-16*d),(contentW-32*d)/3)
-            val groupW=(contentW-padW-2*16*d)/2
-            val cellW=(groupW-gap)/2
-            val rowH=(h-16*d-2*gap)/3
-            cx=w/2f;cy=h/2f;radius=min(min(64*d,(h-16*d)/2),padW/2-4*d)
-            fun place(index:Int,right:Boolean,col:Int,row:Int,span:Int=1) {
-                val x=if(right) cx+padW/2+16*d else left
-                val y=8*d+row*(rowH+gap)
-                tiles[index].rect.set(x+col*(cellW+gap),y,x+col*(cellW+gap)+if(span==2) groupW else cellW,y+rowH)
-            }
-            place(0,false,0,0);place(1,false,1,0);place(3,false,0,1);place(2,false,1,1);place(5,false,0,2,2)
-            place(4,true,0,0);place(8,true,1,0);place(7,true,0,1);place(6,true,1,1);place(9,true,0,2,2)
-            return
+        val gap=8*d
+        val contentW=min((w-16*d).coerceAtLeast(1f),680*d)
+        val left=(w-contentW)/2
+        val right=left+contentW
+        val top=8*d
+        val bottom=h-8*d
+        val outerW=contentW*.18f
+        val rowH=((bottom-top-2*gap)/3).coerceAtLeast(1f)
+        val innerLeft=left+outerW+gap
+        val innerRight=right-outerW-gap
+        val innerW=(innerRight-innerLeft)*.32f
+        val innerH=(bottom-top)*.42f
+        compact=rowH<48*d
+        cx=w/2f;cy=h/2f
+        fun outer(index:Int,x:Float,row:Int) {
+            val y=top+row*(rowH+gap)
+            tiles[index].rect.set(x,y,x+outerW,y+rowH)
         }
-        val pad = 8 * d
-        val gap = 8 * d
-        val colW = (w - 2 * pad) * 0.18f
-        val rowH = (h - 2 * pad - 2 * gap) / 3f
-        val mid = RectF(pad + colW + gap, pad, w - pad - colW - gap, h - pad)
-        cx = mid.centerX(); cy = mid.centerY()
-        radius = min(mid.width(), mid.height()) * 0.46f
-        fun col(x: Float, i: Int) = RectF(x, pad + i * (rowH + gap), x + colW, pad + i * (rowH + gap) + rowH)
-        tiles[0].rect.set(col(pad, 0)); tiles[1].rect.set(col(pad, 1)); tiles[2].rect.set(col(pad, 2))
-        val rx = w - pad - colW
-        tiles[7].rect.set(col(rx, 0)); tiles[8].rect.set(col(rx, 1)); tiles[9].rect.set(col(rx, 2))
-        val cw = mid.width() * 0.3f
-        val ch = mid.height() * 0.42f
-        tiles[3].rect.set(mid.left, mid.top, mid.left + cw, mid.top + ch)
-        tiles[4].rect.set(mid.right - cw, mid.top, mid.right, mid.top + ch)
-        tiles[5].rect.set(mid.left, mid.bottom - ch, mid.left + cw, mid.bottom)
-        tiles[6].rect.set(mid.right - cw, mid.bottom - ch, mid.right, mid.bottom)
+        outer(0,left,0);outer(1,left,1);outer(2,left,2)
+        outer(7,right-outerW,0);outer(8,right-outerW,1);outer(9,right-outerW,2)
+        tiles[3].rect.set(innerLeft,top,innerLeft+innerW,top+innerH)
+        tiles[4].rect.set(innerRight-innerW,top,innerRight,top+innerH)
+        tiles[5].rect.set(innerLeft,bottom-innerH,innerLeft+innerW,bottom)
+        tiles[6].rect.set(innerRight-innerW,bottom-innerH,innerRight,bottom)
+        // The four inner tiles keep their curved cutouts. Limit the disk by
+        // the actual label/icon bounds, rather than covering those contents.
+        val desired=min(88*d,min((innerRight-innerLeft)*.38f,(bottom-top)*.44f))
+        val clearance=tiles.minOf {t->
+            val bounds=if(inner(t)) {
+                val scale=contentScale(t);val at=innerAnchor(t,scale)
+                val half=max(11*d*scale,text.measureText(t.label)/2)
+                RectF(at.x-half,at.y-11*d*scale,at.x+half,at.y+22*d*scale+text.fontMetrics.descent)
+            } else t.rect
+            val nearX=cx.coerceIn(bounds.left,bounds.right)
+            val nearY=cy.coerceIn(bounds.top,bounds.bottom)
+            hypot(cx-nearX,cy-nearY)-8*d
+        }
+        radius=min(desired,clearance).coerceAtLeast(1f)
+        diskGutter.reset();diskGutter.addCircle(cx,cy,radius+8*d,Path.Direction.CW)
     }
 
     override fun onDraw(c: Canvas) {
         val rad = (if (skin.leafCorners) 12f else 10f) * d
         for (t in tiles) {
+            val saved=c.save()
+            if(inner(t))c.clipOutPath(diskGutter)
             fill.color = if (pressed == t.id) skin.keyDown else if (t.mod) skin.modBg else skin.keyBg
-            c.drawRoundRect(t.rect, rad, rad, fill)
-            if(compact) {
-                val x=t.rect.centerX();val y=t.rect.centerY()
-                val fg=if(t.mod) skin.modFg else skin.keyFg
-                if(t.rect.width()<74*d) {
-                    val scale=min(1f,t.rect.height()/(40*d))
-                    icons.draw(c,t.icon,x,y-7*d*scale,18f*scale,fg)
-                    label(c,t.label,x,y+14*d*scale,12f*scale,fg)
-                } else {
-                    icons.draw(c,t.icon,x-20*d,y,19f,fg)
-                    label(c,t.label,x+13*d,y+4*d,13f,fg)
-                }
-                continue
+            c.drawRoundRect(t.rect,rad,rad,fill)
+            val x=t.rect.centerX();val y=t.rect.centerY()
+            val fg=if(t.mod)skin.modFg else skin.keyFg
+            if(inner(t)) {
+                val scale=contentScale(t);val at=innerAnchor(t,scale)
+                icons.draw(c,t.icon,at.x,at.y,22f*scale,fg)
+                label(c,t.label,at.x,at.y+22*d*scale,14f*scale,fg)
+            } else if(compact && t.rect.width()>=64*d) {
+                val scale=min(1f,min(t.rect.width()/(76*d),t.rect.height()/(32*d)))
+                icons.draw(c,t.icon,x-20*d*scale,y,18f*scale,fg)
+                label(c,t.label,x+13*d*scale,y+4*d*scale,12f*scale,fg)
+            } else {
+                val scale=contentScale(t)
+                icons.draw(c,t.icon,x,y-10*d*scale,22f*scale,fg)
+                label(c,t.label,x,y+17*d*scale,14f*scale,fg)
             }
-            // 四角的图标和字放在远离圆盘的外角
-            val tx = when (t.id) { "home", "copy" -> t.rect.left + t.rect.width() * 0.25f; "end", "paste" -> t.rect.right - t.rect.width() * 0.25f; else -> t.rect.centerX() }
-            val ty = when (t.id) {
-                "home", "end" -> t.rect.top + 16 * d
-                "copy", "paste" -> t.rect.bottom - 38 * d
-                else -> t.rect.centerY() - 9 * d
-            }
-            icons.draw(c, t.icon, tx, ty, 22f, if (t.mod) skin.modFg else skin.keyFg)
-            label(c, t.label, tx, ty + 22 * d)
+            c.restoreToCount(saved)
         }
         // 圆盘：先画一圈底色做出缝隙，再画键色圆
         fill.color = skin.kbBg
@@ -695,7 +707,7 @@ class EditPanelView(context: Context, private val skin: Skin, var selecting: Boo
             }
         }
         val a = radius * 0.68f
-        val arrowSize=if(compact) min(22f,radius/d*.5f) else 26f
+        val arrowSize=min(22f,radius/d*.46f)
         icons.draw(c, R.drawable.ic_chevron_up, cx, cy - a, arrowSize, skin.keyFg)
         icons.draw(c, R.drawable.ic_chevron_down, cx, cy + a, arrowSize, skin.keyFg)
         icons.draw(c, R.drawable.ic_chevron_left, cx - a, cy, arrowSize, skin.keyFg)
@@ -705,8 +717,8 @@ class EditPanelView(context: Context, private val skin: Skin, var selecting: Boo
         fill.color = if (selecting) skin.accBg else if (pressed == "select") skin.keyDown else skin.keyBg
         c.drawRoundRect(sr, 12 * d, 12 * d, fill)
         val fg = if (selecting) skin.accFg else skin.keyFg
-        val centerScale=if(compact) min(1f,radius/(40*d)) else 1f
-        text.textSize = (if(compact) 18 else 22) * d * centerScale
+        val centerScale=min(1f,radius/(48*d))
+        text.textSize = 20 * d * centerScale
         text.typeface = Typeface.DEFAULT_BOLD
         text.color = fg
         c.drawText("Tт", cx, cy + 2 * d, text)
@@ -734,6 +746,7 @@ class EditPanelView(context: Context, private val skin: Skin, var selecting: Boo
                 else -> "left"
             }
         }
+        if(dist<radius+8*d)return null
         return tiles.firstOrNull { it.rect.contains(x, y) }?.id
     }
 

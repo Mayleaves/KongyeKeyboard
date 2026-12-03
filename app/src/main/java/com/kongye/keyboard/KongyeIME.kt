@@ -772,6 +772,16 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         super.onComputeInsets(outInsets)
         val r = root ?: return
         if (r.height <= 0 || !::col.isInitialized) return
+        // A non-focusable overlay (for example recording controls) can keep
+        // this window attached after the input view has finished. Its old
+        // column coordinates must no longer reserve space in the editor.
+        if (!isInputViewShown) {
+            outInsets.contentTopInsets=r.height
+            outInsets.visibleTopInsets=r.height
+            outInsets.touchableInsets=Insets.TOUCHABLE_INSETS_REGION
+            outInsets.touchableRegion.setEmpty()
+            return
+        }
         val loc = IntArray(2)
         col.getLocationInWindow(loc)
         // 全屏手写的书写层覆盖应用，仅底部实际操作栏占位；隐藏的普通键盘不参与高度计算。
@@ -1004,6 +1014,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         }
         cancelVoiceDraft()
         super.onFinishInputView(finishingInput)
+        root?.requestApplyInsets()
         resetComposing()
         if (::keyboard.isInitialized) {
             if (sink != Sink.NONE) endSink()
@@ -1117,6 +1128,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if (::bottomStrip.isInitialized) bottomStrip.cancelCursorGesture()
         hideInline()
         super.onWindowHidden()
+        root?.requestApplyInsets()
     }
 
     override fun onFinishInput() {

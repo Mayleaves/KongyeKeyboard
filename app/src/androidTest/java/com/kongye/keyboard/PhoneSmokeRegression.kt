@@ -13,7 +13,7 @@ import org.json.JSONObject
 
 /** Explicitly authorized phone UI checks confined to our disposable, non-learning field. */
 object PhoneSmokeRegression {
-    @JvmOverloads fun run(i:Instrumentation,token:String,authorized:Boolean,landscape:Boolean=false) {
+    @JvmOverloads fun run(i:Instrumentation,token:String,authorized:Boolean,landscape:Boolean=false,editOnly:Boolean=false) {
         check(authorized) {"Physical UI testing requires explicit authorization"}
         val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
         fun digest():String? {val f=File(ctx.filesDir,"user_lexicon.txt");return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}else null}
@@ -86,7 +86,11 @@ object PhoneSmokeRegression {
                 records.put(JSONObject().put("kind","layout-select-delete").put("layout",layout).put("keys",JSONArray(keys)).put("passed",true))
                 report("PHONE $layout: actual key-center taps, raw groups, full 你好 selection and two-character backspace passed")
             }
-            ui {safe(live);prefs.edit().putString(Prefs.LAYOUT,"26").putBoolean(Prefs.FLOAT,true).commit()}
+            ui {safe(live);prefs.edit().putString(Prefs.LAYOUT,"26").commit();live.onTool("edit")}
+            waitFor("docked edit panel") {views().filterIsInstance<EditPanelView>().any {it.isShown}}
+            SystemClock.sleep(250);shot("docked-edit")
+            records.put(JSONObject().put("kind","docked-edit-display").put("landscape",landscape).put("passed",true))
+            ui {safe(live);live.onTool("edit");prefs.edit().putBoolean(Prefs.FLOAT,true).commit()}
             SystemClock.sleep(400)
             ui {safe(live);check(board().width>0 && board().width<ctx.resources.displayMetrics.widthPixels)}
             shot("floating");records.put(JSONObject().put("kind","floating-layout").put("passed",true))
@@ -94,14 +98,29 @@ object PhoneSmokeRegression {
             waitFor("floating edit panel") {views().filterIsInstance<EditPanelView>().any {it.isShown}}
             SystemClock.sleep(250);shot("floating-edit")
             records.put(JSONObject().put("kind","floating-edit-display").put("landscape",landscape).put("passed",true))
+            if(!editOnly) {
             ui {safe(live);prefs.edit().putBoolean(Prefs.FLOAT,false).commit();live.onTool("handwrite")}
             waitFor("phone half-screen handwriting") {views().filterIsInstance<HandwriteView>().any {it.isShown}}
             val writing=ui {views().filterIsInstance<HandwriteView>().first {it.isShown}}
             SystemClock.sleep(300)
+            val halfHeight=ui {writing.height}
             ui {safe(live);val r=side.invoke(writing,5) as android.graphics.RectF;tap(writing,r.centerX(),r.centerY())}
-            waitFor("phone full-screen handwriting") {writing.fullScreen && views().filterIsInstance<FullHandwritingControls>().any {it.isShown}}
+            waitFor("phone full-screen handwriting layout") {writing.fullScreen && writing.height>halfHeight &&
+                views().filterIsInstance<FullHandwritingControls>().any {it.isShown && it.width>0 && it.height>0 && !it.isLayoutRequested}}
+            // A mode flag and measured bounds can precede the compositor frame.
+            // Capture only after the new controls have actually drawn twice.
+            val drawn=java.util.concurrent.CountDownLatch(1)
+            val controls=ui {views().filterIsInstance<FullHandwritingControls>().first {it.isShown}}
+            var drawCount=0
+            val drawListener=ViewTreeObserver.OnDrawListener {
+                if(++drawCount>=2)drawn.countDown() else controls.postInvalidateOnAnimation()
+            }
+            ui {controls.viewTreeObserver.addOnDrawListener(drawListener);controls.postInvalidateOnAnimation()}
+            try {check(drawn.await(5,java.util.concurrent.TimeUnit.SECONDS)) {"Full handwriting controls did not draw"}}
+            finally {ui {if(controls.viewTreeObserver.isAlive)controls.viewTreeObserver.removeOnDrawListener(drawListener)}}
+            i.waitForIdleSync();SystemClock.sleep(100)
             ui {
-                safe(live);val controls=views().filterIsInstance<FullHandwritingControls>().first {it.isShown}
+                safe(live)
                 val buttons=tree(controls).filter {it.contentDescription?.toString() in listOf("收回全屏手写","撤销笔画","重做笔画","空格","删除","回车")}
                 check(buttons.size==6 && buttons.all {it.width>0&&it.height>0} && buttons.maxOf {it.width}-buttons.minOf {it.width}<=1)
                 val bar=views().filterIsInstance<CandidateBar>().first {it.isShown&&it.listener===live}
@@ -109,9 +128,19 @@ object PhoneSmokeRegression {
                 val insets=android.inputmethodservice.InputMethodService.Insets();live.onComputeInsets(insets)
                 check(insets.contentTopInsets==at[1]) {"Phone reserves hidden keyboard below full-screen handwriting"}
             }
-            shot("full-handwriting");records.put(JSONObject().put("kind","compact-full-handwriting-insets").put("passed",true))
+            shot("full-handwriting");records.put(JSONObject().put("kind","compact-full-handwriting-insets")
+                .put("halfCanvasHeightPx",halfHeight).put("fullCanvasHeightPx",ui {writing.height})
+                .put("controlsHeightPx",ui {controls.height}).put("drawsBeforeCapture",drawCount).put("passed",true))
             ui {safe(live);views().first {it.isShown && it.contentDescription=="收回全屏手写"}.performClick()}
             waitFor("phone handwriting collapse") {!writing.fullScreen}
+            ui {safe(live);live.requestHideSelf(0)}
+            waitFor("phone keyboard hidden") {!live.isInputViewShown}
+            ui {
+                safe(live);val insets=android.inputmethodservice.InputMethodService.Insets();live.onComputeInsets(insets)
+                check(insets.touchableRegion.isEmpty && insets.contentTopInsets==insets.visibleTopInsets) {"Hidden IME keeps an old touch/visible region"}
+            }
+            records.put(JSONObject().put("kind","hidden-ime-clears-insets").put("passed",true))
+            }
             passed=true
         } catch(t:Throwable) {failure=t.javaClass.simpleName+": "+t.message;throw t}
         finally {
@@ -121,9 +150,10 @@ object PhoneSmokeRegression {
             }
             File(folder,"results.json").writeText(JSONObject().put("runToken",token).put("complete",true).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
                 .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT).put("passed",passed).put("failure",failure)
+                .put("scope",if(editOnly)"editing" else "full-smoke")
                 .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",digest()==personal).put("cases",records).toString(2))
         }
         check(prefs.all==saved && digest()==personal)
-        report("PHONE SMOKE PASSED: 26/14/9 actual key taps, candidate selection/delete, floating layout, compact full handwriting; settings and learning data preserved")
+        report(if(editOnly)"PHONE EDIT PASSED: actual key taps, selection/delete, docked and floating edit panels; settings and learning data preserved" else "PHONE SMOKE PASSED: 26/14/9 actual key taps, candidate selection/delete, floating layout, compact full handwriting; settings and learning data preserved")
     }
 }
