@@ -79,7 +79,7 @@ object UpdateDialogRegression {
                 val checkState=state<Boolean>("checkingUpdate\$delegate")
                 fun rotating()=nodes().any {it.contentDescription?.toString()=="检查更新图标"&&it.stateDescription?.toString()=="旋转中"}
                 fun iconPixels():Int {
-                    val icon=nodes().first {it.contentDescription?.toString()=="检查更新图标"&&it.stateDescription?.toString()=="旋转中"}
+                    val icon=nodes().first {it.contentDescription?.toString()=="检查更新图标"}
                     val rect=android.graphics.Rect();icon.getBoundsInScreen(rect)
                     val b=checkNotNull(auto.takeScreenshot());var hash=1
                     for(y in rect.top.coerceAtLeast(0) until rect.bottom.coerceAtMost(b.height))
@@ -128,6 +128,33 @@ object UpdateDialogRegression {
             home();val search=nodes().first {it.isEditable};check(search.performAction(Node.ACTION_SET_TEXT,Bundle().apply {putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"检查更新")}));SystemClock.sleep(300)
             click("检查更新");waitFor("search entry dialog"){has("软件更新")&&has("更新历史")}
             shell("input keyevent 4");waitFor("search retained"){!has("软件更新")&&nodes().any {it.isEditable&&it.text?.toString()=="检查更新"}}
+            home();click("关于");click("更新历史")
+            @Suppress("UNCHECKED_CAST")
+            val historyLoading=SettingsActivity::class.java.getDeclaredField("historyLoading").apply {isAccessible=true}.get(activity.get()) as MutableState<Boolean>
+            waitFor("history initial request completed"){!historyLoading.value&&has("版本记录")}
+            val historyButton=nodes().first {it.contentDescription?.toString()?.startsWith("刷新更新历史")==true}
+            val historyBounds=android.graphics.Rect();historyButton.getBoundsInScreen(historyBounds)
+            check(historyBounds.width()>0 && historyBounds.height()>0)
+            fun historyPixels():Int {
+                val rect=historyBounds
+                val b=checkNotNull(auto.takeScreenshot());var hash=1
+                for(y in rect.top.coerceAtLeast(0) until rect.bottom.coerceAtMost(b.height))
+                    for(x in rect.left.coerceAtLeast(0) until rect.right.coerceAtMost(b.width))hash=31*hash+b.getPixel(x,y)
+                b.recycle();return hash
+            }
+            try {
+                ui {historyLoading.value=true};waitFor("history updating label"){has("正在刷新…")}
+                val turning=historyPixels();SystemClock.sleep(190)
+                check(historyPixels()!=turning) {"History refresh stayed static while loading"}
+                ui {historyLoading.value=false};waitFor("history request completed label"){!has("正在刷新…")}
+                val settling=historyPixels();SystemClock.sleep(70)
+                check(historyPixels()!=settling) {"History refresh snapped still instead of easing to rest"}
+                SystemClock.sleep(650)
+                val stopped=historyPixels();SystemClock.sleep(150)
+                check(historyPixels()==stopped) {"History refresh kept moving after settling"}
+                capture("04-更新历史-归位完成")
+                i.sendStatus(0,Bundle().apply {putString("stream","HISTORY REFRESH SETTLING PASSED: visible motion after completion, then stable normal icon\n")})
+            } finally {ui {historyLoading.value=false}}
             i.sendStatus(0,Bundle().apply {putString("stream","UPDATE DIALOG PASSED: real check, original page/search preserved; verified known-size and unknown-size progress bars, validation, missing APK, cached APK with actual permission, current version and failure states. Installer was not launched.\n")})
         } finally {
             app.unregisterActivityLifecycleCallbacks(callback)

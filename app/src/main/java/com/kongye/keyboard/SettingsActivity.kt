@@ -104,6 +104,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -609,7 +610,7 @@ class SettingsActivity : ComponentActivity() {
                         Spacer(Modifier.weight(1f))
                         if(shownPage==Page.HISTORY) {
                             HeaderAction(pal,R.drawable.ic_github,"打开 GitHub") {openUrl(UpdateChecker.REPOSITORY)}
-                            HeaderAction(pal,R.drawable.ic_refresh,"刷新更新历史") {loadHistory()}
+                            HistoryRefreshAction(pal)
                         }
                     }
                     Line(pal)
@@ -2966,17 +2967,32 @@ class SettingsActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun rememberRefreshRotation(running:Boolean):Animatable<Float,androidx.compose.animation.core.AnimationVector1D> {
+        val rotation=remember {Animatable(0f)}
+        LaunchedEffect(running) {
+            if(running) {
+                while(true) {
+                    rotation.animateTo(rotation.value+360f,tween(900,easing=LinearEasing))
+                    rotation.snapTo(rotation.value%360f)
+                }
+            } else {
+                // Continue forward from the displayed angle, slowing into the
+                // normal icon orientation instead of replacing it at zero.
+                val remaining=(360f-rotation.value%360f)%360f
+                if(remaining>.01f)rotation.animateTo(rotation.value+remaining,tween(560,easing=LinearOutSlowInEasing))
+                rotation.snapTo(0f)
+            }
+        }
+        return rotation
+    }
+
+    @Composable
     private fun UpdateCheckIcon(pal:Pal,size:Dp) {
-        val rotation=if(checkingUpdate) {
-            val transition=rememberInfiniteTransition(label="updateCheck")
-            val angle by transition.animateFloat(0f,360f,
-                infiniteRepeatable(tween(900,easing=LinearEasing)),label="updateCheckRotation")
-            angle
-        } else 0f
+        val rotation=rememberRefreshRotation(checkingUpdate)
         Image(painterResource(R.drawable.ic_refresh),"检查更新图标",
-            Modifier.size(size).graphicsLayer {rotationZ=rotation}
-                .semantics {stateDescription=if(checkingUpdate)"旋转中" else "已停止"},
-            colorFilter=ColorFilter.tint(pal.accent))
+            Modifier.size(size).graphicsLayer {rotationZ=rotation.value}
+                .semantics {stateDescription=if(checkingUpdate)"旋转中" else if(rotation.isRunning)"归位中" else "已停止"},
+            colorFilter=ColorFilter.tint(pal.text2))
     }
 
     @Composable
@@ -3450,12 +3466,35 @@ class SettingsActivity : ComponentActivity() {
                     }
                 }
             }
-            if(historyLoading.value)BasicText("正在刷新…",style=TextStyle(color=pal.text2,fontSize=12.sp),modifier=Modifier.padding(bottom=6.dp))
-            else if(historyMessage.value.contains("失败")||historyMessage.value.contains("暂时"))BasicText(historyMessage.value,style=TextStyle(color=pal.text2,fontSize=12.sp),modifier=Modifier.padding(bottom=6.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min=32.dp).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                BasicText(if(query.isBlank())"版本记录" else "搜索结果",style=TextStyle(color=pal.text2,fontSize=12.sp),modifier=Modifier.weight(1f))
+                BasicText(when {
+                    historyLoading.value -> "正在刷新…"
+                    historyMessage.value.contains("暂时") -> "离线记录"
+                    else -> "${filtered.size} 个版本"
+                },style=TextStyle(color=pal.text2,fontSize=12.sp))
+            }
             Column(Modifier.weight(1f).verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                filtered.drop(current*10).take(10).forEach {item->Card(pal) {
-                    ActionRow(pal,item.tag,item.notes.lineSequence().firstOrNull {it.isNotBlank()}?.trimStart('#',' ')?.take(72),"详情") {onPick(item)}
-                }}
+                filtered.drop(current*10).take(10).forEach {item->
+                    val installed=item.version==UpdateChecker.currentVersion(this@SettingsActivity)
+                    val summary=item.notes.lineSequence().map {it.trim().trimStart('#','-','*',' ').replace("`","")}
+                        .firstOrNull {it.isNotBlank() && !it.startsWith("空叶键盘") && it!=item.tag && it!=item.version}
+                        ?: "查看此版本的完整更新内容"
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.card)
+                        .clickable {onPick(item)}.semantics {contentDescription="查看 ${item.tag} 更新详情"}
+                        .padding(horizontal=16.dp,vertical=16.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end=14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                BasicText(item.tag,style=TextStyle(color=pal.ink,fontSize=17.sp,fontWeight=FontWeight.SemiBold))
+                                if(installed)Box(Modifier.clip(RoundedCornerShape(6.dp)).background(pal.accent.copy(alpha=.09f)).padding(horizontal=7.dp,vertical=3.dp)) {
+                                    BasicText("当前版本",style=TextStyle(color=pal.accent,fontSize=10.sp,fontWeight=FontWeight.Medium))
+                                }
+                            }
+                            BasicText(summary,style=TextStyle(color=pal.text2,fontSize=12.sp,lineHeight=18.sp),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        Image(painterResource(R.drawable.ic_chevron_right),null,Modifier.size(18.dp),colorFilter=ColorFilter.tint(pal.text2))
+                    }
+                }
                 if(filtered.isEmpty())Card(pal){Tip(pal,"没有匹配的版本","试试其他关键词。")}
                 Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                 @Composable fun Pager(label:String,enabled:Boolean,click:()->Unit) {
@@ -3469,6 +3508,16 @@ class SettingsActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.height(92.dp))
             }
+        }
+    }
+
+    @Composable
+    private fun HistoryRefreshAction(pal:Pal) {
+        val loading=historyLoading.value
+        val rotation=rememberRefreshRotation(loading)
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled=!loading) {loadHistory()}
+            .semantics {contentDescription="刷新更新历史";stateDescription=if(loading)"旋转中" else if(rotation.isRunning)"归位中" else "已停止"},contentAlignment=Alignment.Center) {
+            Image(painterResource(R.drawable.ic_refresh),null,Modifier.size(21.dp).graphicsLayer {rotationZ=rotation.value},colorFilter=ColorFilter.tint(pal.text2))
         }
     }
 
