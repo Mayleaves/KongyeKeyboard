@@ -448,10 +448,7 @@ class SettingsActivity : ComponentActivity() {
         AppUpdate.restoreInstallation(this)
         updateDialogVisible.value=savedInstanceState?.getBoolean("update_dialog_visible",false)==true ||
             AppUpdate.isInstalling() || AppUpdate.installation.value==AppUpdate.Installation.Complete
-        Thread({
-            Lexicon.load(applicationContext)
-            PinyinEngine.initialize(applicationContext)
-        }, "Kongye Rime preload").start()
+        EngineStartup.start(applicationContext)
         enableEdgeToEdge()
         if(android.os.Build.VERSION.SDK_INT>=29)window.isNavigationBarContrastEnforced=false
         historyState.value=UpdateChecker.storedHistory(this)

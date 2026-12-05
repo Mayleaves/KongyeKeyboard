@@ -30,10 +30,27 @@ EXTRA_MODES = {'pinyin-adversarial', 'pinyin-400', 'umlaut-display', 'fuzzy-swit
                'typing-stats', 'stats-report-ui', 'input-coverage', 'candidate-pinyin-selection', 'candidate-mode', 'partial-delete', 'handwriting-touch','handwriting-punctuation','handwriting-symbols','touch-recognition','fast-typing','fast-typing-warm','clip-suggestion','live-240'}
 EXTRA_MODES.add('floating-edit')
 EXTRA_MODES.add('note-delete')
+EXTRA_MODES.add('engine-startup')
+EXTRA_MODES.add('candidate-latency')
+EXTRA_MODES.add('parallel-sentence')
+EXTRA_MODES.add('repair-order')
+EXTRA_MODES.add('handwriting-rotation')
+EXTRA_MODES.add('handwriting-resize')
+EXTRA_MODES.add('native-prefix')
+EXTRA_MODES.add('startup-commit')
+EXTRA_MODES.update({'startup-readiness','startup-fallback'})
+EXTRA_MODES.add('abbreviation-selection')
 EXTRA_MODES.add('phone-smoke-landscape')
 EXTRA_MODES.update({'phone-edit','phone-edit-landscape'})
 PHONE_SAFE = {'pinyin-adversarial', 'pinyin-400', 'correction-switches', 'layout-400','floating-edit','landscape-editor','note-delete'}
+PHONE_SAFE.add('handwriting-resize')
 PHONE_UI = {'phone-smoke','phone-smoke-landscape','phone-fast-typing','phone-fast-typing-warm','phone-edit','phone-edit-landscape'}
+PHONE_UI.add('abbreviation-selection')
+PHONE_UI.add('startup-commit')
+PHONE_UI.add('parallel-sentence')
+PHONE_UI.add('repair-order')
+PHONE_UI.add('candidate-latency')
+PHONE_UI.add('handwriting-rotation')
 
 
 def digest(p):
@@ -148,6 +165,13 @@ def main():
                     summary['runs'].append({'name':mode,'kind':'regression','status':'SKIPPED','reason':'Requires dedicated emulator for learning/UI interaction'})
                     print('Skipped dedicated-emulator mode '+mode,flush=True);save();continue
                 print('Running '+mode,flush=True)
+                if mode in {'abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order'}:
+                    # The preceding instrumentation can leave its test editor
+                    # focused. Close only that fixture before starting a fresh
+                    # instrumentation process, so old focus callbacks cannot
+                    # clear newly injected composition.
+                    closed,_=execute([ADB,'-s',args.serial,'shell','am','force-stop',PACKAGE+'.test'],folder/f'close-fixture-{mode}.log')
+                    if closed: raise RuntimeError('Cannot close previous independent test editor')
                 token=uuid.uuid4().hex
                 code,text=execute([ADB,'-s',args.serial,'shell','am','instrument','-w','-e','mode',mode,'-e','runToken',token,'-e','phoneUiAuthorized',str(args.phone_ui).lower(),RUNNER],folder/f'{mode}.log')
                 record={'name':mode,'kind':'regression','passed':success(code,text)}
@@ -175,6 +199,28 @@ def main():
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
                         if not fresh:record['error']='Stale or incomplete phone smoke report'
                     else:record.update(passed=False,error='No phone UI report')
+                if mode in {'abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order'}:
+                    target=folder/f'{mode}.json'
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
+                    if pulled==0 and target.exists():
+                        data=json.loads(target.read_text('utf8'))
+                        fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
+                        record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'])
+                        record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
+                        if mode in {'parallel-sentence','repair-order'}:record['reviews']=len(data.get('reviews',[]))
+                        if not fresh:record['error']='Stale or incomplete abbreviation-selection report'
+                    else:record.update(passed=False,error='No abbreviation-selection report')
+                if mode=='engine-startup':
+                    target=folder/f'{mode}.json'
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
+                    if pulled==0 and target.exists():
+                        data=json.loads(target.read_text('utf8'))
+                        fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
+                        record.update(cases=len(data['cases']),failures=len(data['failures']),phases=data['phases'],
+                                      settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'])
+                        record['passed'] &= fresh and data.get('passed') is True and not data['failures'] and data['settingsPreserved'] and data['personalDataPreserved']
+                        if not fresh:record['error']='Stale or incomplete startup-phase diagnostic'
+                    else:record.update(passed=False,error='No startup-phase report')
                 if mode=='handwriting-symbols':
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')

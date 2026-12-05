@@ -17,7 +17,7 @@ object PhoneSmokeRegression {
         check(authorized) {"Physical UI testing requires explicit authorization"}
         val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
         fun digest():String? {val f=File(ctx.filesDir,"user_lexicon.txt");return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}else null}
-        val personal=digest();val records=JSONArray();var passed=false;var failure="";var ime:KongyeIME?=null
+        val personal=digest();val records=JSONArray();val handwritingGeometry=JSONArray();var passed=false;var failure="";var ime:KongyeIME?=null
         @Suppress("UNCHECKED_CAST") fun <T> ui(f:()->T):T {var v:Any?=null;var e:Throwable?=null;i.runOnMainSync {try{v=f()}catch(t:Throwable){e=t}};e?.let {throw it};return v as T}
         fun waitFor(label:String,f:()->Boolean) {val end=SystemClock.uptimeMillis()+30000;while(SystemClock.uptimeMillis()<end){if(ui(f))return;SystemClock.sleep(40)};error("Timed out: $label")}
         fun tree(v:View):List<View> = listOf(v)+(if(v is ViewGroup)(0 until v.childCount).flatMap {tree(v.getChildAt(it))}else emptyList())
@@ -35,6 +35,16 @@ object PhoneSmokeRegression {
         val side=HandwriteView::class.java.getDeclaredMethod("sideRect",Int::class.javaPrimitiveType).apply {isAccessible=true}
         val auto=i.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         val folder=File(ctx.getExternalFilesDir(null),"phone-smoke").apply {mkdirs()}
+        fun geometry(stage:String) {
+            handwritingGeometry.put(ui {JSONObject().put("stage",stage).put("views",JSONArray().apply {
+                views().filter {it is HandwriteView||it is FullHandwritingControls||it is CandidateBar||it.javaClass.simpleName=="Root"}.forEach {v->
+                    val at=IntArray(2);v.getLocationInWindow(at)
+                    put(JSONObject().put("type",v.javaClass.simpleName).put("shown",v.isShown).put("width",v.width).put("height",v.height)
+                        .put("x",at[0]).put("y",at[1]).put("layoutRequested",v.isLayoutRequested).put("parent",v.parent?.javaClass?.simpleName)
+                        .put("fullScreen",(v as? HandwriteView)?.fullScreen))
+                }
+            })})
+        }
         fun shot(name:String) {
             ui {safe(checkNotNull(ime))}
             val image=checkNotNull(auto.takeScreenshot());File(folder,"${if(landscape) "landscape-" else ""}$name.png").outputStream().use {image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()
@@ -56,6 +66,8 @@ object PhoneSmokeRegression {
             SystemClock.sleep(1200);i.waitForIdleSync()
             waitFor("independent phone keyboard") {views().filterIsInstance<KeyboardView>().any {it.isShown&&!it.preview && (it.listener as? KongyeIME)?.currentInputEditorInfo?.packageName==ctx.packageName+".test"}}
             val live=ui {views().filterIsInstance<KeyboardView>().first {it.isShown&&!it.preview}.listener as KongyeIME};ime=live
+            waitFor("requested editor orientation") {safe(live);live.resources.configuration.orientation==
+                if(landscape)android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT}
             fun board()=views().filterIsInstance<KeyboardView>().first {it.isShown&&!it.preview && it.listener===live}
             fun before()=live.currentInputConnection?.getTextBeforeCursor(80,0)?.toString().orEmpty()
             for(layout in listOf("26","14","9")) {
@@ -104,9 +116,14 @@ object PhoneSmokeRegression {
             val writing=ui {views().filterIsInstance<HandwriteView>().first {it.isShown}}
             SystemClock.sleep(300)
             val halfHeight=ui {writing.height}
+            val halfTop=ui {val at=IntArray(2);writing.getLocationInWindow(at);at[1]}
+            val halfAction=ui {writing.actionButtonSize(halfHeight)}
+            geometry("half-before-expand")
             ui {safe(live);val r=side.invoke(writing,5) as android.graphics.RectF;tap(writing,r.centerX(),r.centerY())}
-            waitFor("phone full-screen handwriting layout") {writing.fullScreen && writing.height>halfHeight &&
+            geometry("immediately-after-expand")
+            waitFor("phone full-screen handwriting layout") {writing.fullScreen && writing.isShown && writing.width>0 && writing.height>0 && !writing.isLayoutRequested &&
                 views().filterIsInstance<FullHandwritingControls>().any {it.isShown && it.width>0 && it.height>0 && !it.isLayoutRequested}}
+            geometry("full-layout-ready")
             // A mode flag and measured bounds can precede the compositor frame.
             // Capture only after the new controls have actually drawn twice.
             val drawn=java.util.concurrent.CountDownLatch(1)
@@ -123,13 +140,31 @@ object PhoneSmokeRegression {
                 safe(live)
                 val buttons=tree(controls).filter {it.contentDescription?.toString() in listOf("收回全屏手写","撤销笔画","重做笔画","空格","删除","回车")}
                 check(buttons.size==6 && buttons.all {it.width>0&&it.height>0} && buttons.maxOf {it.width}-buttons.minOf {it.width}<=1)
+                check(buttons.all {kotlin.math.abs(it.width-halfAction.x)<=1 && kotlin.math.abs(it.height-halfAction.y)<=1}) {"Full actions no longer match half-screen Enter size"}
                 val bar=views().filterIsInstance<CandidateBar>().first {it.isShown&&it.listener===live}
                 val at=IntArray(2);bar.getLocationInWindow(at)
+                val canvasAt=IntArray(2);writing.getLocationInWindow(canvasAt)
+                val controlAt=IntArray(2);controls.getLocationInWindow(controlAt)
+                check(canvasAt[1]<halfTop && canvasAt[1]+writing.height==at[1]) {"Full canvas must extend above the half pad and meet the actual candidate bar"}
+                check(at[1]+bar.height==controlAt[1] && controlAt[1]+controls.height<=controls.rootView.height) {"Full handwriting controls overlap or leave the window"}
+                check(writing.writingBounds().right>writing.width-10*ctx.resources.displayMetrics.density) {"Full handwriting must use the former side rail"}
                 val insets=android.inputmethodservice.InputMethodService.Insets();live.onComputeInsets(insets)
                 check(insets.contentTopInsets==at[1]) {"Phone reserves hidden keyboard below full-screen handwriting"}
+                check(insets.touchableRegion.contains(canvasAt[0]+writing.width/2,canvasAt[1]+writing.height/2)) {"Full canvas is not touchable"}
+                val pad=writing.writingBounds()
+                val now=SystemClock.uptimeMillis()
+                for((action,point) in listOf(MotionEvent.ACTION_DOWN to (pad.centerX() to pad.top+12),MotionEvent.ACTION_MOVE to (pad.centerX()+30 to pad.top+45),MotionEvent.ACTION_UP to (pad.centerX()+45 to pad.top+70))) {
+                    val event=MotionEvent.obtain(now,SystemClock.uptimeMillis(),action,point.first,point.second,0)
+                    try {check(writing.onTouchEvent(event))}finally {event.recycle()}
+                }
+                check(writing.canUndo&&writing.inkStrokes().size==1) {"Upper full-screen canvas lost handwriting"}
+                writing.undoStroke();check(writing.canRedo&&writing.empty)
+                writing.redoStroke();check(writing.canUndo&&writing.inkStrokes().size==1)
+                writing.clear()
             }
             shot("full-handwriting");records.put(JSONObject().put("kind","compact-full-handwriting-insets")
                 .put("halfCanvasHeightPx",halfHeight).put("fullCanvasHeightPx",ui {writing.height})
+                .put("halfCanvasTopPx",halfTop).put("upperInkUndoRedo",true)
                 .put("controlsHeightPx",ui {controls.height}).put("drawsBeforeCapture",drawCount).put("passed",true))
             ui {safe(live);views().first {it.isShown && it.contentDescription=="收回全屏手写"}.performClick()}
             waitFor("phone handwriting collapse") {!writing.fullScreen}
@@ -142,7 +177,11 @@ object PhoneSmokeRegression {
             records.put(JSONObject().put("kind","hidden-ime-clears-insets").put("passed",true))
             }
             passed=true
-        } catch(t:Throwable) {failure=t.javaClass.simpleName+": "+t.message;throw t}
+        } catch(t:Throwable) {
+            failure=t.javaClass.simpleName+": "+t.message
+            if(ime!=null)runCatching {geometry("failure");shot("failure")}
+            throw t
+        }
         finally {
             ui {
                 ime?.takeIf {it.currentInputEditorInfo?.packageName==ctx.packageName+".test"}?.let {it.onKey(Key(Kind.RESET));it.onKey(Key(Kind.ABC));it.requestHideSelf(0)}
@@ -151,7 +190,7 @@ object PhoneSmokeRegression {
             File(folder,"results.json").writeText(JSONObject().put("runToken",token).put("complete",true).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
                 .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT).put("passed",passed).put("failure",failure)
                 .put("scope",if(editOnly)"editing" else "full-smoke")
-                .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",digest()==personal).put("cases",records).toString(2))
+                .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",digest()==personal).put("cases",records).put("handwritingGeometry",handwritingGeometry).toString(2))
         }
         check(prefs.all==saved && digest()==personal)
         report(if(editOnly)"PHONE EDIT PASSED: actual key taps, selection/delete, docked and floating edit panels; settings and learning data preserved" else "PHONE SMOKE PASSED: 26/14/9 actual key taps, candidate selection/delete, floating layout, compact full handwriting; settings and learning data preserved")

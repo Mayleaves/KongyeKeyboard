@@ -107,6 +107,17 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("correction-live".equals(mode)) {CorrectionLiveRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fuzzy-switches".equals(mode)) {FuzzySwitchRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("correction-switches".equals(mode)) {CorrectionSwitchRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("engine-startup".equals(mode)) {EngineStartupRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("candidate-latency".equals(mode)) {CandidateLatencyProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("repair-order".equals(mode)) {RepairOrderRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("handwriting-rotation".equals(mode)) {HandwritingRotationRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("handwriting-resize".equals(mode)) {HandwritingResizeRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("parallel-sentence".equals(mode)) {ParallelSentenceRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("native-prefix".equals(mode)) {NativePrefixRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("startup-commit".equals(mode)) {StartupCommitRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("startup-readiness".equals(mode) || "startup-fallback".equals(mode)) {StartupReadinessRegression.INSTANCE.run(this,corpusRunToken,"startup-fallback".equals(mode));finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("abbreviation-coverage".equals(mode)) {AbbreviationCoverageProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("abbreviation-selection".equals(mode)) {AbbreviationSelectionRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("correction-matrix".equals(mode)) {CorrectionMatrixRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("paired-symbols".equals(mode)) {PairedSymbolsRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("clip-suggestion".equals(mode)) {ClipSuggestionRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
@@ -222,7 +233,7 @@ public final class OfflineResourcesCheck extends Instrumentation {
             }
             if ("engine".equals(mode)) {
                 long start=android.os.SystemClock.elapsedRealtime();
-                Lexicon.INSTANCE.loadFrom(ctx.getAssets().open("lexicon.txt"),null);
+                Lexicon.INSTANCE.loadFrom(ctx.getAssets().open("lexicon.txt"),null,false);
                 report("PASS engine cold load ms: "+(android.os.SystemClock.elapsedRealtime()-start));
                 for(String[] sample:new String[][]{{"nain","年"},{"sih","是"},{"zhrmbang","真棒"},{"zhenbng","真棒"},{"zhenbgang","真棒"},{"nihoa","你好"},{"mihao","你好"},{"nhao","你好"},{"nihaoo","你好"}}) {
                     long query=System.nanoTime();

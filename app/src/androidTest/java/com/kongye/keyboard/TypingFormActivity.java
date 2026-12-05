@@ -2,9 +2,29 @@ package com.kongye.keyboard;
 
 /** Ordinary multiline field for synthetic keyboard-only QA; no saved state. */
 public final class TypingFormActivity extends android.app.Activity {
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if(focused && getIntent().getBooleanExtra("rotation_reopen",false)) {
+            android.view.View field=findViewById(300);
+            if(field!=null) {
+                field.requestFocus();
+                field.post(() -> ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+                        .showSoftInput(field,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));
+            }
+        }
+    }
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        android.content.Intent merged = new android.content.Intent(getIntent());
+        if(intent.getExtras()!=null)merged.putExtras(intent.getExtras());
+        setIntent(merged);
+        if(intent.hasExtra("landscape"))setRequestedOrientation(intent.getBooleanExtra("landscape",false)
+                ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
     @Override public void onCreate(android.os.Bundle state) {
         super.onCreate(state);
-        if(getIntent().getBooleanExtra("landscape",false))setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        if(getIntent().hasExtra("landscape"))setRequestedOrientation(getIntent().getBooleanExtra("landscape",false)
+                ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(1); root.setPadding(30, 70, 30, 20);
@@ -32,7 +52,7 @@ public final class TypingFormActivity extends android.app.Activity {
         setContentView(root);
         if (getIntent().getBooleanExtra("show_keyboard", false)) {
             field.requestFocus();
-            field.postDelayed(() -> ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT), 600);
+            field.postDelayed(() -> ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT), getIntent().getIntExtra("keyboard_delay_ms",600));
         }
     }
 }

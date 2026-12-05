@@ -16,6 +16,38 @@ object FcitxEngine {
     private var input=""
     private var fuzzy=emptySet<String>()
     private var correctionFlags=-1
+    @Volatile internal var orderRepairQueries=true
+    internal data class RepairWork(val variants:Int,val originalEvents:Int,val plannedEvents:Int,val sentEvents:Int)
+    @Volatile internal var lastRepairWork=RepairWork(0,0,0,0);private set
+    private var sentEvents=0
+    private fun editEvents(from:String,to:String):Int {
+        if(from.startsWith(to))return from.length-to.length
+        val prefix=from.commonPrefixWith(to).length
+        return minOf(to.length,from.length+to.length-2*prefix)
+    }
+    /** Change only execution order. Restore the caller's candidate priority later. */
+    internal fun repairOrder(from:String,variants:List<String>,restore:String):List<Int> {
+        val original=variants.indices.toList()
+        fun cost(order:List<Int>):Int {
+            var previous=from;var total=0
+            for(index in order){total+=editEvents(previous,variants[index]);previous=variants[index]}
+            return total+editEvents(previous,restore)
+        }
+        var best=original;var bestCost=cost(original)
+        // Bounded variants (at most 12): try each first hop, greedily reusing
+        // the cheapest remaining prefix. Keep original order unless strictly cheaper.
+        for(first in variants.indices) {
+            val remaining=original.toMutableList();val order=ArrayList<Int>();var previous=from
+            var next=first
+            while(remaining.isNotEmpty()) {
+                remaining.remove(next);order.add(next);previous=variants[next]
+                if(remaining.isNotEmpty())next=remaining.minWith(compareBy<Int> {editEvents(previous,variants[it])}.thenBy {it})
+            }
+            val work=cost(order)
+            if(work<bestCost){best=order;bestCost=work}
+        }
+        return best
+    }
     private fun <T> native(action:()->T):T = try {owner.submit<T> {action()}.get()}
         catch(e:java.util.concurrent.ExecutionException) {throw (e.cause ?: e)}
     fun initialize(ctx:Context) {
@@ -70,13 +102,23 @@ object FcitxEngine {
         fun checkCurrent() {if(!current()) throw java.util.concurrent.CancellationException()}
         if(input.startsWith(raw)) {
             while(input.length>raw.length) {
-                checkCurrent();Fcitx.sendKeySymToFcitx(0xff08,0,0,false,0);input=input.dropLast(1)
+                checkCurrent();Fcitx.sendKeySymToFcitx(0xff08,0,0,false,0);sentEvents++;input=input.dropLast(1)
             }
         } else {
-            if(!raw.startsWith(input)) {Fcitx.resetInputContext();input=""}
+            if(!raw.startsWith(input)) {
+                val shared=input.commonPrefixWith(raw)
+                // A nearby spelling often changes only the last few letters.
+                // Keep the native prefix when editing it takes fewer key events
+                // than clearing and replaying the entire input.
+                if(input.length-shared.length+raw.length-shared.length<raw.length) {
+                    while(input.length>shared.length) {
+                        checkCurrent();Fcitx.sendKeySymToFcitx(0xff08,0,0,false,0);sentEvents++;input=input.dropLast(1)
+                    }
+                } else {Fcitx.resetInputContext();input=""}
+            }
             while(input.length<raw.length) {
                 checkCurrent()
-                val ch=raw[input.length];Fcitx.sendKeyToFcitxChar(ch,0,0,false,0);input+=ch
+                val ch=raw[input.length];Fcitx.sendKeyToFcitxChar(ch,0,0,false,0);sentEvents++;input+=ch
             }
         }
         Fcitx.flush()
@@ -86,6 +128,7 @@ object FcitxEngine {
     fun candidatesLive(keys:List<String>,current:()->Boolean,onPrimary:(List<Cand>)->Unit):List<Cand> = query(keys,current,false,onPrimary)
     private fun query(keys:List<String>,current:()->Boolean,includeShort:Boolean,onPrimary:((List<Cand>)->Unit)?=null):List<Cand> = native {
         check(ready)
+        lastRepairWork=RepairWork(0,0,0,0)
         if(!current()) throw java.util.concurrent.CancellationException()
         if(fuzzy!=Lexicon.fuzzyRules || correctionFlags!=SpellingAssist.correctionFlags) configure(Lexicon.fuzzyRules)
         val raw=keys.joinToString("")
@@ -211,12 +254,26 @@ object FcitxEngine {
             val extra=if(SpellingAssist.correctionFlags and 4!=0 && raw.length in 4..32 &&
                 raw.all {it in 'a'..'z'} && raw.last()==raw[raw.lastIndex-1])listOf(raw.dropLast(1)) else emptyList()
             val variants=(extra+boundary+if(protectedPhrase)emptyList() else SpellingAssist.repairs(raw,current)).distinct().take(12)
-            for(variant in variants) {
-                if(!current()) throw java.util.concurrent.CancellationException()
-                prepare(variant,current)
-                val alternative=collect(variant,raw,12).firstOrNull {it.n==count} ?: continue
-                if(repairs.none {it.w==alternative.w})repairs.add(alternative)
+            val startInput=input
+            fun work(order:List<Int>):Int {
+                var previous=startInput;var total=0
+                for(index in order){total+=editEvents(previous,variants[index]);previous=variants[index]}
+                return total+editEvents(previous,raw)
             }
+            val originalOrder=variants.indices.toList()
+            val queryOrder=if(orderRepairQueries)repairOrder(startInput,variants,raw) else originalOrder
+            val matches=arrayOfNulls<Cand>(variants.size)
+            val at=sentEvents
+            for(index in queryOrder) {
+                if(!current()) throw java.util.concurrent.CancellationException()
+                val variant=variants[index]
+                prepare(variant,current)
+                matches[index]=collect(variant,raw,12).firstOrNull {it.n==count}
+            }
+            prepare(raw,current)
+            lastRepairWork=RepairWork(variants.size,work(originalOrder),work(queryOrder),sentEvents-at)
+            // Preserve the original variant priority and first-word deduplication.
+            for(alternative in matches.filterNotNull())if(repairs.none {it.w==alternative.w})repairs.add(alternative)
             val additions=ArrayList<Cand>()
             for(c in repairs) {
                 val old=result.indexOfFirst {it.w==c.w}
@@ -239,7 +296,23 @@ object FcitxEngine {
                     result.add(at,c)
                 }
             }
-        } finally {prepare(raw,current)}
+        } finally {
+            // The repair pass already restored raw for its edit accounting.
+            // Only expanded-prefix queries (or an interrupted variant) need
+            // another restore; avoid a duplicate native event-loop flush.
+            if(input!=raw)prepare(raw,current)
+        }
+        // Native abbreviation decoding intentionally keeps only a small set of
+        // multi-character phrases before listing first-syllable characters.
+        // Retain its order and add bounded, canonical dictionary-only coverage
+        // before partial candidates. Entry-backed choices consume the original
+        // initial keys directly and learn the entry's full standard reading.
+        val seen=result.mapTo(HashSet()) {it.w}
+        val coverage=Lexicon.initialCoverageCandidates(tokens,if(includeShort)256 else 16,current).filter {seen.add(it.w)}
+        if(coverage.isNotEmpty()) {
+            val at=result.indexOfFirst {it.n<count}.let {if(it<0)result.size else it}
+            result.addAll(at,coverage)
+        }
         HanReadings.complete(withCompletions(result)+literal,keys)
     }
 

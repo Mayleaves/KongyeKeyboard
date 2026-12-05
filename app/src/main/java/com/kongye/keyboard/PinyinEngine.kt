@@ -14,6 +14,14 @@ object PinyinEngine {
     @Volatile var failure: String? = null; private set
     @Volatile var version = ""; private set
     private var core: RimeBridge? = null
+    private class SentenceQuery(val engine:RimeBridge,val revision:Long,val raw:String,val words:List<RimeBridge.Candidate>)
+    private var sentenceRevision=0L
+    private val sentenceWorker=java.util.concurrent.ScheduledThreadPoolExecutor(1) { job ->
+        Thread(job,"Kongye sentence preparation").apply {isDaemon=true}
+    }.apply {removeOnCancelPolicy=true}
+    // Kept internal so the release-device regression can compare identical
+    // queries in sequential and parallel execution without changing settings.
+    @Volatile internal var parallelSentenceQueries=true
     private val cache = object : LinkedHashMap<String, List<Cand>>(96, .75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, List<Cand>>?) = size > 96
     }
@@ -99,6 +107,7 @@ object PinyinEngine {
     }
 
     fun candidatesLive(keys: List<String>, abbr: Boolean, current: () -> Boolean, onPrimary: (List<Cand>) -> Unit): List<Cand> {
+        EngineStartup.awaitCandidates(keys,abbr,current)
         if(FcitxEngine.ready && layout(keys)=="26" && abbr) {
             return nativeCandidates(keys,current,false,onPrimary)
         }
@@ -124,21 +133,50 @@ object PinyinEngine {
                 ((if (keepFirst) words.take(1) else emptyList()) + repairs + words).distinctBy { it.w }
             return PinyinExpressions.insert((Lexicon.userCandidates(keys,true)+ranked).distinctBy {it.w}, keys)
         }
-        val words = when {
-            expanded -> FcitxEngine.candidates(keys,current)
-            onPrimary == null -> FcitxEngine.primaryCandidates(keys,current)
-            else -> FcitxEngine.candidatesLive(keys,current) { onPrimary(merge(it)) }
+        val raw=keys.joinToString("")
+        // Use the same spelling snapshot for both execution modes and reuse it
+        // during the final merge instead of rebuilding the display lattice.
+        val spelling=Lexicon.streamingDisplay(keys)
+        val parts=spelling.split('\'')
+        val eligible=ready && keys.size in 5..32 && "'" !in keys && parts.size>=3&&parts.all(Lexicon::isCompleteSyllable)
+        val canPrepare=parallelSentenceQueries && !Thread.holdsLock(this) && eligible
+        val prepared=if(canPrepare) sentenceWorker.submit<SentenceQuery?> {prepareSentenceQuery(raw,current)} else null
+        try {
+            val words = when {
+                expanded -> FcitxEngine.candidates(keys,current)
+                onPrimary == null -> FcitxEngine.primaryCandidates(keys,current)
+                else -> FcitxEngine.candidatesLive(keys,current) { onPrimary(merge(it)) }
+            }
+            var original:SentenceQuery?=null
+            if(prepared!=null && ready) {
+                while(true) {
+                    if(!current())throw java.util.concurrent.CancellationException()
+                    try {original=prepared.get(10,java.util.concurrent.TimeUnit.MILLISECONDS);break}
+                    catch(_:java.util.concurrent.TimeoutException) { }
+                    catch(e:java.util.concurrent.ExecutionException) {throw (e.cause ?: e)}
+                }
+            }
+            // First native batches do not wait for sentence preparation. Only
+            // the final merge needs its result; stale queued work is discarded.
+            repairs = if(ready) sentenceRepairs(keys,current,words.firstOrNull(),original,spelling,parts) else emptyList()
+            return merge(words)
+        } finally {
+            prepared?.cancel(false)
         }
-        repairs = sentenceRepairs(keys, current, words.firstOrNull())
-        return merge(words)
     }
 
-    @Synchronized private fun sentenceRepairs(keys: List<String>, current: () -> Boolean, nativeFirst: Cand?): List<Cand> {
+    @Synchronized private fun prepareSentenceQuery(raw:String,current:()->Boolean):SentenceQuery? {
+        if(!current())throw java.util.concurrent.CancellationException()
+        val engine=core?.takeIf {ready} ?: return null
+        val words=engine.query("kongye_26",raw).candidates.toList()
+        if(!current())throw java.util.concurrent.CancellationException()
+        return SentenceQuery(engine,sentenceRevision,raw,words)
+    }
+
+    @Synchronized private fun sentenceRepairs(keys:List<String>,current:()->Boolean,nativeFirst:Cand?,prepared:SentenceQuery?,display:String,parts:List<String>):List<Cand> {
         val rime = core ?: return emptyList()
         if (keys.size !in 5..32 || "'" in keys) return emptyList()
         val raw = keys.joinToString("")
-        val display = Lexicon.streamingDisplay(keys)
-        val parts = display.split('\'')
         if (parts.size < 3) return emptyList()
         val variants = (SpellingAssist.sentenceVariants(raw, parts, current) +
             if((nativeFirst?.n!=keys.size || nativeFirst.correction) && SpellingAssist.correctionFlags and 3==3 && SpellingAssist.transpositions(raw).isNotEmpty())
@@ -149,7 +187,7 @@ object PinyinEngine {
             if (!current()) throw java.util.concurrent.CancellationException()
             return rime.query(schema, input).candidates.toList()
         }
-        val original = query(raw)
+        val original = prepared?.takeIf {it.engine===rime && it.revision==sentenceRevision && it.raw==raw}?.words ?: query(raw)
         val initials = parts.takeWhile { it.length==1 && it[0] in "bpmfdtnlgkhjqxrzcsyw" || it in listOf("zh","ch","sh") }
         for (size in minOf(initials.size,6) downTo 2) {
             if(parts.drop(size).count {it.length>=2}<2) continue
@@ -354,6 +392,7 @@ object PinyinEngine {
     @Synchronized fun recordPick(c: Cand) {
         val choice = c.nativeChoice ?: return
         if(choice.schema.startsWith("fcitx/")) return
+        sentenceRevision++
         core?.learn(choice.schema, choice.raw, c.w)
         cache.clear()
     }

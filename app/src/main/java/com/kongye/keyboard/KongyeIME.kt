@@ -519,11 +519,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         floating = V3Prefs.keyboardForm(this) == KeyboardForm.FLOATING
         Lexicon.fuzzyRules = Prefs.fuzzy(this)
         ClipStore.load(this)
-        Thread {
-            Lexicon.load(applicationContext)
-            PinyinEngine.initialize(applicationContext)
-            main.post { if (seq.isNotEmpty()) refreshComposing() }
-        }.start()
+        EngineStartup.start(applicationContext) { if (seq.isNotEmpty()) refreshComposing() }
         clipboard = getSystemService(ClipboardManager::class.java)
         SmsCodeClipboard.schedule(this)
         clipboard?.addPrimaryClipChangedListener(clipListener)
@@ -1973,7 +1969,10 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         zh && keys.isNotEmpty() && keys.all {it.length==1} && flag(Prefs.ABBR) && FcitxEngine.ready
 
     private fun refreshComposing(originalOrder: List<Cand> = emptyList()) {
-        val keys=seq.toList();val revision=++candidateRevision
+        val keys=seq.toList();val previousRevision=candidateRevision;val revision=++candidateRevision
+        // A readiness/settings refresh replaces the query for the same queued
+        // composition. Its pending confirmation must follow the replacement.
+        pendingPick?.takeIf {it.first==previousRevision}?.let {pendingPick=revision to it.second}
         if(candidatePinyin.updateInput(keys))unfilteredPinyinCandidates=null
         if (!passwordField && sink == Sink.NONE && android.util.Log.isLoggable("KongyePinyin", android.util.Log.DEBUG)) {
             val raw = keys.joinToString("")
@@ -2224,7 +2223,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             Kind.SPACE -> {
                 if(seq.isEmpty() && assoc.isNotEmpty() && V3Prefs.enabled(this,V3Prefs.ASSOC_SPACE,false)) {onAssoc(0);return}
                 if (seq.isNotEmpty()) {
-                    if(candidatesPending) {pendingPick=candidateRevision to 0;pendingExplicitChoice=false}
+                    if(candidatesPending && resolvedKeys!=seq.toList()) {pendingPick=candidateRevision to 0;pendingExplicitChoice=false}
                     else cands.firstOrNull()?.let { pick(it) } ?: commitRaw()
                 }
                 else { assoc = emptyList(); commitOut(" "); renderBar(); updateAutoCaps() }

@@ -57,13 +57,13 @@ object Lexicon {
     private val candidateCache=object:LinkedHashMap<String,List<Cand>>(96,.75f,true) {
         override fun removeEldestEntry(eldest:MutableMap.MutableEntry<String,List<Cand>>?)=size>96
     }
-    private fun rebuildRanges() {
+    private fun rebuildRanges(buildCorrections:Boolean = true) {
         prefixRanges.clear();rangeEntries=sorted;rangeExtras.clear()
         for(i in sorted.indices) for(length in 1..min(3,sorted[i].p.length)) {
             val prefix=sorted[i].p.substring(0,length)
             prefixRanges[prefix]=prefixRanges[prefix]?.let {it.first..i} ?: i..i
         }
-        corrector = PinyinCorrection(sorted.map {it.p})
+        corrector = if(buildCorrections) PinyinCorrection(sorted.map {it.p}) else null
         candidateCache.clear()
     }
     private val exact = HashMap<String, ArrayList<Entry>>()
@@ -123,10 +123,10 @@ object Lexicon {
     private var dirty = false
     private var userFile: File? = null
 
-    fun load(ctx: Context) {
+    fun load(ctx: Context, deferCorrections:Boolean = false) {
         learningEnabled=Prefs.of(ctx).getBoolean(Prefs.LEARN,true)
         if (ready) return
-        loadFrom(ctx.assets.open("lexicon.txt"), File(ctx.filesDir, "user_lexicon.txt"))
+        loadFrom(ctx.assets.open("lexicon.txt"), File(ctx.filesDir, "user_lexicon.txt"), deferCorrections)
     }
 
     @Synchronized fun loadReadings(file: File) {
@@ -150,7 +150,7 @@ object Lexicon {
     }
 
     /** 拆出来是为了能在电脑上用 JVM 直接测引擎（tools/engine_check） */
-    fun loadFrom(input: InputStream, uf: File?) {
+    fun loadFrom(input: InputStream, uf: File?, deferCorrections:Boolean = false) {
         if (ready) return
         synchronized(this) {
             if (ready) return
@@ -213,7 +213,7 @@ object Lexicon {
                 v.sortWith(bySc)
                 if (v.size > 800) byHead[k] = ArrayList(v.subList(0, 800))
             }
-            rebuildRanges()
+            rebuildRanges(buildCorrections=!deferCorrections)
             ready = true
         }
     }
@@ -312,6 +312,22 @@ object Lexicon {
             }
         }
         return candidates.sortedByDescending { it.score }.distinctBy { it.w }.take(6)
+    }
+
+    /** Bounded dictionary coverage for pure initials omitted by native beam pruning.
+     * This is an optional suffix of the native page, never a first-word override.
+     */
+    @Synchronized
+    fun initialCoverageCandidates(tokens:List<String>,limit:Int,current:()->Boolean):List<Cand> {
+        if(!ready || tokens.size !in 2..6 || tokens.any {!isTypedInitial(it)})return emptyList()
+        val count=tokens.sumOf {it.length}
+        return initials[tokens.joinToString("") {it.take(1)}].orEmpty().asSequence()
+            .filter {entry ->
+                if(!current())throw java.util.concurrent.CancellationException()
+                entry.syl.size==tokens.size && tokens.indices.all {entry.syl[it].startsWith(tokens[it])}
+            }
+            .map {entry ->Cand(entry.w,count,entry,entry.sc+boost(entry),abbr=true,py=entry.syl.joinToString(" "))}
+            .sortedByDescending {it.score}.distinctBy {it.w}.take(limit).toList()
     }
 
     /** Keep the longest verified prefix when the remaining keys cannot yet form a word. */
@@ -611,8 +627,10 @@ object Lexicon {
 
     /** 候选召回与有权重的编辑距离分开：漏打、多打、邻键及颠倒，长词最多两处。 */
     private fun corrections(s: String): List<Cand> {
+        if(nativeOnly)return emptyList()
+        val index=corrector ?: PinyinCorrection(sorted.map {it.p}).also {corrector=it}
         val out=ArrayList<Cand>()
-        for (match in corrector?.lookup(s).orEmpty()) {
+        for (match in index.lookup(s)) {
             for (e in exact[match.spelling].orEmpty().take(10)) {
                 val singlePenalty=if(e.w.length==1 && match.penalty>7f) 18f else 0f
                 out.add(Cand(e.w,s.length,e,e.sc+boost(e)-match.penalty-singlePenalty,

@@ -17,6 +17,7 @@
 -dontwarn java.awt.**
 -keep class com.kongye.keyboard.RimeBridge** { *; }
 -keep class com.kongye.keyboard.PinyinEngine** { *; }
+-keep class com.kongye.keyboard.EngineStartup { *; }
 -keep class com.kongye.keyboard.OpenHandwriting** { *; }
 -keep class com.kongye.keyboard.HandwritingPinyin { *; }
 -keep class com.kongye.keyboard.LanguageResources** { *; }

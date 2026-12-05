@@ -1,0 +1,271 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -11,8 +11,8 @@
+         applicationId = "com.kongye.keyboard"
+         minSdk = 26
+         targetSdk = 36
+-        versionCode = 98
+-        versionName = "4.2.14"
++        versionCode = 97
++        versionName = "4.2.13"
+         testInstrumentationRunner = "com.kongye.keyboard.OfflineResourcesCheck"
+         // ML Kit 的识别、翻译带原生库；只要 64 位 ARM，安装包小很多
+         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+--- a/app/proguard-rules.pro
++++ b/app/proguard-rules.pro
+@@ -26,6 +26,9 @@
+     private *** handCands;
+     private *** resolvedKeys;
+     private boolean candidatesPending;
++    public boolean getCoalesceCandidateDispatch*(...);
++    public void setCoalesceCandidateDispatch*(...);
++    public long getCandidateSubmissions*(...);
+ }
+ 
+ # 1.3.0：手写的数字墨水库带进了 WorkManager 和 Room。数据库实现类（WorkDatabase_Impl）、
+--- /dev/null
++++ b/app/src/androidTest/java/com/kongye/keyboard/DispatchComparisonRegression.kt
+@@ -0,0 +1,57 @@
++package com.kongye.keyboard
++
++import android.app.Instrumentation
++import android.os.Bundle
++import java.io.File
++import java.security.MessageDigest
++import org.json.JSONArray
++import org.json.JSONObject
++
++/** Same-process, forward/reverse UI comparison with no fixed debounce delay. */
++object DispatchComparisonRegression {
++    fun run(i:Instrumentation,token:String,authorized:Boolean) {
++        check(android.os.Build.MODEL.startsWith("sdk_")||authorized)
++        val ctx=i.targetContext;val runs=JSONArray();var failure=""
++        val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
++        fun hash():String {val f=File(ctx.filesDir,"user_lexicon.txt");return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}else "missing"}
++        val personal=hash()
++        try {
++            for(round in 0..1)for(enabled in if(round==0)listOf(false,true)else listOf(true,false)) {
++                FastTypingRegression.run(i,token,true,authorized,enabled)
++                val report=JSONObject(File(ctx.getExternalFilesDir(null),"fast-typing/results.json").readText())
++                check(report.getString("runToken")==token&&report.getBoolean("passed")&&report.getBoolean("complete"))
++                check(report.getBoolean("settingsPreserved")&&report.getBoolean("personalDataPreserved"))
++                val cases=report.getJSONArray("cases")
++                for(index in 0 until cases.length()) {
++                    val row=cases.getJSONObject(index)
++                    if(row.has("candidateSubmissions")) {
++                        val length=row.getString("input").length
++                        val limit=if(enabled&&row.getBoolean("overlappingFingers"))(length+2)/3 else length
++                        check(row.getLong("candidateSubmissions") in 1L..limit.toLong()) {"Extra candidate submissions for one touch callback"}
++                    }
++                }
++                report.put("round",round);runs.put(report)
++            }
++            for(index in 0..5) {
++                val words=(0 until runs.length()).map {runs.getJSONObject(it).getJSONArray("cases").getJSONObject(index).getString("firstCandidate")}
++                check(words.distinct().size==1) {"Final UI candidate changed across dispatch modes: $words"}
++            }
++        }catch(t:Throwable){failure=t.javaClass.simpleName+": "+t.message}
++        finally {
++            // Independent of a nested IME accessor or cleanup failure.
++            i.runOnMainSync {
++                val e=prefs.edit().clear();saved.forEach {(k,v)->when(v){is String->e.putString(k,v);is Boolean->e.putBoolean(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Float->e.putFloat(k,v);is Set<*> -> @Suppress("UNCHECKED_CAST")e.putStringSet(k,v as Set<String>)}};e.commit()
++            }
++        }
++        val settingsPreserved=prefs.all==saved;val personalPreserved=hash()==personal
++        val preserved=settingsPreserved&&personalPreserved&&(0 until runs.length()).all {runs.getJSONObject(it).getBoolean("settingsPreserved")&&runs.getJSONObject(it).getBoolean("personalDataPreserved")}
++        File(ctx.getExternalFilesDir(null),"dispatch-comparison/results.json").apply {parentFile?.mkdirs()}.writeText(JSONObject()
++            .put("runToken",token).put("complete",true).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
++            .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT)
++            .put("passed",failure.isEmpty()&&runs.length()==4&&preserved).put("error",failure).put("cases",runs)
++            .put("learningEnabledAfter",prefs.getBoolean(Prefs.LEARN,true)).put("typingStatsEnabledAfter",prefs.getBoolean(V3Prefs.STATS_ENABLED,true))
++            .put("settingsPreserved",settingsPreserved).put("personalDataPreserved",personalPreserved).toString(2))
++        check(failure.isEmpty()&&runs.length()==4&&preserved){failure}
++        i.sendStatus(0,Bundle().apply {putString("stream","DISPATCH COMPARISON PASSED: forward/reverse same-process fast typing, actual submission counts and candidate stability\n")})
++    }
++}
+--- a/app/src/androidTest/java/com/kongye/keyboard/FastTypingRegression.kt
++++ b/app/src/androidTest/java/com/kongye/keyboard/FastTypingRegression.kt
+@@ -14,7 +14,7 @@
+  * Draw-start timing does not measure hardware presentation or human accuracy. */
+ object FastTypingRegression {
+     @JvmOverloads
+-    fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false) {
++    fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false,coalesce:Boolean=true) {
+         check(android.os.Build.MODEL.startsWith("sdk_") || phoneAuthorized) {"Physical UI testing requires explicit authorization"}
+         val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
+         fun digest():String? {val f=File(ctx.filesDir,"user_lexicon.txt");return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}else null}
+@@ -37,7 +37,7 @@
+         val candidates=KongyeIME::class.java.getDeclaredField("cands").apply {isAccessible=true}
+         val rows=KeyboardView::class.java.getDeclaredField("rows").apply {isAccessible=true}
+         val items=CandidateBar::class.java.getDeclaredField("items").apply {isAccessible=true}
+-        var ime:KongyeIME?=null;var observed:ViewTreeObserver?=null;var draw:ViewTreeObserver.OnDrawListener?=null
++        var ime:KongyeIME?=null;var savedCoalesce=true;var observed:ViewTreeObserver?=null;var draw:ViewTreeObserver.OnDrawListener?=null
+         var choreographer:Choreographer?=null;var sampling=false;var lastFrame=0L
+         val frameCallback=object:Choreographer.FrameCallback {
+             override fun doFrame(at:Long) {if(!sampling)return;if(lastFrame!=0L)frames.put((at-lastFrame)/1e6);lastFrame=at;choreographer?.postFrameCallback(this)}
+@@ -70,6 +70,7 @@
+                 (it.listener as? KongyeIME)?.let {v->v.isInputViewShown && v.currentInputConnection!=null && v.currentInputEditorInfo?.packageName==ctx.packageName+".test"}==true}}}
+             val keyboard=ui {views().filterIsInstance<KeyboardView>().first {it.isShown&&!it.preview}}
+             val live=ui {keyboard.listener as KongyeIME};ime=live
++            ui {savedCoalesce=live.coalesceCandidateDispatch;live.coalesceCandidateDispatch=coalesce}
+             val bar=ui {views().filterIsInstance<CandidateBar>().first {it.isShown && it.listener===live}}
+             var expected="";var lastUp=Long.MAX_VALUE;var drawn=0L;var drawnWord="";var firstDraw=0L;var firstDrawWord="";var firstDrawSource=""
+             @Suppress("UNCHECKED_CAST") fun raw()=(seq.get(live) as List<String>).joinToString("")
+@@ -119,6 +120,7 @@
+                 ui {safeEditor(live);live.onKey(Key(Kind.RESET));expected=text;drawn=0;drawnWord="";firstDraw=0;firstDrawWord="";lastUp=Long.MAX_VALUE}
+                 val delay=if(n==1)8L else 0L
+                 val readyAtStart=PinyinEngine.ready;val nativeAtStart=FcitxEngine.ready
++                val submittedAtStart=ui {live.candidateSubmissions}
+                 val start=SystemClock.uptimeMillis();type(text,overlap,delay)
+                 val inputEnd=SystemClock.uptimeMillis()
+                 val readyAtEnd=PinyinEngine.ready;val nativeAtEnd=FcitxEngine.ready
+@@ -138,6 +140,7 @@
+                     .put("lastUpToSettledObservedMs",settledAt-lastUp).put("lastUpToCandidateDrawStartMs",drawn-lastUp)
+                     .put("lastUpToFirstCandidateDrawStartMs",firstDraw-lastUp).put("firstCandidateAtFirstDraw",firstDrawWord).put("firstCandidateSource",firstDrawSource)
+                     .put("firstCandidate",drawnWord).put("rawPreserved",true).put("stableAfter200ms",true))
++                output.getJSONObject(output.length()-1).put("candidateSubmissions",ui {live.candidateSubmissions-submittedAtStart})
+                 ui {safeEditor(live);repeat(text.length){live.onKey(Key(Kind.DEL))};check(raw().isEmpty())}
+                 SystemClock.sleep(150);check(ui {raw().isEmpty()}){"Deleted letters reappeared"}
+                 report("${if(overlap)"Overlapping" else "Single"} $text preserved; first-draw=${firstDraw-lastUp}ms; final-draw=${drawn-lastUp}ms; continuous delete clean")
+@@ -156,6 +159,7 @@
+                     sampling=false;choreographer?.removeFrameCallback(frameCallback)
+                     if(observed?.isAlive==true && draw!=null)observed!!.removeOnDrawListener(draw)
+                     ime?.takeIf {it.currentInputEditorInfo?.packageName==ctx.packageName+".test"}?.onKey(Key(Kind.RESET))
++                    ime?.coalesceCandidateDispatch=savedCoalesce
+                 }.onFailure {passed=false;failure+="; cleanup: "+it.javaClass.simpleName+": "+it.message}
+                 val e=prefs.edit().clear();saved.forEach {(k,v)->when(v){is String->e.putString(k,v);is Boolean->e.putBoolean(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Float->e.putFloat(k,v);is Set<*> -> @Suppress("UNCHECKED_CAST")e.putStringSet(k,v as Set<String>)}};e.commit()
+             }
+@@ -164,8 +168,8 @@
+                 .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT).put("passed",passed).put("failure",failure)
+                 .put("physicalUiAuthorized",phoneAuthorized)
+                 .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",digest()==personal)
+-                .put("learningEnabledAfter",prefs.getBoolean(Prefs.LEARN,true)).put("typingStatsEnabledAfter",prefs.getBoolean(V3Prefs.STATS_ENABLED,true))
+                 .put("enginePrewarmed",warm).put("prewarmMs",prewarmMs)
++                .put("coalesceCandidateDispatch",coalesce)
+                 .put("measurement","synthetic dispatch to first and final matching candidate draw-start; not display presentation or human touch latency")
+                 .put("cases",output).put("frameIntervalsMs",frames).toString(2))
+         }
+--- a/app/src/androidTest/java/com/kongye/keyboard/OfflineResourcesCheck.java
++++ b/app/src/androidTest/java/com/kongye/keyboard/OfflineResourcesCheck.java
+@@ -109,6 +109,7 @@
+             if ("correction-switches".equals(mode)) {CorrectionSwitchRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+             if ("engine-startup".equals(mode)) {EngineStartupRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+             if ("candidate-latency".equals(mode)) {CandidateLatencyProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
++            if ("dispatch-comparison".equals(mode)) {DispatchComparisonRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+             if ("repair-order".equals(mode)) {RepairOrderRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+             if ("handwriting-rotation".equals(mode)) {HandwritingRotationRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+             if ("handwriting-resize".equals(mode)) {HandwritingResizeRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+--- a/app/src/main/assets/release-current.md
++++ b/app/src/main/assets/release-current.md
+@@ -1,8 +1,7 @@
+-# 空叶键盘 4.2.14
++# 空叶键盘 4.2.13
+ 
+-- 调整纠错变体的内部查询顺序，减少原生输入重复回删和重放。
+-- 候选仍按原有变体优先级合并，保留候选数量、纠错开关与完整消费规则。
+-- 保留手写重做修复、整句查询优化和快速确认。
+-- 撤回实验性的候选延后派发，沿用4.2.12的即时派发逻辑。
++- 合并同一轮按键回调内的候选请求，减少快打时马上作废的后台查询。
++- 不增加定时等待，保留原始字母、纠错开关、候选规则和快速确认。
++- 保留原生前缀复用、纠错查询重排和手写重做修复。
+ 
+ 沿用原有签名，可覆盖安装并保留设置和个人数据。
+--- a/app/src/main/java/com/kongye/keyboard/KongyeIME.kt
++++ b/app/src/main/java/com/kongye/keyboard/KongyeIME.kt
+@@ -531,7 +531,7 @@
+         clipImportGeneration++;clipImporter.shutdown()
+         main.removeCallbacks(releaseTools)
+         hideInline()
+-        candidateRevision++;candidateWorker.shutdownNow()
++        candidateRevision++;candidateDispatch?.let(main::removeCallbacks);candidateDispatch=null;candidateWorker.shutdownNow()
+         stopListening(keepPartial=false)
+         cancelVoiceDraft()
+         cancelHandwritingPreview()
+@@ -1808,6 +1808,7 @@
+         candidatePinyin.reset();unfilteredPinyinCandidates=null
+         cancelHandwritingPreview()
+         candidateRevision++;candidateTask?.cancel(false);candidatesPending=false
++        candidateDispatch?.let(main::removeCallbacks);candidateDispatch=null
+         pendingPick=null;pendingSymbol=null;deferFollowingActions=false;main.removeCallbacks(replayFollowingActions)
+         glidePending=false;liveGlideRaw=null;glideSpelling=false;glidePrefixRaw="";glidePrefixText="";glideBefore=emptyList();queuedGlides.clear();followingActions.clear()
+         if(appComposing) {ic()?.setComposingText("",1);ic()?.finishComposingText()}
+@@ -1822,6 +1823,11 @@
+ 
+     private val candidateWorker=java.util.concurrent.ScheduledThreadPoolExecutor(1) { task -> Thread(task,"Kongye candidates").apply {isDaemon=true} }.apply { removeOnCancelPolicy=true }
+     private var candidateTask:java.util.concurrent.Future<*>?=null
++    // Defer only to the next main-loop turn, not a timer. Multiple letters
++    // delivered by one touch callback share the latest candidate request.
++    internal var coalesceCandidateDispatch=true
++    internal var candidateSubmissions=0L; private set
++    private var candidateDispatch:Runnable?=null
+     @Volatile private var candidateRevision=0
+     private var liveGlideRaw:String?=null
+     private var glideSpelling=false
+@@ -1990,20 +1996,27 @@
+             if(sink==Sink.NONE)renderTab() else composeOut(pending+Lexicon.streamingDisplay(keys))
+         }
+         candidateTask?.cancel(false)
+-        candidateTask=candidateWorker.submit {
+-            val result=try {
+-                if(!chinese) EnglishInput.candidates(applicationContext,keys.joinToString(""))
+-                else if(fullLookup) PinyinEngine.expandedCandidates(keys) {revision==candidateRevision}
+-                else PinyinEngine.candidatesLive(keys,abbr,{revision==candidateRevision}) {primary ->
+-                    showCandidateResult(revision,keys,primary,false)
++        candidateDispatch?.let(main::removeCallbacks)
++        val dispatch=Runnable {
++            candidateDispatch=null
++            if(revision!=candidateRevision||candidateWorker.isShutdown)return@Runnable
++            candidateSubmissions++
++            candidateTask=candidateWorker.submit {
++                val result=try {
++                    if(!chinese) EnglishInput.candidates(applicationContext,keys.joinToString(""))
++                    else if(fullLookup) PinyinEngine.expandedCandidates(keys) {revision==candidateRevision}
++                    else PinyinEngine.candidatesLive(keys,abbr,{revision==candidateRevision}) {primary ->
++                        showCandidateResult(revision,keys,primary,false)
++                    }
++                } catch (_: java.util.concurrent.CancellationException) { return@submit }
++                catch (error: Exception) {
++                    android.util.Log.e("KongyeIME","Candidate query failed",error)
++                    listOf(Cand(keys.joinToString("") {it.take(1)},keys.count {it!="'"},null,0f))
+                 }
+-            } catch (_: java.util.concurrent.CancellationException) { return@submit }
+-            catch (error: Exception) {
+-                android.util.Log.e("KongyeIME","Candidate query failed",error)
+-                listOf(Cand(keys.joinToString("") {it.take(1)},keys.count {it!="'"},null,0f))
+-            }
+-            showCandidateResult(revision,keys,result,true,fullLookup,originalOrder)
+-        }
++                showCandidateResult(revision,keys,result,true,fullLookup,originalOrder)
++            }
++        }
++        if(coalesceCandidateDispatch){candidateDispatch=dispatch;main.post(dispatch)} else dispatch.run()
+     }
+ 
+     /** 从输入里拿掉前 n 个键（连同中间和紧跟着的分词符），返回拿掉的键 */
+--- a/tools/pinyin41/run_daily.py
++++ b/tools/pinyin41/run_daily.py
+@@ -34,6 +34,7 @@
+ EXTRA_MODES.add('candidate-latency')
+ EXTRA_MODES.add('parallel-sentence')
+ EXTRA_MODES.add('repair-order')
++EXTRA_MODES.add('dispatch-comparison')
+ EXTRA_MODES.add('handwriting-rotation')
+ EXTRA_MODES.add('handwriting-resize')
+ EXTRA_MODES.add('native-prefix')
+@@ -50,6 +51,7 @@
+ PHONE_UI.add('parallel-sentence')
+ PHONE_UI.add('repair-order')
+ PHONE_UI.add('candidate-latency')
++PHONE_UI.add('dispatch-comparison')
+ PHONE_UI.add('handwriting-rotation')
+ 
+ 
+@@ -199,7 +201,7 @@
+                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
+                         if not fresh:record['error']='Stale or incomplete phone smoke report'
+                     else:record.update(passed=False,error='No phone UI report')
+-                if mode in {'abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order'}:
++                if mode in {'abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','dispatch-comparison'}:
+                     target=folder/f'{mode}.json'
+                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
+                     if pulled==0 and target.exists():

@@ -177,7 +177,7 @@ class HandwriteView(context: Context, private var skin: Skin, private val onReco
         super.onSizeChanged(w,h,oldw,oldh)
         val from=RectF(lastWritingBounds);val to=padRect(w,h)
         lastWritingBounds.set(to)
-        if(oldw<=0 || oldh<=0 || w<=0 || h<=0 || strokes.isEmpty())return
+        if(oldw<=0 || oldh<=0 || w<=0 || h<=0 || strokes.isEmpty()&&undone.isEmpty())return
         cancelStroke()
         if(from.width()<=0 || from.height()<=0 || to.width()<=0 || to.height()<=0)return
         val scale=min(to.width()/from.width(),to.height()/from.height())

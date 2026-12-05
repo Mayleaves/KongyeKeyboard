@@ -50,12 +50,28 @@ object FastTypingRegression {
             val auto=i.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
             android.os.ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand("am start -W -f 0x10008000 -n com.kongye.keyboard.test/com.kongye.keyboard.TypingFormActivity --ez show_keyboard true --ez bottom true")).use {it.readBytes()}
             SystemClock.sleep(1200);i.waitForIdleSync()
+            val alreadyShown=ui {views().filterIsInstance<KeyboardView>().any {it.isShown&&!it.preview&&
+                (it.listener as? KongyeIME)?.let {v->v.isInputViewShown&&v.currentInputConnection!=null&&v.currentInputEditorInfo?.packageName==ctx.packageName+".test"}==true}}
+            if(!alreadyShown) {
+                // Some Android versions ignore the form's timed show request
+                // before its editor is served. Click only the explicit fixture
+                // node; never use a screen coordinate or another application's field.
+                val window=auto.rootInActiveWindow
+                fun editor(node:android.view.accessibility.AccessibilityNodeInfo):android.view.accessibility.AccessibilityNodeInfo? {
+                    if(node.packageName?.toString()==ctx.packageName+".test"&&node.contentDescription?.toString()=="独立输入测试框"&&!node.isPassword)return node
+                    for(index in 0 until node.childCount){val child=node.getChild(index) ?: continue;editor(child)?.let {return it}}
+                    return null
+                }
+                check(window?.packageName?.toString()==ctx.packageName+".test"){"Independent test window not focused"}
+                val field=checkNotNull(editor(window)){"Independent editor not found"}
+                check(field.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)){"Independent editor did not accept click"}
+            }
             waitFor("real editor and keyboard"){ui {views().filterIsInstance<KeyboardView>().any {it.isShown&&!it.preview &&
                 (it.listener as? KongyeIME)?.let {v->v.isInputViewShown && v.currentInputConnection!=null && v.currentInputEditorInfo?.packageName==ctx.packageName+".test"}==true}}}
             val keyboard=ui {views().filterIsInstance<KeyboardView>().first {it.isShown&&!it.preview}}
             val live=ui {keyboard.listener as KongyeIME};ime=live
             val bar=ui {views().filterIsInstance<CandidateBar>().first {it.isShown && it.listener===live}}
-            var expected="";var lastUp=Long.MAX_VALUE;var drawn=0L;var drawnWord="";var firstDraw=0L;var firstDrawWord=""
+            var expected="";var lastUp=Long.MAX_VALUE;var drawn=0L;var drawnWord="";var firstDraw=0L;var firstDrawWord="";var firstDrawSource=""
             @Suppress("UNCHECKED_CAST") fun raw()=(seq.get(live) as List<String>).joinToString("")
             @Suppress("UNCHECKED_CAST") fun settled()=resolved.get(live)==expected.map(Char::toString) && !pending.getBoolean(live)
             @Suppress("UNCHECKED_CAST") fun firstWord()=(candidates.get(live) as List<Cand>).firstOrNull()?.w
@@ -66,7 +82,11 @@ object FastTypingRegression {
                         val first=firstWord()
                         @Suppress("UNCHECKED_CAST") val shown=(items.get(bar) as List<CandItem>).firstOrNull()?.w
                         if(first!=null && first==shown) {
-                            if(firstDraw==0L){firstDraw=SystemClock.uptimeMillis();firstDrawWord=first}
+                            if(firstDraw==0L){
+                                firstDraw=SystemClock.uptimeMillis();firstDrawWord=first
+                                @Suppress("UNCHECKED_CAST") val candidate=(candidates.get(live) as List<Cand>).first()
+                                firstDrawSource=candidate.nativeChoice?.schema ?: "lexicon"
+                            }
                             if(drawn==0L && settled()){drawn=SystemClock.uptimeMillis();drawnWord=first}
                         }
                     }
@@ -108,12 +128,15 @@ object FastTypingRegression {
                 waitFor("matching candidate draw"){ui {drawn>0}}
                 SystemClock.sleep(200)
                 check(ui {raw()==text && settled() && firstWord()==drawnWord}){"Stale result overwrote the final candidate"}
+                if(!warm && !overlap && n==0)check(firstDrawSource.startsWith("fcitx/")) {
+                    "Cold first batch used provisional fallback: $firstDrawSource"
+                }
                 output.put(JSONObject().put("input",text).put("overlappingFingers",overlap).put("groupDelayMs",delay)
                     .put("inputDispatchBurstMs",inputEnd-start).put("inputAndSettleObservedMs",settledAt-start)
                     .put("pinyinReadyAtFirstDown",readyAtStart).put("nativeReadyAtFirstDown",nativeAtStart)
                     .put("pinyinReadyAtLastUp",readyAtEnd).put("nativeReadyAtLastUp",nativeAtEnd)
                     .put("lastUpToSettledObservedMs",settledAt-lastUp).put("lastUpToCandidateDrawStartMs",drawn-lastUp)
-                    .put("lastUpToFirstCandidateDrawStartMs",firstDraw-lastUp).put("firstCandidateAtFirstDraw",firstDrawWord)
+                    .put("lastUpToFirstCandidateDrawStartMs",firstDraw-lastUp).put("firstCandidateAtFirstDraw",firstDrawWord).put("firstCandidateSource",firstDrawSource)
                     .put("firstCandidate",drawnWord).put("rawPreserved",true).put("stableAfter200ms",true))
                 ui {safeEditor(live);repeat(text.length){live.onKey(Key(Kind.DEL))};check(raw().isEmpty())}
                 SystemClock.sleep(150);check(ui {raw().isEmpty()}){"Deleted letters reappeared"}
@@ -129,9 +152,11 @@ object FastTypingRegression {
         } catch(t:Throwable){failure=t.javaClass.simpleName+": "+t.message;throw t}
         finally {
             ui {
-                sampling=false;choreographer?.removeFrameCallback(frameCallback)
-                if(observed?.isAlive==true && draw!=null)observed!!.removeOnDrawListener(draw)
-                ime?.takeIf {it.currentInputEditorInfo?.packageName==ctx.packageName+".test"}?.onKey(Key(Kind.RESET))
+                runCatching {
+                    sampling=false;choreographer?.removeFrameCallback(frameCallback)
+                    if(observed?.isAlive==true && draw!=null)observed!!.removeOnDrawListener(draw)
+                    ime?.takeIf {it.currentInputEditorInfo?.packageName==ctx.packageName+".test"}?.onKey(Key(Kind.RESET))
+                }.onFailure {passed=false;failure+="; cleanup: "+it.javaClass.simpleName+": "+it.message}
                 val e=prefs.edit().clear();saved.forEach {(k,v)->when(v){is String->e.putString(k,v);is Boolean->e.putBoolean(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Float->e.putFloat(k,v);is Set<*> -> @Suppress("UNCHECKED_CAST")e.putStringSet(k,v as Set<String>)}};e.commit()
             }
             File(ctx.getExternalFilesDir(null),"fast-typing").apply {mkdirs()}.resolve("results.json").writeText(JSONObject()
@@ -139,11 +164,12 @@ object FastTypingRegression {
                 .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT).put("passed",passed).put("failure",failure)
                 .put("physicalUiAuthorized",phoneAuthorized)
                 .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",digest()==personal)
+                .put("learningEnabledAfter",prefs.getBoolean(Prefs.LEARN,true)).put("typingStatsEnabledAfter",prefs.getBoolean(V3Prefs.STATS_ENABLED,true))
                 .put("enginePrewarmed",warm).put("prewarmMs",prewarmMs)
                 .put("measurement","synthetic dispatch to first and final matching candidate draw-start; not display presentation or human touch latency")
                 .put("cases",output).put("frameIntervalsMs",frames).toString(2))
         }
-        check(prefs.all==saved && digest()==personal)
+        check(passed&&prefs.all==saved && digest()==personal){failure}
         report("FAST TYPING PASSED: single/overlapping input, repeated pointer IDs, raw preservation, stable final draw, delete and cancellation; data restored")
     }
 }
