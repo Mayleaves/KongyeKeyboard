@@ -3424,7 +3424,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     // —————————— 剪贴板 ——————————
 
     private fun captureClip(refreshUi:Boolean=true) {
-        if(passwordField) return
+        if(passwordField || packageName=="com.kongye.keyboard.batchlab") return
         if (SystemClock.uptimeMillis() < ignoreClipUntil) return
         val cm = clipboard ?: return
         val clip = runCatching { cm.primaryClip }.getOrNull() ?: return

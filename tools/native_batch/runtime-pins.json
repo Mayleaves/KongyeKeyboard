@@ -1,0 +1,14 @@
+{
+  "jni/arm64-v8a/libFcitx5Core.so": "9fec744fbee52e3bfab3586f2f8e94d43619f641a5c4597d79b7832729ac297f",
+  "jni/arm64-v8a/libFcitx5Utils.so": "98fc37aa57fd75f702cd348af71ecfb690dd3f6d041278d1d75217fa5bd1f78c",
+  "jni/arm64-v8a/libIMECore.so": "7c0200a41be366ba498de7752d2a18364e4038f55909220e8474a3d8c79d0e1d",
+  "jni/arm64-v8a/libIMEPinyin.so": "e7166624e8f3aa3de2e2dc964d8a88633ca9a04a1357943413c568f9a757fcaa",
+  "jni/arm64-v8a/libfcx_shared.so": "6d5aa4a8d769d1e28a2bbcda7fdf2e6b1c83e2db2a0bf99efd10c7cb19d3da31",
+  "jni/arm64-v8a/libpinyin.so": "24234befe75bcaaf1f21558486186c328c797e1a38131eea1b29f223e4f69567",
+  "jni/x86_64/libFcitx5Core.so": "73ace3b8e1b2b386bfe644aa7c89f11bdab928c06b8a0ef777c50073a311bafc",
+  "jni/x86_64/libFcitx5Utils.so": "4e2102ab5274e9ad167549b4322df29667a0ee97c8c200fa7c225d46a9cb5bcf",
+  "jni/x86_64/libIMECore.so": "1f091a9576f1cda76769159d31db502802f0af5f211ebba0c339a4479370e510",
+  "jni/x86_64/libIMEPinyin.so": "6dd13b9351a084343c049ebb6c904c8b334bbd64fd3f2215b0e3573b1c3be81e",
+  "jni/x86_64/libfcx_shared.so": "432ea0d08b7ca28e3b0d30bd049f712bee992720c778480b624f09e56994fdd1",
+  "jni/x86_64/libpinyin.so": "7652cb2c00632fdda4a701b87c2f77034544c1815de6110607404feb64d489ca"
+}

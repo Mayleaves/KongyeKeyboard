@@ -3,16 +3,21 @@
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// A separate application for native experiments; never replaces the user's IME.
+val nativeBatchLab = providers.gradleProperty("nativeBatchLab").orNull == "true"
+
 android {
     namespace = "com.kongye.keyboard"
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.kongye.keyboard"
+        if (nativeBatchLab) applicationId = "com.kongye.keyboard.batchlab"
         minSdk = 26
         targetSdk = 36
         versionCode = 98
         versionName = "4.2.14"
+        if (nativeBatchLab) versionName = "4.2.14-native-lab"
         testInstrumentationRunner = "com.kongye.keyboard.OfflineResourcesCheck"
         // ML Kit 的识别、翻译带原生库；只要 64 位 ARM，安装包小很多
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -41,6 +46,8 @@ android {
     }
     androidResources {noCompress += "gguf"}
     sourceSets.getByName("main").assets.setSrcDirs(listOf(layout.buildDirectory.dir("lightAssets")))
+    if (nativeBatchLab) sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("nativeBatchAssets").get().asFile)
+    if (nativeBatchLab) sourceSets.getByName("main").manifest.srcFile(layout.buildDirectory.file("nativeBatchManifest/AndroidManifest.xml").get().asFile)
     // Fcitx loads its official addons with dlopen from nativeLibraryDir.
     packaging { jniLibs.useLegacyPackaging = true }
     testBuildType = "release"

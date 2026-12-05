@@ -109,6 +109,8 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("correction-switches".equals(mode)) {CorrectionSwitchRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("engine-startup".equals(mode)) {EngineStartupRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("candidate-latency".equals(mode)) {CandidateLatencyProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("native-batch-lab".equals(mode)) {NativeBatchLabRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("native-batch-ui-lab".equals(mode)) {NativeBatchLabRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("repair-order".equals(mode)) {RepairOrderRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-rotation".equals(mode)) {HandwritingRotationRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-resize".equals(mode)) {HandwritingResizeRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
