@@ -176,6 +176,11 @@
 # The instrumented clipboard test restores the original clip without recapturing it.
 -keepclassmembers class com.kongye.keyboard.KongyeIME { private long ignoreClipUntil; }
 -keepclassmembers class com.kongye.keyboard.KongyeIME {
+    private *** inlineRow;
+    private *** inlineStrip;
+    private void renderBar();
+}
+-keepclassmembers class com.kongye.keyboard.KongyeIME {
     private void openClipboard();
     private void pasteExternal(java.lang.String);
 }

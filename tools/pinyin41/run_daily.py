@@ -38,6 +38,7 @@ EXTRA_MODES.add('handwriting-rotation')
 EXTRA_MODES.add('handwriting-resize')
 EXTRA_MODES.add('native-prefix')
 EXTRA_MODES.add('startup-commit')
+EXTRA_MODES.add('sms-priority')
 EXTRA_MODES.update({'startup-readiness','startup-fallback'})
 EXTRA_MODES.add('abbreviation-selection')
 EXTRA_MODES.add('phone-smoke-landscape')
@@ -47,6 +48,7 @@ PHONE_SAFE.add('handwriting-resize')
 PHONE_UI = {'phone-smoke','phone-smoke-landscape','phone-fast-typing','phone-fast-typing-warm','phone-edit','phone-edit-landscape'}
 PHONE_UI.add('abbreviation-selection')
 PHONE_UI.add('startup-commit')
+PHONE_UI.add('sms-priority')
 PHONE_UI.add('parallel-sentence')
 PHONE_UI.add('repair-order')
 PHONE_UI.add('candidate-latency')
@@ -210,6 +212,16 @@ def main():
                         if mode in {'parallel-sentence','repair-order'}:record['reviews']=len(data.get('reviews',[]))
                         if not fresh:record['error']='Stale or incomplete abbreviation-selection report'
                     else:record.update(passed=False,error='No abbreviation-selection report')
+                if mode=='sms-priority':
+                    target=folder/f'{mode}.json'
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
+                    if pulled==0 and target.exists():
+                        data=json.loads(target.read_text('utf8'))
+                        fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
+                        record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'],historyPreserved=data['historyPreserved'],clipboardRestored=data.get('clipboardRestored',False))
+                        record['passed'] &= fresh and data.get('passed') is True and all(data[k] for k in ('settingsPreserved','personalDataPreserved','historyPreserved','clipboardRestored'))
+                        if not fresh:record['error']='Stale or incomplete SMS priority report'
+                    else:record.update(passed=False,error='No SMS priority report')
                 if mode=='engine-startup':
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')

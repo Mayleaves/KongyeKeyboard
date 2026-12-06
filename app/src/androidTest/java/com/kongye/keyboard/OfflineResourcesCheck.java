@@ -69,6 +69,7 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("handwriting-punctuation".equals(mode)) {HandwritingPunctuationRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-symbols".equals(mode)) {HandwritingSymbolsRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("touch-recognition".equals(mode)) {TouchRecognitionRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("sms-priority".equals(mode)) {SmsPriorityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fast-typing".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fast-typing-warm".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("phone-fast-typing".equals(mode) || "phone-fast-typing-warm".equals(mode)) {

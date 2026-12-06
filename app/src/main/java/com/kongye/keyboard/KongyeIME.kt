@@ -975,13 +975,16 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
 
     /** 打开键盘时检查系统剪贴板是否有新复制的文字（即使复制发生在键盘收起期间也能识别） */
     private fun checkPrimaryClipForSuggestion() {
-        if(passwordField) return
         val cm = clipboard ?: return
         val clip = runCatching { cm.primaryClip }.getOrNull() ?: run {pendingSmsCode=null;if(root!=null)renderBar();return}
         if(SmsCodeClipboard.ephemeral(clip)){captureSmsCode(clip);return}
         pendingSmsCode=null
+        // A password field may offer a verified, short-lived SMS code, but must
+        // never turn ordinary clipboard contents into history or suggestions.
+        if(passwordField) return
         val ts = clip.description?.timestamp ?: 0L
         val recentCopy = ts > 0L && (System.currentTimeMillis() - ts) in 0..120_000L
+        if(clip.itemCount==0) return
         val item = clip.getItemAt(0) ?: return
         if (item.uri != null) return
         val text = runCatching { item.coerceToText(this)?.toString() }.getOrNull().orEmpty()
@@ -1507,10 +1510,12 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             if(params.width!=rowWidth) {params.width=rowWidth;params.gravity=Gravity.CENTER_HORIZONTAL;view.layoutParams=params}
         }
         val vaultActions = if(panel==Panel.NONE && sink==Sink.NONE) vault.actions() else emptyList()
-        val showSave = vaultSaveBar.bind(skin,vaultActions)
+        val showSms = prefs.getBoolean(Prefs.SMS_CODE,false) && pendingSmsCode?.let {it.expires>System.currentTimeMillis()}==true &&
+            panel==Panel.NONE && sink==Sink.NONE && seq.isEmpty() && liveGlideRaw==null
+        val showSave = vaultSaveBar.bind(skin,if(showSms) emptyList() else vaultActions)
         bar.visibility = if (showSave) View.INVISIBLE else View.VISIBLE
         inlineStrip?.let { strip ->
-            val show=!showSave && (inlineRow?.childCount ?: 0)>0 && panel==Panel.NONE && sink==Sink.NONE && seq.isEmpty()
+            val show=!showSms && !showSave && (inlineRow?.childCount ?: 0)>0 && panel==Panel.NONE && sink==Sink.NONE && seq.isEmpty()
             strip.visibility=if(show) View.VISIBLE else View.GONE
             if(show) strip.setBackgroundColor(skin.kbBg)
         }
@@ -1520,13 +1525,13 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if (keyboard.splitMode != sm) { keyboard.splitMode = sm; keyboard.invalidate() }
         renderTab()
         when {
+            showSms -> bar.showSmsCode(pendingSmsCode!!.value)
             showSave -> bar.showMessage("")
             vaultActions.isNotEmpty() -> bar.showActions(vaultActions.map { it.label }, { i -> vaultActions.getOrNull(i)?.run?.invoke() }, { vault.dismiss() })
             liveGlideRaw!=null -> bar.showCandidates(candItems(),false)
             seq.isNotEmpty() -> bar.showCandidates(candItems(), panel == Panel.CANDS)
             sink == Sink.TRANSLATE && sinkBuf.isNotEmpty() -> bar.showMessage(transDirection)
             panel in listOf(Panel.HAND, Panel.HAND_CANDS) && handCands.isNotEmpty() -> bar.showCandidates(handCands.map { w -> CandItem(w, if (V3Prefs.enabled(this,V3Prefs.HAND_TONE) && w.any { it in '一'..'鿿' }) HandwritingPinyin.label(w) else null) }, panel == Panel.HAND_CANDS)
-            !passwordField && prefs.getBoolean(Prefs.SMS_CODE,false) && pendingSmsCode?.let {it.expires>System.currentTimeMillis()}==true && panel==Panel.NONE && sink==Sink.NONE -> bar.showSmsCode(pendingSmsCode!!.value)
             assoc.isNotEmpty() && (panel == Panel.NONE || panel == Panel.HAND) -> bar.showAssoc(assoc)
             pendingClipText != null && panel == Panel.NONE && sink == Sink.NONE -> bar.showClipSuggestion(pendingClipText!!)
             else -> bar.showTools(listOf("more") + Prefs.tools(this), if (panel == Panel.ADJUST) null else activeTool())
@@ -2677,7 +2682,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if(root!=null)renderBar()
     }
     override fun onSmsCodePaste() {
-        if(passwordField)return
+        if(panel!=Panel.NONE || sink!=Sink.NONE)return
         val expected=pendingSmsCode ?: return
         val current=SmsCodeClipboard.read(this,runCatching {clipboard?.primaryClip}.getOrNull())
         if(current?.id!=expected.id){pendingSmsCode=null;renderBar();return}
@@ -3424,13 +3429,13 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     // —————————— 剪贴板 ——————————
 
     private fun captureClip(refreshUi:Boolean=true) {
-        if(passwordField) return
         if (SystemClock.uptimeMillis() < ignoreClipUntil) return
         val cm = clipboard ?: return
-        val clip = runCatching { cm.primaryClip }.getOrNull() ?: return
+        val clip = runCatching { cm.primaryClip }.getOrNull() ?: run {pendingSmsCode=null;if(refreshUi&&root!=null)renderBar();return}
         if(ClipboardTransfer.own(clip)) return
         if(SmsCodeClipboard.ephemeral(clip)){captureSmsCode(clip);return}
         pendingSmsCode=null
+        if(passwordField) {if(refreshUi&&root!=null)renderBar();return}
         val desc = clip.description
         if(clip.itemCount==0) return
         val item = clip.getItemAt(0) ?: return
