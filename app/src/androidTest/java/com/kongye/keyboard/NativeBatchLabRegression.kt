@@ -12,7 +12,7 @@ import org.json.JSONObject
 /** Isolated synthetic engine lab, with an explicitly requested UI comparison. */
 object NativeBatchLabRegression {
     @JvmOverloads
-    fun run(i:Instrumentation,token:String,authorized:Boolean,ui:Boolean=false) {
+    fun run(i:Instrumentation,token:String,authorized:Boolean,ui:Boolean=false,matrix:Boolean=false) {
         val ctx=i.targetContext
         check(ctx.packageName=="com.kongye.keyboard.batchlab") {"Batch experiment must use an isolated application"}
         check(android.os.Build.MODEL.startsWith("sdk_")||authorized)
@@ -34,7 +34,7 @@ object NativeBatchLabRegression {
         val timeout=watchdog.schedule({
             File(progressDir,"timeout-threads.txt").writeText(Thread.getAllStackTraces().entries.joinToString("\n\n"){(thread,frames)->thread.name+" "+thread.state+"\n"+frames.joinToString("\n")})
             android.os.Process.killProcess(android.os.Process.myPid())
-        },120,java.util.concurrent.TimeUnit.SECONDS)
+        },if(matrix)300 else 120,java.util.concurrent.TimeUnit.SECONDS)
         fun shell(command:String):String=android.os.ParcelFileDescriptor.AutoCloseInputStream(i.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).executeShellCommand(command)).use {String(it.readBytes())}
         fun fingerprint(words:List<Cand>)=words.map {listOf(it.w,it.n,it.py,it.score,it.abbr,it.correction,it.fuzzy,it.nativeChoice?.schema,it.nativeChoice?.raw,it.nativeChoice?.source)}
         data class Result(val words:List<Cand>,val first:Long,val total:Long,val counters:LongArray)
@@ -151,6 +151,19 @@ object NativeBatchLabRegression {
                     check(words.distinct().size==1) {"UI candidate changed across native batch modes"}
                 }
             }
+            if(matrix)for(enabled in listOf(false,true))for(name in listOf("correction-matrix","fuzzy-switches")) {
+                progress(name,enabled=enabled);FcitxEngine.nativeBatchEnabled=enabled
+                val before=FcitxEngine.batchCounters()
+                if(name=="correction-matrix")CorrectionMatrixRegression.run(i,token,authorized)
+                else FuzzySwitchRegression.run(i,token,authorized)
+                val report=JSONObject(File(ctx.getExternalFilesDir(null),"$name/results.json").readText())
+                check(report.getString("runToken")==token&&report.getBoolean("complete"))
+                check(report.getJSONArray("failures").length()==0&&report.getBoolean("settingsPreserved")&&report.getBoolean("personalDataPreserved"))
+                val after=FcitxEngine.batchCounters();check(after[5]==before[5]) {"Native batch errors in matrix"}
+                check(if(enabled)after[1]>before[1]else after[1]==before[1])
+                rows.put(JSONObject().put("kind",name).put("batchEnabled",enabled).put("report",report)
+                    .put("batchCalls",after[1]-before[1]).put("passed",true))
+            }
         }catch(t:Throwable){failure=t.javaClass.simpleName+": "+t.message}
         finally {
             timeout.cancel(false);watchdog.shutdownNow()
@@ -171,12 +184,12 @@ object NativeBatchLabRegression {
             File(ctx.getExternalFilesDir(null),"native-batch-lab/results.json").apply {parentFile?.mkdirs()}.writeText(JSONObject()
                 .put("runToken",token).put("complete",true).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
                 .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT).put("package",ctx.packageName)
-                .put("passed",failure.isEmpty()&&rows.length()==(if(ui)67 else 63)&&Prefs.of(ctx).all==saved&&personal()==personalBefore).put("error",failure).put("cases",rows).put("diagnostic",diagnostic)
+                .put("passed",failure.isEmpty()&&rows.length()==63+(if(ui)4 else 0)+(if(matrix)4 else 0)&&Prefs.of(ctx).all==saved&&personal()==personalBefore).put("error",failure).put("cases",rows).put("diagnostic",diagnostic)
                 .put("uiCompared",ui).put("restoredInputMethod",originalIme)
                 .put("changedSettingKeys",JSONArray((saved.keys+Prefs.of(ctx).all.keys).filter {saved[it]!=Prefs.of(ctx).all[it]}))
                 .put("settingsPreserved",Prefs.of(ctx).all==saved).put("personalDataPreserved",personal()==personalBefore).toString(2))
         }
-        check(failure.isEmpty()&&rows.length()==(if(ui)67 else 63)&&Prefs.of(ctx).all==saved&&personal()==personalBefore){failure}
+        check(failure.isEmpty()&&rows.length()==63+(if(ui)4 else 0)+(if(matrix)4 else 0)&&Prefs.of(ctx).all==saved&&personal()==personalBefore){failure}
         i.sendStatus(0,Bundle().apply {putString("stream","NATIVE BATCH LAB PASSED: 58 exact-page A/B comparisons, 4 selections, native counters and cancellation recovery\n")})
     }
 }

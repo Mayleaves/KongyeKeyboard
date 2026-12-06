@@ -39,6 +39,7 @@ EXTRA_MODES.add('handwriting-resize')
 EXTRA_MODES.add('native-prefix')
 EXTRA_MODES.add('startup-commit')
 EXTRA_MODES.add('sms-priority')
+EXTRA_MODES.add('bundled-batch')
 EXTRA_MODES.update({'startup-readiness','startup-fallback'})
 EXTRA_MODES.add('abbreviation-selection')
 EXTRA_MODES.add('phone-smoke-landscape')
@@ -49,6 +50,7 @@ PHONE_UI = {'phone-smoke','phone-smoke-landscape','phone-fast-typing','phone-fas
 PHONE_UI.add('abbreviation-selection')
 PHONE_UI.add('startup-commit')
 PHONE_UI.add('sms-priority')
+PHONE_UI.add('bundled-batch')
 PHONE_UI.add('parallel-sentence')
 PHONE_UI.add('repair-order')
 PHONE_UI.add('candidate-latency')
@@ -85,6 +87,7 @@ def main():
     p.add_argument('--build', action='store_true')
     p.add_argument('--install', action='store_true')
     p.add_argument('--phone-ui',action='store_true',help='Use only after explicit user authorization; enables confined phone UI tests')
+    p.add_argument('--require-native-batch',action='store_true',help='Require real batch hits in fast-typing profiles')
     args = p.parse_args()
     if not args.splits and not args.modes: p.error('Select at least one corpus or regression mode')
     check_corpora()
@@ -188,6 +191,8 @@ def main():
                         record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'])
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
                         times=[c['lastUpToCandidateDrawStartMs'] for c in data['cases'] if 'lastUpToCandidateDrawStartMs' in c]
+                        record.update(nativeBatchCalls=data.get('nativeBatchCalls',0),nativeBatchEnabled=data.get('nativeBatchEnabled',False))
+                        if args.require_native_batch:record['passed'] &= data.get('nativeBatchAvailable') is True and data.get('nativeBatchEnabled') is True and data.get('nativeBatchCalls',0)>0
                         record.update(candidateDrawStartP50Ms=percentile(times,.5),candidateDrawStartP95Ms=percentile(times,.95))
                         first_draw=[c['lastUpToFirstCandidateDrawStartMs'] for c in data['cases'] if 'lastUpToFirstCandidateDrawStartMs' in c]
                         record.update(firstCandidateDrawStartP50Ms=percentile(first_draw,.5),firstCandidateDrawStartP95Ms=percentile(first_draw,.95))
@@ -203,7 +208,7 @@ def main():
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
                         if not fresh:record['error']='Stale or incomplete phone smoke report'
                     else:record.update(passed=False,error='No phone UI report')
-                if mode in {'abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order'}:
+                if mode in {'abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','bundled-batch'}:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():

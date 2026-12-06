@@ -1,0 +1,318 @@
+{
+  "date": "2026-12-06",
+  "version": "4.2.16",
+  "versionCode": 100,
+  "device": "25113PN0EC",
+  "api": 37,
+  "final": {
+    "started": "2026-12-06T13:33:03.834720+08:00",
+    "runs": [
+      {
+        "name": "validation",
+        "kind": "corpus",
+        "passed": true,
+        "cases": 71,
+        "failures": 0,
+        "reviews": 10,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "firstBatchP50Ms": 13,
+        "firstBatchP95Ms": 33,
+        "totalP95Ms": 43
+      },
+      {
+        "name": "sms-priority",
+        "kind": "regression",
+        "passed": true,
+        "cases": 10,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "historyPreserved": true,
+        "clipboardRestored": true
+      },
+      {
+        "name": "phone-fast-typing-warm",
+        "kind": "regression",
+        "passed": true,
+        "cases": 7,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "nativeBatchCalls": 74,
+        "nativeBatchEnabled": true,
+        "candidateDrawStartP50Ms": 184,
+        "candidateDrawStartP95Ms": 298,
+        "firstCandidateDrawStartP50Ms": 33,
+        "firstCandidateDrawStartP95Ms": 54
+      },
+      {
+        "name": "startup-commit",
+        "kind": "regression",
+        "passed": true,
+        "cases": 3,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "abbreviation-selection",
+        "kind": "regression",
+        "passed": true,
+        "cases": 4,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      }
+    ],
+    "status": "PASSED",
+    "model": "25113PN0EC",
+    "abi": "arm64-v8a",
+    "version": "4.2.16",
+    "apkSha256": "fe39807f0693b4dc748816a34e73c451a6987dff96f38b276f8569b5561134eb",
+    "testApkSha256": "02c9da6f582c80593afcff5b104d2727c8e720a197f38acfe1edf7434e420941",
+    "finished": "2026-12-06T13:33:33.516118+08:00"
+  },
+  "ab": [
+    {
+      "input": "jintiandehuiyiyijingjieshule",
+      "overlappingFingers": false,
+      "replayFinalMs": [
+        342,
+        350
+      ],
+      "replayFinalMedianMs": 346.0,
+      "replayFirstMs": [
+        58,
+        33
+      ],
+      "replayFirstMedianMs": 45.5,
+      "batchFinalMs": [
+        185,
+        189
+      ],
+      "batchFinalMedianMs": 187.0,
+      "batchFirstMs": [
+        24,
+        32
+      ],
+      "batchFirstMedianMs": 28.0
+    },
+    {
+      "input": "mingtianwomenyiqiqugongyuanwan",
+      "overlappingFingers": false,
+      "replayFinalMs": [
+        408,
+        409
+      ],
+      "replayFinalMedianMs": 408.5,
+      "replayFirstMs": [
+        73,
+        74
+      ],
+      "replayFirstMedianMs": 73.5,
+      "batchFinalMs": [
+        282,
+        294
+      ],
+      "batchFinalMedianMs": 288.0,
+      "batchFirstMs": [
+        24,
+        35
+      ],
+      "batchFirstMedianMs": 29.5
+    },
+    {
+      "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+      "overlappingFingers": false,
+      "replayFinalMs": [
+        338,
+        251
+      ],
+      "replayFinalMedianMs": 294.5,
+      "replayFirstMs": [
+        109,
+        18
+      ],
+      "replayFirstMedianMs": 63.5,
+      "batchFinalMs": [
+        152,
+        152
+      ],
+      "batchFinalMedianMs": 152.0,
+      "batchFirstMs": [
+        17,
+        17
+      ],
+      "batchFirstMedianMs": 17.0
+    },
+    {
+      "input": "jintiandehuiyiyijingjieshule",
+      "overlappingFingers": true,
+      "replayFinalMs": [
+        384,
+        399
+      ],
+      "replayFinalMedianMs": 391.5,
+      "replayFirstMs": [
+        63,
+        81
+      ],
+      "replayFirstMedianMs": 72.0,
+      "batchFinalMs": [
+        190,
+        183
+      ],
+      "batchFinalMedianMs": 186.5,
+      "batchFirstMs": [
+        23,
+        31
+      ],
+      "batchFirstMedianMs": 27.0
+    },
+    {
+      "input": "mingtianwomenyiqiqugongyuanwan",
+      "overlappingFingers": true,
+      "replayFinalMs": [
+        486,
+        480
+      ],
+      "replayFinalMedianMs": 483.0,
+      "replayFirstMs": [
+        151,
+        148
+      ],
+      "replayFirstMedianMs": 149.5,
+      "batchFinalMs": [
+        298,
+        300
+      ],
+      "batchFinalMedianMs": 299.0,
+      "batchFirstMs": [
+        33,
+        32
+      ],
+      "batchFirstMedianMs": 32.5
+    },
+    {
+      "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+      "overlappingFingers": true,
+      "replayFinalMs": [
+        302,
+        317
+      ],
+      "replayFinalMedianMs": 309.5,
+      "replayFirstMs": [
+        67,
+        83
+      ],
+      "replayFirstMedianMs": 75.0,
+      "batchFinalMs": [
+        149,
+        167
+      ],
+      "batchFinalMedianMs": 158.0,
+      "batchFirstMs": [
+        31,
+        33
+      ],
+      "batchFirstMedianMs": 32.0
+    }
+  ],
+  "matrix": [
+    {
+      "name": "correction-matrix",
+      "runs": [
+        {
+          "batchEnabled": false,
+          "cases": 216,
+          "failures": 0,
+          "reviews": 0,
+          "batchCalls": 0
+        },
+        {
+          "batchEnabled": true,
+          "cases": 216,
+          "failures": 0,
+          "reviews": 0,
+          "batchCalls": 1081
+        }
+      ],
+      "top10Differences": [
+        {
+          "input": "gongzuo",
+          "mask": 1,
+          "stage": "exact"
+        },
+        {
+          "input": "xueix",
+          "mask": 5,
+          "stage": "matrix"
+        },
+        {
+          "input": "gongzuo",
+          "mask": 5,
+          "stage": "exact"
+        }
+      ]
+    },
+    {
+      "name": "fuzzy-switches",
+      "runs": [
+        {
+          "batchEnabled": false,
+          "cases": 144,
+          "failures": 0,
+          "reviews": 4,
+          "batchCalls": 0
+        },
+        {
+          "batchEnabled": true,
+          "cases": 144,
+          "failures": 0,
+          "reviews": 4,
+          "batchCalls": 71
+        }
+      ],
+      "top10Differences": []
+    }
+  ],
+  "fallback": {
+    "started": "2026-12-06T13:30:31.764579+08:00",
+    "runs": [
+      {
+        "name": "phone-fast-typing-warm",
+        "kind": "regression",
+        "passed": true,
+        "cases": 7,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "nativeBatchCalls": 0,
+        "nativeBatchEnabled": false,
+        "candidateDrawStartP50Ms": 340,
+        "candidateDrawStartP95Ms": 466,
+        "firstCandidateDrawStartP50Ms": 52,
+        "firstCandidateDrawStartP95Ms": 132
+      },
+      {
+        "name": "sms-priority",
+        "kind": "regression",
+        "passed": true,
+        "cases": 10,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "historyPreserved": true,
+        "clipboardRestored": true
+      }
+    ],
+    "status": "PASSED",
+    "model": "25113PN0EC",
+    "abi": "arm64-v8a",
+    "version": "4.2.16",
+    "apkSha256": "44e05ae245ad93f30717e1d88a059c7c1c640242069e0b14d5757d16036fb6cb",
+    "testApkSha256": "02c9da6f582c80593afcff5b104d2727c8e720a197f38acfe1edf7434e420941",
+    "finished": "2026-12-06T13:30:49.818809+08:00"
+  },
+  "localReports": [
+    "132532-f2bede",
+    "132041-batch-e9db3b",
+    "133031-7a50f5",
+    "133303-dcf177"
+  ]
+}

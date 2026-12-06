@@ -67,6 +67,7 @@
 # Official Fcitx JNI constructors and callbacks retain their ABI.
 -keep class org.fcitx.fcitx5.android.** { *; }
 -keep class com.kongye.keyboard.FcitxEngine** { *; }
+-keep class com.kongye.keyboard.NativeBatchSupport { *; }
 -keep class com.kongye.keyboard.RimeChoice { *; }
 
 # Release-device coverage of candidate spans, gesture persistence and one-time SMS clipboard.

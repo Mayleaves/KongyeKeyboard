@@ -11,8 +11,8 @@ import java.security.MessageDigest
 /** Independent development probes; the frozen validation/test labels stay untouched. */
 object CorrectionMatrixRegression {
     private data class Probe(val bit:Int,val raw:String,val word:String,val reading:String)
-    fun run(i:Instrumentation,runToken:String) {
-        check(android.os.Build.MODEL.startsWith("sdk_"))
+    @JvmOverloads fun run(i:Instrumentation,runToken:String,authorizedLab:Boolean=false) {
+        check(android.os.Build.MODEL.startsWith("sdk_") || authorizedLab && i.targetContext.packageName=="com.kongye.keyboard.batchlab")
         val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
         val oldFlags=SpellingAssist.correctionFlags;val oldFuzzy=Lexicon.fuzzyRules;val oldLearning=Lexicon.learningEnabled
         val personal=File(ctx.filesDir,"user_lexicon.txt")

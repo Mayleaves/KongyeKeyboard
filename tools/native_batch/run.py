@@ -13,7 +13,7 @@ def normalized(component):
  return package+'/'+(package+service if service.startswith('.')else service)if separator else component
 
 def main():
- parser=argparse.ArgumentParser(__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--install',action='store_true');parser.add_argument('--physical-authorized',action='store_true');parser.add_argument('--ui',action='store_true');args=parser.parse_args()
+ parser=argparse.ArgumentParser(__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--install',action='store_true');parser.add_argument('--physical-authorized',action='store_true');parser.add_argument('--ui',action='store_true');parser.add_argument('--matrix',action='store_true');args=parser.parse_args()
  if not args.serial.startswith('emulator-')and not args.physical_authorized:parser.error('Physical device requires explicit authorization')
  base=ROOT/'build/pinyin41';base.mkdir(exist_ok=True)
  with (base/'daily.lock').open('a+b')as guard:
@@ -39,7 +39,7 @@ def main():
      p=adb('install','-r',str(path));(folder/f'install-{name}.log').write_text(p.stdout+p.stderr,encoding='utf-8');assert p.returncode==0 and 'Success'in p.stdout,'Laboratory installation failed'
    adb('shell','am','force-stop',LAB+'.test')
    if not normalized(before['defaultInputMethod']).startswith(LAB+'/'):adb('shell','am','force-stop',LAB)
-   p=adb('shell','am','instrument','-w','-e','mode','native-batch-ui-lab'if args.ui else'native-batch-lab','-e','runToken',token,'-e','phoneUiAuthorized',str(args.physical_authorized).lower(),LAB+'.test/'+MAIN+'.OfflineResourcesCheck')
+   p=adb('shell','am','instrument','-w','-e','mode','native-batch-matrix-lab'if args.matrix else'native-batch-ui-lab'if args.ui else'native-batch-lab','-e','runToken',token,'-e','phoneUiAuthorized',str(args.physical_authorized).lower(),LAB+'.test/'+MAIN+'.OfflineResourcesCheck',timeout=600 if args.matrix else 360)
    (folder/'native-batch-lab.log').write_text(p.stdout+p.stderr,encoding='utf-8')
    pull=adb('pull',f'/sdcard/Android/data/{LAB}/files/native-batch-lab/results.json',str(folder/'native-batch-lab.json'))
    assert pull.returncode==0,'No laboratory report'

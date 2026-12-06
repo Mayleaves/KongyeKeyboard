@@ -1,4 +1,4 @@
-"""Build a lab-only addon against verified, matching runtime headers and binaries."""
+"""Build a pinned addon and manifests for bundled use or the isolated laboratory."""
 from pathlib import Path
 import argparse,hashlib,json,subprocess,zipfile
 
@@ -46,11 +46,14 @@ def main():
    command+=['-L',str(libraries),'-lFcitx5Core','-lFcitx5Utils','-lFcitx5Config','-lIMECore','-lIMEPinyin','-lfcx_shared','-Wl,-z,defs','-Wl,-z,max-page-size=16384','-o',str(output)]
    subprocess.run(command,check=True)
    results.append({'abi':abi,'file':str(output.relative_to(ROOT)),'sha256':hashlib.sha256(output.read_bytes()).hexdigest()})
+   bundled=ROOT/'app/build/generated/nativeBatchJniLibs'/abi/'libkongyebatch.so';bundled.parent.mkdir(parents=True,exist_ok=True);bundled.write_bytes(output.read_bytes())
    print('Built '+abi,flush=True)
  (WORK/'build-manifest.json').write_text(json.dumps({'ndk':str(args.ndk),'sourcePins':PINS,'artifacts':results},indent=2)+'\n',encoding='utf-8')
  assets=ROOT/'app/build/nativeBatchAssets/native-batch'
  (assets/'manifest.json').write_text((WORK/'build-manifest.json').read_text(encoding='utf-8'),encoding='utf-8')
  (assets/'runtime-pins.json').write_text(json.dumps(runtimePins,indent=2),encoding='utf-8')
+ support=ROOT/'app/build/generated/nativeBatchAssets/native-batch-support.json';support.parent.mkdir(parents=True,exist_ok=True)
+ support.write_text(json.dumps({'abiVersion':1,'runtimePins':runtimePins,'artifacts':[{'abi':a['abi'],'sha256':a['sha256']}for a in results]},indent=2)+'\n',encoding='utf-8')
  manifest=ROOT/'app/build/nativeBatchManifest/AndroidManifest.xml';manifest.parent.mkdir(parents=True,exist_ok=True)
  manifest.write_text((ROOT/'app/src/main/AndroidManifest.xml').read_text(encoding='utf-8-sig').replace('android:label="@string/app_name"','android:label="空叶原生实验"'),encoding='utf-8')
 if __name__=='__main__':main()

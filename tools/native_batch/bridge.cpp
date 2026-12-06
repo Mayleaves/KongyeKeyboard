@@ -47,7 +47,7 @@ extern "C" __attribute__((visibility("default"))) int kongye_batch_append(const 
         if(!engine || !before || !suffix) {counters[6]++;return 0;}
         const std::string old(before), append(suffix);
         auto *ic=engine->inputContextManager().lastFocusedInputContext();
-        if(!ic || !ic->hasFocus() || ic->program()!="com.kongye.keyboard.batchlab") {counters[6]++;return 0;}
+        if(!ic || !ic->hasFocus() || (ic->program()!="com.kongye.keyboard.batchlab" && ic->program()!="com.kongye.keyboard")) {counters[6]++;return 0;}
         auto *state=ic->propertyAs<fcitx::PinyinState>("pinyinState");
         if(!state || state->mode_!=fcitx::PinyinMode::Normal || append.size()<2 || old.size()+append.size()>128 ||
            !std::all_of(append.begin(),append.end(),[](char c){return c>='a'&&c<='z';}) ||
@@ -73,3 +73,5 @@ extern "C" __attribute__((visibility("default"))) int kongye_batch_append(const 
 }
 
 extern "C" __attribute__((visibility("default"))) const int64_t *kongye_batch_stats() noexcept {return counters.data();}
+
+extern "C" __attribute__((visibility("default"))) int kongye_batch_abi() noexcept {return 1;}

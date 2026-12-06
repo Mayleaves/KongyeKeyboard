@@ -20,12 +20,22 @@ object FcitxEngine {
     internal data class RepairWork(val variants:Int,val originalEvents:Int,val plannedEvents:Int,val sentEvents:Int)
     @Volatile internal var lastRepairWork=RepairWork(0,0,0,0);private set
     private var sentEvents=0
-    // Laboratory only; normal installations have neither an addon nor a batch path.
+    // The bundled bridge is optional and must match pinned runtime fingerprints.
     internal var nativeBatchAddon:File?=null
     @Volatile internal var nativeBatchEnabled=false
     private var nativeBatchAppend:com.sun.jna.Function?=null
     private var nativeBatchStats:com.sun.jna.Function?=null
+    internal val nativeBatchAvailable:Boolean get()=nativeBatchAppend!=null
     fun batchCounters():LongArray = native {nativeBatchStats?.invokePointer(emptyArray())?.getLongArray(0,7) ?: LongArray(7)}
+    private val batchEligibility=object:LinkedHashMap<String,Boolean>(128,.75f,true) {
+        override fun removeEldestEntry(eldest:MutableMap.MutableEntry<String,Boolean>?)=size>256
+    }
+    private fun canBatch(raw:String):Boolean {
+        if(!Lexicon.ready || raw.length !in 2..128 || raw.any{it !in 'a'..'z'})return false
+        return batchEligibility.getOrPut(raw) {
+            Lexicon.streamingDisplay(raw.map(Char::toString)).split('\'').all(Lexicon::isCompleteSyllable)
+        }
+    }
     private fun editEvents(from:String,to:String):Int {
         if(from.startsWith(to))return from.length-to.length
         val prefix=from.commonPrefixWith(to).length
@@ -78,12 +88,16 @@ object FcitxEngine {
             }
             val user=File(ctx.filesDir,"fcitx-base-user").apply {mkdirs()}
             val cache=File(ctx.cacheDir,"fcitx").apply {mkdirs()}
-            val extra=nativeBatchAddon
+            nativeBatchAppend=null;nativeBatchStats=null;nativeBatchEnabled=false
+            val laboratory=nativeBatchAddon!=null
+            val extra=nativeBatchAddon ?: NativeBatchSupport.find(ctx)
+            val batchConfig=File(root,"usr/share/fcitx5/addon/kongyebatch.conf")
+            if(batchConfig.exists())check(batchConfig.delete())
             if(extra!=null) {
-                check(ctx.packageName=="com.kongye.keyboard.batchlab") {"Native laboratory requires a separate application"}
+                if(laboratory)check(ctx.packageName=="com.kongye.keyboard.batchlab") {"Native laboratory requires a separate application"}
                 check(extra.isFile)
-                File(root,"usr/share/fcitx5/addon/kongyebatch.conf").apply {parentFile?.mkdirs()}.writeText(
-                    "[Addon]\nName=Kongye batch laboratory\nCategory=Module\nVersion=0.1\nLibrary=libkongyebatch\nType=SharedLibrary\nOnDemand=False\nConfigurable=False\nDefaultEnabled=True\n")
+                batchConfig.apply {parentFile?.mkdirs()}.writeText(
+                    "[Addon]\nName=Kongye batch decoder\nCategory=Module\nVersion=0.1\nLibrary=libkongyebatch\nType=SharedLibrary\nOnDemand=False\nConfigurable=False\nDefaultEnabled=True\n")
             }
             System.loadLibrary("native-lib")
             val addonDirs=ctx.applicationInfo.nativeLibraryDir+(extra?.let {":"+it.parentFile!!.absolutePath} ?: "")
@@ -95,9 +109,13 @@ object FcitxEngine {
             configure(emptySet())
             Fcitx.setCapabilityFlags(SENSITIVE)
             if(extra!=null) {
-                val library=com.sun.jna.NativeLibrary.getInstance(extra.absolutePath)
-                nativeBatchAppend=library.getFunction("kongye_batch_append")
-                nativeBatchStats=library.getFunction("kongye_batch_stats")
+                runCatching {
+                    val library=com.sun.jna.NativeLibrary.getInstance(extra.absolutePath)
+                    check(library.getFunction("kongye_batch_abi").invokeInt(emptyArray())==1)
+                    val append=library.getFunction("kongye_batch_append")
+                    val stats=library.getFunction("kongye_batch_stats")
+                    nativeBatchAppend=append;nativeBatchStats=stats;nativeBatchEnabled=!laboratory
+                }.onFailure {android.util.Log.w("KongyeFcitx","Batch bridge inactive; using key replay",it)}
             }
             ready=true;failure=null
         } } catch(e:Throwable) {
@@ -135,11 +153,11 @@ object FcitxEngine {
                     }
                 } else {Fcitx.resetInputContext();input=""}
             }
-            if(nativeBatchEnabled && raw.startsWith(input) && raw.length-input.length>=2) {
+            if(nativeBatchEnabled && raw.startsWith(input) && raw.length-input.length>=2 && canBatch(raw)) {
                 checkCurrent()
                 val suffix=raw.substring(input.length)
                 when(nativeBatchAppend?.invokeInt(arrayOf(input,suffix)) ?: 0) {
-                    1 -> {sentEvents+=suffix.length;input=raw}
+                    1 -> {sentEvents++;input=raw}
                     -1 -> {Fcitx.resetInputContext();input=""}
                 }
                 checkCurrent()

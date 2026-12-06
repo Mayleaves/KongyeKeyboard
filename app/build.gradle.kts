@@ -5,6 +5,7 @@ plugins {
 
 // A separate application for native experiments; never replaces the user's IME.
 val nativeBatchLab = providers.gradleProperty("nativeBatchLab").orNull == "true"
+val bundledNativeBatch = !nativeBatchLab && providers.gradleProperty("nativeBatch").orNull != "false"
 
 android {
     namespace = "com.kongye.keyboard"
@@ -15,9 +16,9 @@ android {
         if (nativeBatchLab) applicationId = "com.kongye.keyboard.batchlab"
         minSdk = 26
         targetSdk = 36
-        versionCode = 99
-        versionName = "4.2.15"
-        if (nativeBatchLab) versionName = "4.2.15-native-lab"
+        versionCode = 100
+        versionName = "4.2.16"
+        if (nativeBatchLab) versionName = "4.2.16-native-lab"
         testInstrumentationRunner = "com.kongye.keyboard.OfflineResourcesCheck"
         // ML Kit 的识别、翻译带原生库；只要 64 位 ARM，安装包小很多
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -48,6 +49,10 @@ android {
     sourceSets.getByName("main").assets.setSrcDirs(listOf(layout.buildDirectory.dir("lightAssets")))
     if (nativeBatchLab) sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("nativeBatchAssets").get().asFile)
     if (nativeBatchLab) sourceSets.getByName("main").manifest.srcFile(layout.buildDirectory.file("nativeBatchManifest/AndroidManifest.xml").get().asFile)
+    if (bundledNativeBatch) {
+        sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/nativeBatchJniLibs").get().asFile)
+        sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/nativeBatchAssets").get().asFile)
+    }
     // Fcitx loads its official addons with dlopen from nativeLibraryDir.
     packaging { jniLibs.useLegacyPackaging = true }
     testBuildType = "release"
@@ -97,4 +102,14 @@ val lightAssets by tasks.registering(Sync::class) {
     from(basePinyinAssets.map { it.archiveFile })
     into(layout.buildDirectory.dir("lightAssets"))
 }
-tasks.named("preBuild").configure { dependsOn(lightAssets) }
+val nativeBatchBuild by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    val ndk=providers.gradleProperty("nativeBatchNdk").orElse("E:/Vibe Coding/Android/Toolchains/android-ndk-r28")
+    commandLine(providers.gradleProperty("pythonExecutable").orElse("python").get(),"-X","utf8","tools/native_batch/build.py","--ndk",ndk.get())
+    inputs.files(rootProject.file("tools/native_batch/bridge.cpp"),rootProject.file("tools/native_batch/build.py"),rootProject.file("tools/native_batch/runtime-pins.json"),file("libs/fcitx5-0.1.3.aar"))
+    inputs.file(file("src/main/AndroidManifest.xml"))
+    inputs.files(listOf("fcitx5.zip","libime.zip","fcitx5-chinese-addons.zip").map{rootProject.file("build/native-batch/$it")})
+    inputs.property("ndk",ndk.get());inputs.file(file("${ndk.get()}/source.properties"))
+    outputs.dirs(layout.buildDirectory.dir("generated/nativeBatchJniLibs"),layout.buildDirectory.dir("generated/nativeBatchAssets"),layout.buildDirectory.dir("nativeBatchAssets"),layout.buildDirectory.dir("nativeBatchManifest"))
+}
+tasks.named("preBuild").configure { dependsOn(lightAssets);if(bundledNativeBatch||nativeBatchLab)dependsOn(nativeBatchBuild) }

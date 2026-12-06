@@ -12,8 +12,8 @@ import java.security.MessageDigest
 object FuzzySwitchRegression {
     private data class Rule(val id:String,val left:String,val right:String)
     private data class CandidateSignature(val word:String,val consumed:Int,val reading:String?)
-    fun run(i:Instrumentation,runToken:String) {
-        check(android.os.Build.MODEL.startsWith("sdk_"))
+    @JvmOverloads fun run(i:Instrumentation,runToken:String,authorizedLab:Boolean=false) {
+        check(android.os.Build.MODEL.startsWith("sdk_") || authorizedLab && i.targetContext.packageName=="com.kongye.keyboard.batchlab")
         val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
         fun hash(file:File)=if(file.exists())MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}else "missing"
         val personal=File(ctx.filesDir,"user_lexicon.txt");val personalBefore=hash(personal)

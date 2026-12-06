@@ -42,9 +42,10 @@ object FastTypingRegression {
         val frameCallback=object:Choreographer.FrameCallback {
             override fun doFrame(at:Long) {if(!sampling)return;if(lastFrame!=0L)frames.put((at-lastFrame)/1e6);lastFrame=at;choreographer?.postFrameCallback(this)}
         }
-        var passed=false;var failure="";var prewarmMs=0L
+        var passed=false;var failure="";var prewarmMs=0L;var batchBefore=LongArray(7)
         try {
             if(warm) {val start=SystemClock.uptimeMillis();Lexicon.load(ctx);PinyinEngine.initialize(ctx);prewarmMs=SystemClock.uptimeMillis()-start}
+            batchBefore=FcitxEngine.batchCounters()
             ui {prefs.edit().putBoolean(Prefs.FLOAT,false).putBoolean(Prefs.ZH,true).putString(Prefs.LAYOUT,"26")
                 .putBoolean(Prefs.VAULT,false).putBoolean(Prefs.LEARN,false).putBoolean(V3Prefs.STATS_ENABLED,false).commit()}
             val auto=i.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
@@ -166,6 +167,8 @@ object FastTypingRegression {
                 .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",digest()==personal)
                 .put("learningEnabledAfter",prefs.getBoolean(Prefs.LEARN,true)).put("typingStatsEnabledAfter",prefs.getBoolean(V3Prefs.STATS_ENABLED,true))
                 .put("enginePrewarmed",warm).put("prewarmMs",prewarmMs)
+                .put("nativeBatchAvailable",FcitxEngine.nativeBatchAvailable).put("nativeBatchEnabled",FcitxEngine.nativeBatchEnabled)
+                .put("nativeBatchCalls",FcitxEngine.batchCounters()[1]-batchBefore[1])
                 .put("measurement","synthetic dispatch to first and final matching candidate draw-start; not display presentation or human touch latency")
                 .put("cases",output).put("frameIntervalsMs",frames).toString(2))
         }
