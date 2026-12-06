@@ -79,7 +79,7 @@
         <!-- 剪贴板里的图片上屏时用 content:// 地址交给对方应用 -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="com.kongye.keyboard.files"
+            android:authorities="${applicationId}.files"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

@@ -48,7 +48,7 @@ object FastTypingRegression {
             ui {prefs.edit().putBoolean(Prefs.FLOAT,false).putBoolean(Prefs.ZH,true).putString(Prefs.LAYOUT,"26")
                 .putBoolean(Prefs.VAULT,false).putBoolean(Prefs.LEARN,false).putBoolean(V3Prefs.STATS_ENABLED,false).commit()}
             val auto=i.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand("am start -W -f 0x10008000 -n com.kongye.keyboard.test/com.kongye.keyboard.TypingFormActivity --ez show_keyboard true --ez bottom true")).use {it.readBytes()}
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand("am start -W -f 0x10008000 -n "+ctx.packageName+".test/com.kongye.keyboard.TypingFormActivity --ez show_keyboard true --ez bottom true")).use {it.readBytes()}
             SystemClock.sleep(1200);i.waitForIdleSync()
             val alreadyShown=ui {views().filterIsInstance<KeyboardView>().any {it.isShown&&!it.preview&&
                 (it.listener as? KongyeIME)?.let {v->v.isInputViewShown&&v.currentInputConnection!=null&&v.currentInputEditorInfo?.packageName==ctx.packageName+".test"}==true}}

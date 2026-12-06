@@ -20,6 +20,12 @@ object FcitxEngine {
     internal data class RepairWork(val variants:Int,val originalEvents:Int,val plannedEvents:Int,val sentEvents:Int)
     @Volatile internal var lastRepairWork=RepairWork(0,0,0,0);private set
     private var sentEvents=0
+    // Laboratory only; normal installations have neither an addon nor a batch path.
+    internal var nativeBatchAddon:File?=null
+    @Volatile internal var nativeBatchEnabled=false
+    private var nativeBatchAppend:com.sun.jna.Function?=null
+    private var nativeBatchStats:com.sun.jna.Function?=null
+    fun batchCounters():LongArray = native {nativeBatchStats?.invokePointer(emptyArray())?.getLongArray(0,7) ?: LongArray(7)}
     private fun editEvents(from:String,to:String):Int {
         if(from.startsWith(to))return from.length-to.length
         val prefix=from.commonPrefixWith(to).length
@@ -72,14 +78,27 @@ object FcitxEngine {
             }
             val user=File(ctx.filesDir,"fcitx-base-user").apply {mkdirs()}
             val cache=File(ctx.cacheDir,"fcitx").apply {mkdirs()}
+            val extra=nativeBatchAddon
+            if(extra!=null) {
+                check(ctx.packageName=="com.kongye.keyboard.batchlab") {"Native laboratory requires a separate application"}
+                check(extra.isFile)
+                File(root,"usr/share/fcitx5/addon/kongyebatch.conf").apply {parentFile?.mkdirs()}.writeText(
+                    "[Addon]\nName=Kongye batch laboratory\nCategory=Module\nVersion=0.1\nLibrary=libkongyebatch\nType=SharedLibrary\nOnDemand=False\nConfigurable=False\nDefaultEnabled=True\n")
+            }
             System.loadLibrary("native-lib")
-            Fcitx.startupFcitx("zh_CN",root.absolutePath,ctx.applicationInfo.nativeLibraryDir,user.absolutePath,cache.absolutePath,emptyArray())
-            Fcitx.activateInputContext(1,"com.kongye.keyboard")
+            val addonDirs=ctx.applicationInfo.nativeLibraryDir+(extra?.let {":"+it.parentFile!!.absolutePath} ?: "")
+            Fcitx.startupFcitx("zh_CN",root.absolutePath,addonDirs,user.absolutePath,cache.absolutePath,emptyArray())
+            Fcitx.activateInputContext(1,ctx.packageName)
             Fcitx.focusInputContext(true)
             Fcitx.setEnabledInputMethods(arrayOf("pinyin"))
             Fcitx.setInputMethod("pinyin")
             configure(emptySet())
             Fcitx.setCapabilityFlags(SENSITIVE)
+            if(extra!=null) {
+                val library=com.sun.jna.NativeLibrary.getInstance(extra.absolutePath)
+                nativeBatchAppend=library.getFunction("kongye_batch_append")
+                nativeBatchStats=library.getFunction("kongye_batch_stats")
+            }
             ready=true;failure=null
         } } catch(e:Throwable) {
             failure=e.cause?.message ?: e.message
@@ -115,6 +134,15 @@ object FcitxEngine {
                         checkCurrent();Fcitx.sendKeySymToFcitx(0xff08,0,0,false,0);sentEvents++;input=input.dropLast(1)
                     }
                 } else {Fcitx.resetInputContext();input=""}
+            }
+            if(nativeBatchEnabled && raw.startsWith(input) && raw.length-input.length>=2) {
+                checkCurrent()
+                val suffix=raw.substring(input.length)
+                when(nativeBatchAppend?.invokeInt(arrayOf(input,suffix)) ?: 0) {
+                    1 -> {sentEvents+=suffix.length;input=raw}
+                    -1 -> {Fcitx.resetInputContext();input=""}
+                }
+                checkCurrent()
             }
             while(input.length<raw.length) {
                 checkCurrent()

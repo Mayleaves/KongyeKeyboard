@@ -1,0 +1,393 @@
+{
+  "date": "2026-12-06",
+  "prototypeOnly": true,
+  "productionVersion": "4.2.14",
+  "device": "Sony A202SO / API 34",
+  "metric": "last UP to candidate draw start (ms), two order-reversed warm repetitions per mode",
+  "ui": [
+    {
+      "input": "jintiandehuiyiyijingjieshule",
+      "overlappingFingers": false,
+      "baselineMs": [
+        144,
+        138
+      ],
+      "baselineMedianMs": 141.0,
+      "batchMs": [
+        47,
+        51
+      ],
+      "batchMedianMs": 49.0
+    },
+    {
+      "input": "mingtianwomenyiqiqugongyuanwan",
+      "overlappingFingers": false,
+      "baselineMs": [
+        121,
+        122
+      ],
+      "baselineMedianMs": 121.5,
+      "batchMs": [
+        49,
+        49
+      ],
+      "batchMedianMs": 49.0
+    },
+    {
+      "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+      "overlappingFingers": false,
+      "baselineMs": [
+        58,
+        50
+      ],
+      "baselineMedianMs": 54.0,
+      "batchMs": [
+        33,
+        49
+      ],
+      "batchMedianMs": 41.0
+    },
+    {
+      "input": "jintiandehuiyiyijingjieshule",
+      "overlappingFingers": true,
+      "baselineMs": [
+        438,
+        422
+      ],
+      "baselineMedianMs": 430.0,
+      "batchMs": [
+        65,
+        63
+      ],
+      "batchMedianMs": 64.0
+    },
+    {
+      "input": "mingtianwomenyiqiqugongyuanwan",
+      "overlappingFingers": true,
+      "baselineMs": [
+        354,
+        357
+      ],
+      "baselineMedianMs": 355.5,
+      "batchMs": [
+        63,
+        62
+      ],
+      "batchMedianMs": 62.5
+    },
+    {
+      "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+      "overlappingFingers": true,
+      "baselineMs": [
+        116,
+        142
+      ],
+      "baselineMedianMs": 129.0,
+      "batchMs": [
+        33,
+        49
+      ],
+      "batchMedianMs": 41.0
+    }
+  ],
+  "gates": [
+    {
+      "label": "emulator original UI",
+      "localReport": "build/pinyin41/2026-12-06/005521-batch-42985d/summary.json",
+      "sha256": "fbff0e757faea7994ba229a3c0d881e0c24343680bb66a9f36c38c13ab357ce4",
+      "status": "PASSED",
+      "caseCount": 37,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "productionUnchanged": true
+    },
+    {
+      "label": "Sony original UI",
+      "localReport": "build/pinyin41/2026-12-06/005605-batch-f00b09/summary.json",
+      "sha256": "7c436dfb08cbf983f19c230bef6df0c17898075863be37e02dc85d4aaf2a458a",
+      "status": "PASSED",
+      "caseCount": 37,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "productionUnchanged": true
+    },
+    {
+      "label": "emulator extended edges",
+      "localReport": "build/pinyin41/2026-12-06/010456-batch-df18cc/summary.json",
+      "sha256": "c743a76c990e90ed2a59d51bd1ff02a19c023a4684adcda39459aa5fedae9a22",
+      "status": "PASSED",
+      "caseCount": 63,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "productionUnchanged": true
+    },
+    {
+      "label": "Sony extended edges",
+      "localReport": "build/pinyin41/2026-12-06/010603-batch-36c6e1/summary.json",
+      "sha256": "bf9d6c0f5a47256d065727f8ba0c2dfe48c3965ff59eb472fac6713afc31b9ff",
+      "status": "PASSED",
+      "caseCount": 63,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "productionUnchanged": true
+    }
+  ],
+  "extendedCases": [
+    {
+      "kind": "edge-input",
+      "input": "zhemda",
+      "flags": 0,
+      "batchCalls": 1,
+      "candidateCount": 48,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "jinzhun",
+      "flags": 0,
+      "batchCalls": 1,
+      "candidateCount": 35,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "dvshinali",
+      "flags": 0,
+      "batchCalls": 1,
+      "candidateCount": 45,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "zd",
+      "flags": 0,
+      "batchCalls": 1,
+      "candidateCount": 53,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "bj",
+      "flags": 0,
+      "batchCalls": 1,
+      "candidateCount": 50,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "xian",
+      "flags": 0,
+      "batchCalls": 1,
+      "candidateCount": 503,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "xi'an",
+      "flags": 0,
+      "batchCalls": 0,
+      "candidateCount": 48,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "nv",
+      "flags": 0,
+      "batchCalls": 1,
+      "candidateCount": 26,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "lv",
+      "flags": 0,
+      "batchCalls": 1,
+      "candidateCount": 155,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "v",
+      "flags": 0,
+      "batchCalls": 0,
+      "candidateCount": 1,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "i",
+      "flags": 0,
+      "batchCalls": 0,
+      "candidateCount": 1,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "u",
+      "flags": 0,
+      "batchCalls": 0,
+      "candidateCount": 1,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "n",
+      "flags": 0,
+      "batchCalls": 0,
+      "candidateCount": 50,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "zhemda",
+      "flags": 15,
+      "batchCalls": 1,
+      "candidateCount": 49,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "jinzhun",
+      "flags": 15,
+      "batchCalls": 13,
+      "candidateCount": 60,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "dvshinali",
+      "flags": 15,
+      "batchCalls": 1,
+      "candidateCount": 45,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "zd",
+      "flags": 15,
+      "batchCalls": 1,
+      "candidateCount": 53,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "bj",
+      "flags": 15,
+      "batchCalls": 1,
+      "candidateCount": 50,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "xian",
+      "flags": 15,
+      "batchCalls": 11,
+      "candidateCount": 515,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "xi'an",
+      "flags": 15,
+      "batchCalls": 0,
+      "candidateCount": 49,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "nv",
+      "flags": 15,
+      "batchCalls": 1,
+      "candidateCount": 26,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "lv",
+      "flags": 15,
+      "batchCalls": 1,
+      "candidateCount": 156,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "v",
+      "flags": 15,
+      "batchCalls": 0,
+      "candidateCount": 1,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "i",
+      "flags": 15,
+      "batchCalls": 0,
+      "candidateCount": 48,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "u",
+      "flags": 15,
+      "batchCalls": 0,
+      "candidateCount": 1,
+      "passed": true
+    },
+    {
+      "kind": "edge-input",
+      "input": "n",
+      "flags": 15,
+      "batchCalls": 0,
+      "candidateCount": 50,
+      "passed": true
+    },
+    {
+      "kind": "selection",
+      "input": "nihao",
+      "partial": false,
+      "word": "你好",
+      "consumed": 5,
+      "passed": true
+    },
+    {
+      "kind": "selection",
+      "input": "nihao",
+      "partial": true,
+      "word": "你",
+      "consumed": 2,
+      "passed": true
+    },
+    {
+      "kind": "selection",
+      "input": "jintiandehuiyi",
+      "partial": false,
+      "word": "今天的会议",
+      "consumed": 14,
+      "passed": true
+    },
+    {
+      "kind": "selection",
+      "input": "jintiandehuiyi",
+      "partial": true,
+      "word": "今天的",
+      "consumed": 9,
+      "passed": true
+    },
+    {
+      "kind": "cancel-and-recover",
+      "passed": true
+    }
+  ],
+  "nativeBuild": [
+    {
+      "abi": "arm64-v8a",
+      "file": "app\\build\\nativeBatchAssets\\native-batch\\arm64-v8a\\libkongyebatch.so",
+      "sha256": "4763d49f974a9884d3ddbcab275b799df4c8b978e391ed7f0b324a7ff0d32b48"
+    },
+    {
+      "abi": "x86_64",
+      "file": "app\\build\\nativeBatchAssets\\native-batch\\x86_64\\libkongyebatch.so",
+      "sha256": "a5c1c112f0f58b891d0be79b175c4845e24453ce52423e5733a3fcf848f70de3"
+    }
+  ]
+}
