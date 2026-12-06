@@ -3432,7 +3432,10 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if (SystemClock.uptimeMillis() < ignoreClipUntil) return
         val cm = clipboard ?: return
         val clip = runCatching { cm.primaryClip }.getOrNull() ?: run {pendingSmsCode=null;if(refreshUi&&root!=null)renderBar();return}
-        if(ClipboardTransfer.own(clip)) return
+        if(ClipboardTransfer.own(clip)) {
+            if(pendingSmsCode!=null) {pendingSmsCode=null;if(refreshUi&&root!=null)renderBar()}
+            return
+        }
         if(SmsCodeClipboard.ephemeral(clip)){captureSmsCode(clip);return}
         pendingSmsCode=null
         if(passwordField) {if(refreshUi&&root!=null)renderBar();return}

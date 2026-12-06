@@ -1,0 +1,64 @@
+{
+  "started": "2026-12-06T12:54:17.020996+08:00",
+  "runs": [
+    {
+      "name": "validation",
+      "kind": "corpus",
+      "passed": true,
+      "cases": 71,
+      "failures": 0,
+      "reviews": 10,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "firstBatchP50Ms": 21,
+      "firstBatchP95Ms": 32,
+      "totalP95Ms": 49
+    },
+    {
+      "name": "sms-priority",
+      "kind": "regression",
+      "passed": true,
+      "cases": 10,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "historyPreserved": true,
+      "clipboardRestored": true
+    },
+    {
+      "name": "phone-fast-typing-warm",
+      "kind": "regression",
+      "passed": true,
+      "cases": 7,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "candidateDrawStartP50Ms": 346,
+      "candidateDrawStartP95Ms": 464,
+      "firstCandidateDrawStartP50Ms": 57,
+      "firstCandidateDrawStartP95Ms": 132
+    },
+    {
+      "name": "startup-commit",
+      "kind": "regression",
+      "passed": true,
+      "cases": 3,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    {
+      "name": "abbreviation-selection",
+      "kind": "regression",
+      "passed": true,
+      "cases": 4,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    }
+  ],
+  "status": "PASSED",
+  "model": "25113PN0EC",
+  "abi": "arm64-v8a",
+  "version": "4.2.15",
+  "apkSha256": "e952dab4892827984e4383480cf5830243f2572be060cda10d663d360ccddad0",
+  "testApkSha256": "b63bba46d2827abd5b6bbe1198a340a8fba71cd75ba1d0fd4a489f9181c4decf",
+  "finished": "2026-12-06T12:54:49.486742+08:00",
+  "localReport": "build/pinyin41/2026-12-06/125417-f5af3f/summary.json"
+}

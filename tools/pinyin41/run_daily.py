@@ -120,6 +120,8 @@ def main():
             _, abi = execute([ADB,'-s',args.serial,'shell','getprop','ro.product.cpu.abi'],folder/'abi.log')
             summary.update(model=model.strip(), abi=abi.strip())
             metadata = json.loads((ROOT/'app/build/outputs/apk/release/output-metadata.json').read_text('utf8'))
+            if metadata.get('applicationId')!=PACKAGE:
+                raise RuntimeError('Refusing a non-production APK; rebuild without laboratory application properties')
             versions = {e['versionName'] for e in metadata['elements']}
             if len(versions)!=1 or not next(iter(versions)).startswith(('4.1.','4.2.')):
                 raise RuntimeError('Expected a 4.1.x/4.2.x test APK, not a stale artifact')

@@ -66,7 +66,9 @@ object SmsPriorityRegression {
             waitFor("Expired OTP retained priority"){!sms()&&visibleInline()};record("expiry restores autofill")
             copy("823456");ui{ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("合成普通内容","ordinary-fixture"))}
             waitFor("Replaced OTP retained priority"){!sms()&&visibleInline()};record("ordinary clipboard ignored in password field")
-            copy("934567");ui{prefs.edit().putBoolean(Prefs.SMS_CODE,false).commit();render.invoke(v)}
+            copy("934567");ui{check(ClipboardTransfer.copy(ctx.getSystemService(ClipboardManager::class.java),ClipData.newPlainText("合成内部复制","own-fixture")))}
+            waitFor("Own clipboard copy retained stale OTP"){!sms()&&visibleInline()};record("keyboard-owned copy also removes stale OTP")
+            copy("945678");ui{prefs.edit().putBoolean(Prefs.SMS_CODE,false).commit();render.invoke(v)}
             check(!sms()&&visibleInline());record("disabled SMS switch removes priority")
             ui{prefs.edit().putBoolean(Prefs.SMS_CODE,true).commit();row.removeView(marker);marker=null}
             // Reopening as a numeric password tests the initial-focus clipboard
@@ -96,9 +98,9 @@ object SmsPriorityRegression {
             val preserved=prefs.all==saved&&smsPrefs.all==savedSms
             File(ctx.getExternalFilesDir(null),"sms-priority/results.json").apply{parentFile?.mkdirs()}.writeText(JSONObject().put("runToken",token).put("complete",true)
                 .put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
-                .put("passed",failure.isEmpty()&&rows.length()==9&&preserved&&clipboardRestored).put("error",failure).put("cases",rows).put("settingsPreserved",preserved).put("clipboardRestored",clipboardRestored)
+                .put("passed",failure.isEmpty()&&rows.length()==10&&preserved&&clipboardRestored).put("error",failure).put("cases",rows).put("settingsPreserved",preserved).put("clipboardRestored",clipboardRestored)
                 .put("historyPreserved",historyBefore.isNotEmpty()&&hash("clipboard.json")==historyBefore).put("personalDataPreserved",personalBefore.isNotEmpty()&&hash("user_lexicon.txt")==personalBefore).toString(2))
         }
-        check(failure.isEmpty()&&rows.length()==9&&prefs.all==saved&&smsPrefs.all==savedSms&&clipboardRestored){failure}
+        check(failure.isEmpty()&&rows.length()==10&&prefs.all==saved&&smsPrefs.all==savedSms&&clipboardRestored){failure}
     }
 }
