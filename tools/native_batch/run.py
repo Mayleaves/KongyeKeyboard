@@ -38,6 +38,7 @@ def main():
     for name,path in [('app',ROOT/f'app/build/outputs/apk/release/app-{arch}-release.apk'),('test',ROOT/'app/build/outputs/apk/androidTest/release/app-release-androidTest.apk')]:
      p=adb('install','-r',str(path));(folder/f'install-{name}.log').write_text(p.stdout+p.stderr,encoding='utf-8');assert p.returncode==0 and 'Success'in p.stdout,'Laboratory installation failed'
    adb('shell','am','force-stop',LAB+'.test')
+   if not normalized(before['defaultInputMethod']).startswith(LAB+'/'):adb('shell','am','force-stop',LAB)
    p=adb('shell','am','instrument','-w','-e','mode','native-batch-ui-lab'if args.ui else'native-batch-lab','-e','runToken',token,'-e','phoneUiAuthorized',str(args.physical_authorized).lower(),LAB+'.test/'+MAIN+'.OfflineResourcesCheck')
    (folder/'native-batch-lab.log').write_text(p.stdout+p.stderr,encoding='utf-8')
    pull=adb('pull',f'/sdcard/Android/data/{LAB}/files/native-batch-lab/results.json',str(folder/'native-batch-lab.json'))
@@ -57,6 +58,9 @@ def main():
    after=productionState()
    if not before['labEnabled']and after['labEnabled']and normalized(after['defaultInputMethod'])==normalized(before['defaultInputMethod']):adb('shell','ime','disable',LAB+'/'+MAIN+'.KongyeIME')
    adb('shell','am','force-stop',LAB+'.test')
+   if not normalized(before['defaultInputMethod']).startswith(LAB+'/'):adb('shell','am','force-stop',LAB)
+   for name in ['progress.json','timeout-threads.txt']:
+    adb('pull',f'/sdcard/Android/data/{LAB}/files/native-batch-lab/{name}',str(folder/name))
    summary['productionAfter']=productionState()
    current=summary['productionAfter']
    summary['productionUnchanged']=current['versions']==before['versions']and current['labEnabled']==before['labEnabled']and normalized(current['defaultInputMethod'])==normalized(before['defaultInputMethod'])

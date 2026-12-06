@@ -19,17 +19,27 @@ object NativeBatchLabRegression {
         // A fresh laboratory package may still be running Application.onCreate
         // when instrumentation starts. Establish its normal factory defaults
         // before taking the preservation snapshot, never after measuring.
-        i.runOnMainSync {InstallDefaults.seed(ctx)}
+        i.runOnMainSync {InstallDefaults.seed(ctx);V3Prefs.migrate(ctx)}
         val saved=Prefs.of(ctx).all.toMap();val rows=JSONArray();var diagnostic=JSONObject();var failure=""
         fun digest(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it.toInt()and 255)}
         val personalFile=File(ctx.filesDir,"user_lexicon.txt")
         fun personal()=if(personalFile.exists())digest(personalFile.readBytes())else "missing"
         val personalBefore=personal();val learning=Lexicon.learningEnabled;val flags=SpellingAssist.correctionFlags;val fuzzy=Lexicon.fuzzyRules
         var originalIme:String?=null;var labWasEnabled=false
+        val progressDir=File(ctx.getExternalFilesDir(null),"native-batch-lab").apply{mkdirs()}
+        fun progress(phase:String,raw:String="",enabled:Boolean=false) {
+            File(progressDir,"progress.json").writeText(JSONObject().put("runToken",token).put("phase",phase).put("syntheticInput",raw).put("batchEnabled",enabled).put("finishedCases",rows.length()).toString())
+        }
+        val watchdog=java.util.concurrent.Executors.newSingleThreadScheduledExecutor{r->Thread(r,"batch-lab-watchdog").apply{isDaemon=true}}
+        val timeout=watchdog.schedule({
+            File(progressDir,"timeout-threads.txt").writeText(Thread.getAllStackTraces().entries.joinToString("\n\n"){(thread,frames)->thread.name+" "+thread.state+"\n"+frames.joinToString("\n")})
+            android.os.Process.killProcess(android.os.Process.myPid())
+        },120,java.util.concurrent.TimeUnit.SECONDS)
         fun shell(command:String):String=android.os.ParcelFileDescriptor.AutoCloseInputStream(i.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).executeShellCommand(command)).use {String(it.readBytes())}
         fun fingerprint(words:List<Cand>)=words.map {listOf(it.w,it.n,it.py,it.score,it.abbr,it.correction,it.fuzzy,it.nativeChoice?.schema,it.nativeChoice?.raw,it.nativeChoice?.source)}
         data class Result(val words:List<Cand>,val first:Long,val total:Long,val counters:LongArray)
         fun query(raw:String,prefix:String,enabled:Boolean):Result {
+            progress("query",raw,enabled)
             FcitxEngine.nativeBatchEnabled=false;FcitxEngine.clear()
             if(prefix.isNotEmpty())FcitxEngine.candidatesLive(prefix.map(Char::toString),{true}){}
             FcitxEngine.nativeBatchEnabled=enabled
@@ -40,6 +50,7 @@ object NativeBatchLabRegression {
             return Result(words,first,elapsed,LongArray(7){after[it]-before[it]})
         }
         try {
+            progress("setup")
             check(!FcitxEngine.ready) {"Native engine already started before lab setup"}
             val abi=android.os.Build.SUPPORTED_ABIS.first {it in listOf("arm64-v8a","x86_64")}
             val manifest=JSONObject(i.context.assets.open("native-batch/manifest.json").bufferedReader().readText())
@@ -53,6 +64,20 @@ object NativeBatchLabRegression {
             }
             val library=File(ctx.codeCacheDir,"native-batch/libkongyebatch.so").apply {parentFile?.mkdirs();writeBytes(bytes)}
             FcitxEngine.nativeBatchAddon=library
+            if(ui) {
+                val component=ctx.packageName+"/com.kongye.keyboard.KongyeIME"
+                val previous=android.provider.Settings.Secure.getString(ctx.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+                check(previous?.matches(Regex("[A-Za-z0-9_.]+/[A-Za-z0-9_.]+"))==true) {"Cannot safely restore original IME"}
+                originalIme=previous
+                labWasEnabled=shell("ime list -s").lineSequence().any {it.trim()==component}
+                shell("ime enable $component");shell("ime set $component")
+                check(android.provider.Settings.Secure.getString(ctx.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)==component)
+                // Keep only our synthetic editor/IME visible so background
+                // scheduling does not confound the engine gates.
+                shell("am start -W -f 0x10008000 -n ${ctx.packageName}.test/com.kongye.keyboard.TypingFormActivity --ez show_keyboard true --ez bottom true")
+                SystemClock.sleep(1200);i.waitForIdleSync()
+            }
+            progress("engine-startup")
             EngineStartup.start(ctx);EngineStartup.awaitCandidates(listOf("mno"),false){true}
             check(FcitxEngine.ready) {FcitxEngine.failure.orEmpty()}
             Lexicon.learningEnabled=false;Lexicon.fuzzyRules=emptySet()
@@ -107,14 +132,8 @@ object NativeBatchLabRegression {
             check(cancelled&&fingerprint(query("nihao","",false).words)==fingerprint(query("nihao","",true).words))
             rows.put(JSONObject().put("kind","cancel-and-recover").put("passed",true))
             if(ui) {
-                val component=ctx.packageName+"/com.kongye.keyboard.KongyeIME"
-                val previous=android.provider.Settings.Secure.getString(ctx.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
-                check(previous?.matches(Regex("[A-Za-z0-9_.]+/[A-Za-z0-9_.]+"))==true) {"Cannot safely restore original IME"}
-                originalIme=previous
-                labWasEnabled=shell("ime list -s").lineSequence().any {it.trim()==component}
-                shell("ime enable $component");shell("ime set $component")
-                check(android.provider.Settings.Secure.getString(ctx.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)==component)
                 for(round in 0..1)for(enabled in if(round==0)listOf(false,true)else listOf(true,false)) {
+                    progress("ui-comparison",enabled=enabled)
                     FcitxEngine.nativeBatchEnabled=enabled
                     val beforeUi=FcitxEngine.batchCounters()
                     FastTypingRegression.run(i,token,true,authorized)
@@ -134,6 +153,7 @@ object NativeBatchLabRegression {
             }
         }catch(t:Throwable){failure=t.javaClass.simpleName+": "+t.message}
         finally {
+            timeout.cancel(false);watchdog.shutdownNow()
             FcitxEngine.nativeBatchEnabled=false;Lexicon.learningEnabled=learning;SpellingAssist.correctionFlags=flags;Lexicon.fuzzyRules=fuzzy
             runCatching {FcitxEngine.clear()}
             originalIme?.let {old->

@@ -975,7 +975,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
 
     /** 打开键盘时检查系统剪贴板是否有新复制的文字（即使复制发生在键盘收起期间也能识别） */
     private fun checkPrimaryClipForSuggestion() {
-        if(passwordField) return
+        if(passwordField || packageName=="com.kongye.keyboard.batchlab") return
         val cm = clipboard ?: return
         val clip = runCatching { cm.primaryClip }.getOrNull() ?: run {pendingSmsCode=null;if(root!=null)renderBar();return}
         if(SmsCodeClipboard.ephemeral(clip)){captureSmsCode(clip);return}

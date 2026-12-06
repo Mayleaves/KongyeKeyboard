@@ -1,0 +1,113 @@
+{
+  "date": "2026-12-06",
+  "prototypeOnly": true,
+  "device": "25113PN0EC",
+  "api": 37,
+  "status": "PASSED",
+  "localReport": "build/pinyin41/2026-12-06/125023-batch-e6b520/summary.json",
+  "reportSha256": "ed299ab62eae9fc19e5687824e7d0d55a35cea61b0e2a78368433f0c9d02a5c9",
+  "formalBefore": [
+    "versionCode=99 minSdk=26 targetSdk=36",
+    "versionName=4.2.15"
+  ],
+  "formalAfter": [
+    "versionCode=99 minSdk=26 targetSdk=36",
+    "versionName=4.2.15"
+  ],
+  "productionUnchanged": true,
+  "settingsPreserved": true,
+  "personalDataPreserved": true,
+  "caseCount": 67,
+  "ui": [
+    {
+      "input": "jintiandehuiyiyijingjieshule",
+      "overlappingFingers": false,
+      "baselineMs": [
+        46,
+        31
+      ],
+      "baselineMedianMs": 38.5,
+      "batchMs": [
+        24,
+        17
+      ],
+      "batchMedianMs": 20.5
+    },
+    {
+      "input": "mingtianwomenyiqiqugongyuanwan",
+      "overlappingFingers": false,
+      "baselineMs": [
+        30,
+        35
+      ],
+      "baselineMedianMs": 32.5,
+      "batchMs": [
+        22,
+        18
+      ],
+      "batchMedianMs": 20.0
+    },
+    {
+      "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+      "overlappingFingers": false,
+      "baselineMs": [
+        17,
+        16
+      ],
+      "baselineMedianMs": 16.5,
+      "batchMs": [
+        16,
+        17
+      ],
+      "batchMedianMs": 16.5
+    },
+    {
+      "input": "jintiandehuiyiyijingjieshule",
+      "overlappingFingers": true,
+      "baselineMs": [
+        116,
+        117
+      ],
+      "baselineMedianMs": 116.5,
+      "batchMs": [
+        26,
+        24
+      ],
+      "batchMedianMs": 25.0
+    },
+    {
+      "input": "mingtianwomenyiqiqugongyuanwan",
+      "overlappingFingers": true,
+      "baselineMs": [
+        139,
+        139
+      ],
+      "baselineMedianMs": 139.0,
+      "batchMs": [
+        25,
+        22
+      ],
+      "batchMedianMs": 23.5
+    },
+    {
+      "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+      "overlappingFingers": true,
+      "baselineMs": [
+        36,
+        33
+      ],
+      "baselineMedianMs": 34.5,
+      "batchMs": [
+        35,
+        34
+      ],
+      "batchMedianMs": 34.5
+    }
+  ],
+  "batchCalls": [
+    0,
+    102,
+    103,
+    0
+  ]
+}
