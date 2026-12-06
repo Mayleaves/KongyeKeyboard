@@ -1,0 +1,1723 @@
+{
+  "date": "2026-12-06",
+  "device": "OnePlus PHK110",
+  "serial": "525114fb",
+  "decision": "NOT_PROMOTED",
+  "productionVersion": "4.2.16 / 100",
+  "tailExperiment": {
+    "decision": "NOT_PROMOTED",
+    "reason": "Context suffix edits are faster but UI gains are inconsistent and some profiles regress",
+    "reports": [
+      "181954-batch-f5ae8a",
+      "182800-batch-6ddf74"
+    ]
+  },
+  "sentenceMemo": {
+    "report": "185046-batch-1bab55",
+    "status": "PASSED",
+    "cases": 52,
+    "rimeQueriesBefore": 100,
+    "rimeQueriesAfter": 98,
+    "uiMemoHits": 0,
+    "nativeTailReviews": 1,
+    "productionUnchanged": true
+  },
+  "deferredRestore": {
+    "engineReport": "190224-batch-676fca",
+    "engineStatus": "FAILED",
+    "engineError": "IllegalStateException: Next input changed after deferred restore",
+    "engineQueries": [
+      {
+        "kind": "query",
+        "input": "jintiandehuiyiyijingjieshule",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 51,
+        "deferredMs": 48,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 23,
+        "deferredMs": 22,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "chufanglidexiangliaoyongwanle",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 22,
+        "deferredMs": 13,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "woxiangxieduanhua",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 9,
+        "deferredMs": 8,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": false,
+        "candidateGateAccepted": false,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wsmde",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 48,
+        "deferredMs": 102,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zhemd",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 26,
+        "deferredMs": 22,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wmjintianqugongyuan",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 128,
+        "deferredMs": 132,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandhuiyi",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 109,
+        "deferredMs": 118,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zaoshanghaozhuren",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 42,
+        "deferredMs": 41,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "shurufazhengzaiceshi",
+        "mask": 0,
+        "round": 0,
+        "baselineMs": 24,
+        "deferredMs": 35,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandehuiyiyijingjieshule",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 34,
+        "deferredMs": 28,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 31,
+        "deferredMs": 141,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "chufanglidexiangliaoyongwanle",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 22,
+        "deferredMs": 19,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "woxiangxieduanhua",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 9,
+        "deferredMs": 8,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wsmde",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 133,
+        "deferredMs": 107,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 31669011,
+        "savedEventEstimate": 5,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zhemd",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 27,
+        "deferredMs": 44,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wmjintianqugongyuan",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 496,
+        "deferredMs": 361,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 159310885,
+        "savedEventEstimate": 19,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandhuiyi",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 429,
+        "deferredMs": 326,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 105193489,
+        "savedEventEstimate": 12,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zaoshanghaozhuren",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 30,
+        "deferredMs": 29,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": false,
+        "candidateGateAccepted": false,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "shurufazhengzaiceshi",
+        "mask": 3,
+        "round": 0,
+        "baselineMs": 27,
+        "deferredMs": 25,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandehuiyiyijingjieshule",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 30,
+        "deferredMs": 26,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 28,
+        "deferredMs": 29,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "chufanglidexiangliaoyongwanle",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 23,
+        "deferredMs": 29,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "woxiangxieduanhua",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 13,
+        "deferredMs": 12,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wsmde",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 163,
+        "deferredMs": 126,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 30876354,
+        "savedEventEstimate": 5,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zhemd",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 24,
+        "deferredMs": 23,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wmjintianqugongyuan",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 562,
+        "deferredMs": 425,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 159887708,
+        "savedEventEstimate": 19,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandhuiyi",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 451,
+        "deferredMs": 351,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 109422448,
+        "savedEventEstimate": 11,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zaoshanghaozhuren",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 30,
+        "deferredMs": 31,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": false,
+        "candidateGateAccepted": false,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "shurufazhengzaiceshi",
+        "mask": 15,
+        "round": 0,
+        "baselineMs": 27,
+        "deferredMs": 26,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandehuiyiyijingjieshule",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 20,
+        "deferredMs": 25,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 25,
+        "deferredMs": 18,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "chufanglidexiangliaoyongwanle",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 16,
+        "deferredMs": 15,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "woxiangxieduanhua",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 12,
+        "deferredMs": 7,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wsmde",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 31,
+        "deferredMs": 39,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zhemd",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 20,
+        "deferredMs": 22,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wmjintianqugongyuan",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 125,
+        "deferredMs": 125,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandhuiyi",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 115,
+        "deferredMs": 125,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zaoshanghaozhuren",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 48,
+        "deferredMs": 39,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": false,
+        "candidateGateAccepted": false,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "shurufazhengzaiceshi",
+        "mask": 0,
+        "round": 1,
+        "baselineMs": 25,
+        "deferredMs": 29,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandehuiyiyijingjieshule",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 27,
+        "deferredMs": 38,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 25,
+        "deferredMs": 27,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "chufanglidexiangliaoyongwanle",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 26,
+        "deferredMs": 24,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "woxiangxieduanhua",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 11,
+        "deferredMs": 11,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wsmde",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 120,
+        "deferredMs": 90,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 29414531,
+        "savedEventEstimate": 5,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zhemd",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 22,
+        "deferredMs": 23,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wmjintianqugongyuan",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 466,
+        "deferredMs": 276,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 162522604,
+        "savedEventEstimate": 19,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandhuiyi",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 434,
+        "deferredMs": 319,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 111963593,
+        "savedEventEstimate": 12,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zaoshanghaozhuren",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 30,
+        "deferredMs": 32,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "shurufazhengzaiceshi",
+        "mask": 3,
+        "round": 1,
+        "baselineMs": 30,
+        "deferredMs": 25,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandehuiyiyijingjieshule",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 30,
+        "deferredMs": 40,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 29,
+        "deferredMs": 35,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "chufanglidexiangliaoyongwanle",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 17,
+        "deferredMs": 20,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "woxiangxieduanhua",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 7,
+        "deferredMs": 9,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wsmde",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 152,
+        "deferredMs": 120,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 29832552,
+        "savedEventEstimate": 5,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zhemd",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 23,
+        "deferredMs": 24,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "wmjintianqugongyuan",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 582,
+        "deferredMs": 387,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 149254375,
+        "savedEventEstimate": 19,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "jintiandhuiyi",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 410,
+        "deferredMs": 341,
+        "deferredRestores": 1,
+        "baselineRestores": 1,
+        "baselineRestoreNs": 101517396,
+        "savedEventEstimate": 11,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "zaoshanghaozhuren",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 30,
+        "deferredMs": 30,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": false,
+        "candidateGateAccepted": false,
+        "completed": true
+      },
+      {
+        "kind": "query",
+        "input": "shurufazhengzaiceshi",
+        "mask": 15,
+        "round": 1,
+        "baselineMs": 28,
+        "deferredMs": 26,
+        "deferredRestores": 0,
+        "baselineRestores": 0,
+        "baselineRestoreNs": 0,
+        "savedEventEstimate": 0,
+        "exactPage": true,
+        "candidateGateAccepted": true,
+        "completed": true
+      }
+    ],
+    "engineCandidateIssues": [
+      {
+        "input": "woxiangxieduanhua",
+        "mask": 0,
+        "round": 0,
+        "kind": "BLOCKED: candidate page outside strict repeated-baseline gate",
+        "baselineStats": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "deferredStats": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "input": "zaoshanghaozhuren",
+        "mask": 15,
+        "round": 0,
+        "kind": "BLOCKED: candidate page outside strict repeated-baseline gate",
+        "baselineStats": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "deferredStats": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "selectionCases": [
+      {
+        "kind": "selection",
+        "input": "nihao",
+        "partial": false,
+        "word": "你好",
+        "consumed": 5,
+        "passed": true
+      },
+      {
+        "kind": "selection",
+        "input": "nihao",
+        "partial": true,
+        "word": "你",
+        "consumed": 2,
+        "passed": true
+      },
+      {
+        "kind": "selection",
+        "input": "jintiandehuiyi",
+        "partial": false,
+        "word": "今天的会议",
+        "consumed": 14,
+        "passed": true
+      },
+      {
+        "kind": "selection",
+        "input": "jintiandehuiyi",
+        "partial": true,
+        "word": "今天的",
+        "consumed": 9,
+        "passed": true
+      }
+    ],
+    "completedChains": [
+      {
+        "kind": "append-delete-chain",
+        "mask": 3,
+        "baselineMs": [
+          50,
+          5,
+          44,
+          8
+        ],
+        "deferredMs": [
+          37,
+          7,
+          40,
+          7
+        ],
+        "passed": true
+      }
+    ],
+    "uiReport": "190740-batch-9e04e4",
+    "uiDiagnosticOnly": true,
+    "uiRows": 16,
+    "uiStatus": "FAILED",
+    "uiReason": "UI diagnostics only; independent engine/next-input consistency gate failed, not promotable",
+    "uiCandidateIssues": [],
+    "uiPassedRounds": 16,
+    "uiFirstCandidatesStable": true,
+    "uiData": [
+      {
+        "dataset": "standard",
+        "correctionMask": 3,
+        "case": 0,
+        "input": "jintiandehuiyiyijingjieshule",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            129,
+            39
+          ],
+          "firstMs": [
+            104,
+            39
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            47,
+            31
+          ],
+          "firstMs": [
+            38,
+            31
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 3,
+        "case": 1,
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            112,
+            36
+          ],
+          "firstMs": [
+            112,
+            27
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            58,
+            41
+          ],
+          "firstMs": [
+            58,
+            41
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 3,
+        "case": 2,
+        "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            23,
+            23
+          ],
+          "firstMs": [
+            23,
+            23
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            28,
+            14
+          ],
+          "firstMs": [
+            20,
+            14
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 3,
+        "case": 3,
+        "input": "jintiandehuiyiyijingjieshule",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            40,
+            39
+          ],
+          "firstMs": [
+            32,
+            31
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            40,
+            32
+          ],
+          "firstMs": [
+            40,
+            32
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 3,
+        "case": 4,
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            48,
+            37
+          ],
+          "firstMs": [
+            48,
+            28
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            40,
+            41
+          ],
+          "firstMs": [
+            40,
+            31
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 3,
+        "case": 5,
+        "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            23,
+            17
+          ],
+          "firstMs": [
+            23,
+            17
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            14,
+            15
+          ],
+          "firstMs": [
+            14,
+            15
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 15,
+        "case": 0,
+        "input": "jintiandehuiyiyijingjieshule",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            22,
+            40
+          ],
+          "firstMs": [
+            22,
+            32
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            31,
+            31
+          ],
+          "firstMs": [
+            31,
+            31
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 15,
+        "case": 1,
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            30,
+            36
+          ],
+          "firstMs": [
+            30,
+            27
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            23,
+            30
+          ],
+          "firstMs": [
+            23,
+            30
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 15,
+        "case": 2,
+        "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            24,
+            29
+          ],
+          "firstMs": [
+            16,
+            21
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            15,
+            15
+          ],
+          "firstMs": [
+            15,
+            15
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 15,
+        "case": 3,
+        "input": "jintiandehuiyiyijingjieshule",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            30,
+            32
+          ],
+          "firstMs": [
+            30,
+            32
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            40,
+            40
+          ],
+          "firstMs": [
+            40,
+            40
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 15,
+        "case": 4,
+        "input": "mingtianwomenyiqiqugongyuanwan",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            56,
+            39
+          ],
+          "firstMs": [
+            56,
+            39
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            35,
+            47
+          ],
+          "firstMs": [
+            35,
+            47
+          ]
+        }
+      },
+      {
+        "dataset": "standard",
+        "correctionMask": 15,
+        "case": 5,
+        "input": "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            23,
+            15
+          ],
+          "firstMs": [
+            16,
+            15
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            15,
+            15
+          ],
+          "firstMs": [
+            15,
+            15
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 3,
+        "case": 0,
+        "input": "zhemda",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            43,
+            40
+          ],
+          "firstMs": [
+            43,
+            31
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            32,
+            32
+          ],
+          "firstMs": [
+            14,
+            14
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 3,
+        "case": 1,
+        "input": "wsmde",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            152,
+            124
+          ],
+          "firstMs": [
+            29,
+            22
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            123,
+            123
+          ],
+          "firstMs": [
+            29,
+            21
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 3,
+        "case": 2,
+        "input": "jintiandhuiyi",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            376,
+            375
+          ],
+          "firstMs": [
+            82,
+            63
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            258,
+            258
+          ],
+          "firstMs": [
+            55,
+            63
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 3,
+        "case": 3,
+        "input": "zhemda",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            53,
+            47
+          ],
+          "firstMs": [
+            44,
+            30
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            53,
+            57
+          ],
+          "firstMs": [
+            34,
+            39
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 3,
+        "case": 4,
+        "input": "wsmde",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            168,
+            144
+          ],
+          "firstMs": [
+            48,
+            34
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            119,
+            125
+          ],
+          "firstMs": [
+            43,
+            40
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 3,
+        "case": 5,
+        "input": "jintiandhuiyi",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            400,
+            392
+          ],
+          "firstMs": [
+            97,
+            89
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            268,
+            300
+          ],
+          "firstMs": [
+            73,
+            89
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 15,
+        "case": 0,
+        "input": "zhemda",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            23,
+            31
+          ],
+          "firstMs": [
+            14,
+            23
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            22,
+            32
+          ],
+          "firstMs": [
+            22,
+            23
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 15,
+        "case": 1,
+        "input": "wsmde",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            176,
+            204
+          ],
+          "firstMs": [
+            29,
+            24
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            147,
+            140
+          ],
+          "firstMs": [
+            20,
+            22
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 15,
+        "case": 2,
+        "input": "jintiandhuiyi",
+        "overlap": false,
+        "baseline": {
+          "finalMs": [
+            384,
+            375
+          ],
+          "firstMs": [
+            64,
+            63
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            268,
+            276
+          ],
+          "firstMs": [
+            56,
+            64
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 15,
+        "case": 3,
+        "input": "zhemda",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            32,
+            51
+          ],
+          "firstMs": [
+            23,
+            42
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            44,
+            55
+          ],
+          "firstMs": [
+            36,
+            36
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 15,
+        "case": 4,
+        "input": "wsmde",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            189,
+            185
+          ],
+          "firstMs": [
+            44,
+            39
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            170,
+            172
+          ],
+          "firstMs": [
+            42,
+            43
+          ]
+        }
+      },
+      {
+        "dataset": "repair",
+        "correctionMask": 15,
+        "case": 5,
+        "input": "jintiandhuiyi",
+        "overlap": true,
+        "baseline": {
+          "finalMs": [
+            409,
+            434
+          ],
+          "firstMs": [
+            81,
+            131
+          ]
+        },
+        "deferred": {
+          "finalMs": [
+            301,
+            301
+          ],
+          "firstMs": [
+            89,
+            98
+          ]
+        }
+      }
+    ],
+    "batchAccelerationEnabledBothSides": true,
+    "productionUnchanged": true,
+    "settingsPreserved": true,
+    "personalDataPreserved": true
+  },
+  "excludedRuns": {
+    "185759-batch-a4e61e": "Locked during initialization; stopped and original IME restored; not a performance sample.",
+    "190433-batch-38de85": "UI-only fixture failed to keep v16 native append enabled; excluded from v16 comparison. Replaced by 190740-batch-9e04e4."
+  },
+  "limits": [
+    "Two counterbalanced samples per mode and scenario; not a population estimate.",
+    "UI timing is last synthetic UP to candidate draw-start, not hardware presentation or human touch latency.",
+    "Standard-input deferred-restore hits were zero; standard timing variation is not an effect of this optimization.",
+    "No release, no main-app replacement, no dictionary/ranking/example overrides."
+  ],
+  "cleanup": {
+    "labUninstall": {
+      "com.kongye.keyboard.batchlab.test": "Success",
+      "com.kongye.keyboard.batchlab": "Success"
+    },
+    "productionVersions": [
+      "versionCode=100 minSdk=26 targetSdk=36",
+      "versionName=4.2.16"
+    ],
+    "defaultInputMethod": "com.kongye.keyboard/.KongyeIME",
+    "productionPackageNeverReplaced": true
+  },
+  "sourceCommits": {
+    "tail": "bbc9fa2",
+    "memo": "15cc022",
+    "deferredRestore": "41bbabc"
+  },
+  "testedLaboratoryApks": {
+    "app": {
+      "sha256": "67c208599a3577060c15686aa27fa1a07a4111dee7c03e47733ef8c41836cd6d",
+      "experimentalVersion": "4.2.17-native-lab"
+    },
+    "test": {
+      "sha256": "89d8c2ff79e4b0f164dadf57be1366c0ecf05a0e3c947a3891170993d82c9da9",
+      "experimentalVersion": "4.2.17-native-lab"
+    }
+  },
+  "fullDiagnosticArtifact": "C:/Users/Koletis/.codex/worktrees/tail-decode/KongyeKeyboard/docs/testing/2026-12-06-晚间性能优化实验.json"
+}
