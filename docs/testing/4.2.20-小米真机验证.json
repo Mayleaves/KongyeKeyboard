@@ -1,0 +1,196 @@
+{
+  "date": "2026-12-07",
+  "trigger": "User explicitly requested physical-device testing",
+  "scope": "Synthetic no-personalized-learning editor only; bounded composition-restart explicitly authorized for phone",
+  "summary": {
+    "started": "2026-12-07T21:13:55.261374+08:00",
+    "serial": "77079774",
+    "runs": [
+      {
+        "name": "validation",
+        "kind": "corpus",
+        "passed": true,
+        "cases": 71,
+        "failures": 0,
+        "reviews": 8,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "firstBatchP50Ms": 11,
+        "firstBatchP95Ms": 32,
+        "totalP95Ms": 47
+      },
+      {
+        "name": "composition-restart",
+        "kind": "regression",
+        "passed": true,
+        "cases": 18,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 0
+      },
+      {
+        "name": "fast-sequence",
+        "kind": "regression",
+        "passed": true,
+        "cases": 40,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 0,
+        "motionCases": 8,
+        "controls": 3,
+        "zeroGapNaturalCases": 8,
+        "zeroGapNaturalFailures": 0
+      },
+      {
+        "name": "phone-fast-typing-warm",
+        "kind": "regression",
+        "passed": true,
+        "cases": 7,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "nativeBatchCalls": 65,
+        "nativeBatchEnabled": true,
+        "candidateDrawStartP50Ms": 184,
+        "candidateDrawStartP95Ms": 302,
+        "firstCandidateDrawStartP50Ms": 29,
+        "firstCandidateDrawStartP95Ms": 47
+      },
+      {
+        "name": "startup-commit",
+        "kind": "regression",
+        "passed": true,
+        "cases": 3,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "abbreviation-selection",
+        "kind": "regression",
+        "passed": true,
+        "cases": 4,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "fast-spelling-ui",
+        "kind": "regression",
+        "passed": true,
+        "cases": 10,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      }
+    ],
+    "status": "PASSED",
+    "phoneUiAuthorized": true,
+    "model": "25113PN0EC",
+    "abi": "arm64-v8a",
+    "version": "4.2.20",
+    "apkSha256": "ec8a9eed1e2e84e936427c2f656b003fb1c6bbd1e61c76d8aba3a6aa32e8a610",
+    "testApkSha256": "0a5dd64fac69cafbfe7b84553738f6a2e8831af804f0e2e39e1ee23a8265eecf",
+    "phoneCheckpoint": {
+      "capture": {
+        "runToken": "41a2d3d86d334d97aaf0662782f8ca36",
+        "action": "capture",
+        "appVersion": "4.2.18",
+        "settings": {
+          "learn": false,
+          "v3_stats_enabled": false,
+          "assoc": false,
+          "zh": true,
+          "abbr": true,
+          "float_mode": false,
+          "vault_fill": false,
+          "layout": "26",
+          "v3_pinyin_position": 0
+        },
+        "dataHashes": {
+          "user_lexicon.txt": "c5e7488994c8e9c2aa112214aadb84588e352b119d9fc89609901ba581cb319a",
+          "typing-stats.json": "98c62509ccc29ff7f6f8bb1dcbf2b64769f293afd769fd224eeb7e0e853225a9"
+        },
+        "snapshotStored": true,
+        "complete": true,
+        "passed": true
+      },
+      "restore": {
+        "runToken": "41a2d3d86d334d97aaf0662782f8ca36",
+        "action": "restore",
+        "appVersion": "4.2.20",
+        "settingsBeforeRestore": {
+          "learn": false,
+          "v3_stats_enabled": false,
+          "assoc": false,
+          "zh": true,
+          "abbr": true,
+          "float_mode": false,
+          "vault_fill": false,
+          "layout": "26",
+          "v3_pinyin_position": 0
+        },
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "statsDataPreserved": true,
+        "dataHashesBefore": {
+          "user_lexicon.txt": "c5e7488994c8e9c2aa112214aadb84588e352b119d9fc89609901ba581cb319a",
+          "typing-stats.json": "98c62509ccc29ff7f6f8bb1dcbf2b64769f293afd769fd224eeb7e0e853225a9"
+        },
+        "dataHashesAfter": {
+          "user_lexicon.txt": "c5e7488994c8e9c2aa112214aadb84588e352b119d9fc89609901ba581cb319a",
+          "typing-stats.json": "98c62509ccc29ff7f6f8bb1dcbf2b64769f293afd769fd224eeb7e0e853225a9"
+        },
+        "settingsAfter": {
+          "learn": false,
+          "v3_stats_enabled": false,
+          "assoc": false,
+          "zh": true,
+          "abbr": true,
+          "float_mode": false,
+          "vault_fill": false,
+          "layout": "26",
+          "v3_pinyin_position": 0
+        },
+        "complete": true,
+        "passed": true
+      },
+      "restored": true
+    },
+    "finished": "2026-12-07T21:15:18.202098+08:00"
+  },
+  "installation": {
+    "serial": "77079774",
+    "model": "25113PN0EC",
+    "api": "37",
+    "packageVersion": [
+      "versionCode=104 minSdk=26 targetSdk=36",
+      "versionName=4.2.20"
+    ],
+    "installedApkSha256": "ec8a9eed1e2e84e936427c2f656b003fb1c6bbd1e61c76d8aba3a6aa32e8a610",
+    "matchesTestedApk": true,
+    "defaultIme": "com.kongye.keyboard/.KongyeIME",
+    "profileDirectory": "build/pinyin41/2026-12-07/211355-3a2eab",
+    "currentSnapshotRestored": true,
+    "historicalOriginalSettingsResolved": false
+  },
+  "historicalOriginalSettingsResolved": false,
+  "currentSettingsRestored": true,
+  "knownUnresolved": "Inline pinyin position2 switching/restart residues previously reproduced on emulator; not retested or marked fixed here",
+  "limits": [
+    "Controlled software events on a real phone, not human touch accuracy or touchscreen electrode measurement",
+    "No same-device controlled latency A/B claim",
+    "Eight existing validation ranking reviews remain",
+    "General composition-boundaries/lifecycle modes retain emulator-only restriction"
+  ],
+  "checkpointSmoke": "build/phone-4220/checkpoint-smoke/summary.json",
+  "sourceSha256": {
+    "app/src/androidTest/java/com/kongye/keyboard/DeviceStateCheckpoint.java": "327c2a9e22872541da6c0e95a772ab23e27dafc153728e800a4ac0400b3a981e",
+    "app/src/androidTest/java/com/kongye/keyboard/RestartCompositionRegression.kt": "522d0c745d798e5bd6dfbae17cab84df5526c5cd3bd2907ef14f72a40504544c",
+    "app/src/androidTest/java/com/kongye/keyboard/OfflineResourcesCheck.java": "63664918fbb0ea7488166935f5d79b7b78841a92cc20e0560305fda6c787dadd",
+    "tools/pinyin41/run_daily.py": "d7e6206a58b790f74c41711cb069a1c04479f981729d06747adad6a5d0f0e15c"
+  },
+  "automation": {
+    "id": "automation",
+    "status": "ACTIVE",
+    "scheduleAndChatUnchanged": true,
+    "phoneAuthorizationUpdatedAndReadBack": true
+  },
+  "published": false
+}

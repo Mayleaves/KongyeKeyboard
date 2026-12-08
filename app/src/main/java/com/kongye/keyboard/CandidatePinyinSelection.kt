@@ -11,7 +11,14 @@ class CandidatePinyinSelection {
         HanReadings.plain(it).split(' ', '\'').filter(String::isNotEmpty)
     }.orEmpty()
 
-    fun matches(reading: String?): Boolean = selected.isEmpty() || syllables(reading).take(selected.size) == selected
+    fun matches(reading: String?): Boolean {
+        if(selected.isEmpty())return true
+        val sounds=syllables(reading)
+        // Selecting several sounds must still allow choosing their first word
+        // or character. Only compare the prefix this candidate actually covers.
+        val count=minOf(sounds.size,selected.size)
+        return count>0 && sounds.take(count)==selected.take(count)
+    }
 
     fun options(readings: List<String?>): List<String> = readings.asSequence().map(::syllables)
         .filter { it.take(selected.size) == selected }.mapNotNull { it.getOrNull(selected.size) }.distinct().toList()

@@ -1,0 +1,909 @@
+{
+  "date": "2026-12-07",
+  "version": "4.2.20",
+  "versionCode": 104,
+  "status": "restart preservation verified on emulator; 2 pre-existing inline lifecycle failures remain",
+  "physicalDeviceTested": false,
+  "baselineDirectory": "build/pinyin41/2026-12-07/204506-c7a10a",
+  "finalDirectory": "build/pinyin41/2026-12-07/205235-4e59a0",
+  "warmRegressionDirectory": "build/pinyin41/2026-12-07/205432-d94d0b",
+  "baseline": {
+    "runToken": "59477957311f43c882427b8046c4db8d",
+    "appVersion": "4.2.19",
+    "complete": true,
+    "passed": false,
+    "error": "",
+    "cases": [
+      {
+        "position": 0,
+        "kind": "unchanged",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": false
+      },
+      {
+        "position": 0,
+        "kind": "partial",
+        "rawBefore": "hao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": false
+      },
+      {
+        "position": 0,
+        "kind": "immediate",
+        "rawBefore": "jintian",
+        "rawAfter": "",
+        "pendingAtRequest": true,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": false
+      },
+      {
+        "position": 0,
+        "kind": "rewrite",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "新甲乙丙",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "move",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "recreate",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "cancel",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "options",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "unavailable",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "unchanged",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": false
+      },
+      {
+        "position": 1,
+        "kind": "partial",
+        "rawBefore": "hao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": false
+      },
+      {
+        "position": 1,
+        "kind": "immediate",
+        "rawBefore": "jintian",
+        "rawAfter": "",
+        "pendingAtRequest": true,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": false
+      },
+      {
+        "position": 1,
+        "kind": "rewrite",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "新甲乙丙",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "move",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "recreate",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "cancel",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "options",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "unavailable",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      }
+    ],
+    "failures": 6,
+    "settingsPreserved": true,
+    "personalDataPreserved": true
+  },
+  "restartResult": {
+    "runToken": "ecf4cd8392724db08a8ed85d31ef4f0c",
+    "appVersion": "4.2.20",
+    "complete": true,
+    "passed": true,
+    "error": "",
+    "cases": [
+      {
+        "position": 0,
+        "kind": "unchanged",
+        "rawBefore": "nihao",
+        "rawAfter": "nihao",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "甲乙丙丁你好",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "partial",
+        "rawBefore": "hao",
+        "rawAfter": "hao",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "甲乙丙丁你好",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "immediate",
+        "rawBefore": "jintian",
+        "rawAfter": "jintian",
+        "pendingAtRequest": true,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "甲乙丙丁今天",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "rewrite",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "新甲乙丙",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "move",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "recreate",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "cancel",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "options",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519043,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 0,
+        "kind": "unavailable",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "unchanged",
+        "rawBefore": "nihao",
+        "rawAfter": "nihao",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "甲乙丙丁你好",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "partial",
+        "rawBefore": "hao",
+        "rawAfter": "hao",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "甲乙丙丁你好",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "immediate",
+        "rawBefore": "jintian",
+        "rawAfter": "jintian",
+        "pendingAtRequest": true,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "甲乙丙丁今天",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "rewrite",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "新甲乙丙",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "move",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "recreate",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "cancel",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "options",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519043,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      },
+      {
+        "position": 1,
+        "kind": "unavailable",
+        "rawBefore": "nihao",
+        "rawAfter": "",
+        "pendingAtRequest": false,
+        "optionsBefore": 1090519046,
+        "optionsAfter": 1090519046,
+        "hostAfterRestart": "甲乙丙丁",
+        "committed": "",
+        "passed": true
+      }
+    ],
+    "failures": 0,
+    "settingsPreserved": true,
+    "personalDataPreserved": true
+  },
+  "boundaryResult": {
+    "runToken": "904fc691df514ae0b43056bf88b5fafe",
+    "appVersion": "4.2.20",
+    "complete": true,
+    "passed": false,
+    "error": "",
+    "cases": [
+      {
+        "kind": "caret-move",
+        "position": 0,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "selection-range",
+        "position": 0,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "partial-pick-backspace",
+        "position": 0,
+        "after": {
+          "text": "甲乙丙丁你好",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-switch",
+        "position": 0,
+        "second": {
+          "text": "乙框保留输入",
+          "start": 6,
+          "end": 6
+        },
+        "first": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-restart",
+        "position": 0,
+        "after": {
+          "text": "甲乙丙丁输入",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "caret-move",
+        "position": 1,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "selection-range",
+        "position": 1,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "partial-pick-backspace",
+        "position": 1,
+        "after": {
+          "text": "甲乙丙丁你好",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-switch",
+        "position": 1,
+        "second": {
+          "text": "乙框保留输入",
+          "start": 6,
+          "end": 6
+        },
+        "first": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-restart",
+        "position": 1,
+        "after": {
+          "text": "甲乙丙丁输入",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "caret-move",
+        "position": 2,
+        "before": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "selection-range",
+        "position": 2,
+        "before": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "partial-pick-backspace",
+        "position": 2,
+        "after": {
+          "text": "甲乙丙丁你好",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-switch",
+        "position": 2,
+        "second": {
+          "text": "乙框保留输入",
+          "start": 6,
+          "end": 6
+        },
+        "first": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "passed": false,
+        "error": "IllegalStateException: Check failed.",
+        "after": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "raw": ""
+      },
+      {
+        "kind": "editor-restart",
+        "position": 2,
+        "after": {
+          "text": "甲乙丙丁ni'hao输入",
+          "start": 12,
+          "end": 12
+        },
+        "passed": false,
+        "error": "IllegalStateException: Check failed.",
+        "raw": ""
+      },
+      {
+        "kind": "inline-selection-mapping-0",
+        "position": 2,
+        "before": {
+          "text": "甲乙ni'hao丙丁",
+          "start": 8,
+          "end": 8
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "inline-selection-mapping-1",
+        "position": 2,
+        "before": {
+          "text": "甲乙ni'hao丙丁",
+          "start": 8,
+          "end": 8
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "inline-selection-mapping-2",
+        "position": 2,
+        "before": {
+          "text": "甲乙ni'hao丙丁",
+          "start": 8,
+          "end": 8
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 2
+        },
+        "passed": true
+      },
+      {
+        "kind": "inline-selection-mapping-3",
+        "position": 2,
+        "before": {
+          "text": "甲乙ni'hao丙丁",
+          "start": 8,
+          "end": 8
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 2,
+          "end": 2
+        },
+        "passed": true
+      },
+      {
+        "kind": "application-replaced-preview",
+        "position": 2,
+        "after": {
+          "text": "甲乙丙丁替换",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "rejected-inline-preview",
+        "position": 2,
+        "before": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "host-rejects-preview-removal",
+        "position": 2,
+        "after": {
+          "text": "甲续乙丙丁ni'hao",
+          "start": 2,
+          "end": 2
+        },
+        "passed": true
+      }
+    ],
+    "lifecycle": [
+      {
+        "case": "editor-switch:2",
+        "raw": "nihao",
+        "field": 300,
+        "sameConnection": true,
+        "storedConnection": true
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 300,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 301,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 301,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 301,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 300,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-restart:2",
+        "raw": "nihao",
+        "field": 300,
+        "sameConnection": false,
+        "storedConnection": true
+      }
+    ],
+    "failures": 2,
+    "settingsPreserved": true,
+    "personalDataPreserved": true
+  },
+  "finalSummary": {
+    "started": "2026-12-07T20:52:35.075408+08:00",
+    "serial": "emulator-5554",
+    "runs": [
+      {
+        "name": "composition-restart",
+        "kind": "regression",
+        "passed": true,
+        "cases": 18,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 0
+      },
+      {
+        "name": "composition-boundaries",
+        "kind": "regression",
+        "passed": false,
+        "cases": 22,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 2
+      },
+      {
+        "name": "fast-sequence",
+        "kind": "regression",
+        "passed": true,
+        "cases": 40,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 0,
+        "motionCases": 8,
+        "controls": 3,
+        "zeroGapNaturalCases": 8,
+        "zeroGapNaturalFailures": 0
+      },
+      {
+        "name": "startup-commit",
+        "kind": "regression",
+        "passed": true,
+        "cases": 3,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "fast-spelling-ui",
+        "kind": "regression",
+        "passed": true,
+        "cases": 10,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      }
+    ],
+    "status": "FAILED",
+    "phoneUiAuthorized": false,
+    "model": "sdk_gphone64_x86_64",
+    "abi": "x86_64",
+    "version": "4.2.20",
+    "apkSha256": "2afc2b6df5db40fbff2c322ac6edd4efeb1ddb77a4f58d2979f055f3060f673e",
+    "testApkSha256": "966373693a3d63b6204734983ec6f1be5cff948713bec0ad8f968a148618a27b",
+    "finished": "2026-12-07T20:54:04.999413+08:00"
+  },
+  "warmSummary": {
+    "started": "2026-12-07T20:54:32.480986+08:00",
+    "serial": "emulator-5554",
+    "runs": [
+      {
+        "name": "fast-typing-warm",
+        "kind": "regression",
+        "passed": true,
+        "cases": 7,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "nativeBatchCalls": 28,
+        "nativeBatchEnabled": true,
+        "candidateDrawStartP50Ms": 45,
+        "candidateDrawStartP95Ms": 150,
+        "firstCandidateDrawStartP50Ms": 42,
+        "firstCandidateDrawStartP95Ms": 87
+      }
+    ],
+    "status": "PASSED",
+    "phoneUiAuthorized": false,
+    "model": "sdk_gphone64_x86_64",
+    "abi": "x86_64",
+    "version": "4.2.20",
+    "apkSha256": "2afc2b6df5db40fbff2c322ac6edd4efeb1ddb77a4f58d2979f055f3060f673e",
+    "testApkSha256": "966373693a3d63b6204734983ec6f1be5cff948713bec0ad8f968a148618a27b",
+    "finished": "2026-12-07T20:54:43.908760+08:00"
+  },
+  "aggregateProductStatus": "PARTIAL; known inline failures not fixed",
+  "localApks": {
+    "KongyeKeyboard-4.2.20-local-arm64-v8a.apk": "ec8a9eed1e2e84e936427c2f656b003fb1c6bbd1e61c76d8aba3a6aa32e8a610",
+    "KongyeKeyboard-4.2.20-local-universal.apk": "ba8063c5755ab6f92665fa3e10a115d8f3100e5eed195ae12fc35f83f84902d6",
+    "KongyeKeyboard-4.2.20-local-x86_64.apk": "2afc2b6df5db40fbff2c322ac6edd4efeb1ddb77a4f58d2979f055f3060f673e"
+  },
+  "automationUpdated": {
+    "id": "automation",
+    "status": "ACTIVE",
+    "schedule": "daily 20:00 Asia/Shanghai unchanged",
+    "chatUnchanged": true,
+    "nextMainWork": "FAST-001/002 new-family compound spelling errors, or FAST-005 with new reproduction; retain inline lifecycle backlog"
+  },
+  "phoneSettings": "Original Xiaomi values still pending user confirmation; no phone UI/configuration/install in this continuation",
+  "limits": [
+    "Only Android API37 emulator verified",
+    "Bounded 32 characters before and after caret; selected/context window above128 characters or unsupported surrounding text falls back to reset",
+    "API26-30 and remote/custom editor protocol excluded from restart preservation",
+    "Inline pinyin position2, different-editor preedit residues and other lifecycle cases remain unresolved",
+    "No controlled latency improvement claim; corpus labels unchanged"
+  ],
+  "sourceSha256": {
+    "app/src/main/java/com/kongye/keyboard/KongyeIME.kt": "d07a21817fc15c6ae2f1844fe279e5dd9adadf8095f1c9622fa47f99b9143d94",
+    "app/src/androidTest/java/com/kongye/keyboard/RestartCompositionRegression.kt": "f1d372ba45de34336e42f240a3bbcdca5ebf9c4af9b8e903326422ba12d4b624",
+    "app/src/androidTest/java/com/kongye/keyboard/CompositionBoundaryRegression.kt": "1420c55a598a2ac5bf596691734eeb6cb0d8997701e92c1c6bbac264ab0d8d52",
+    "app/src/androidTest/java/com/kongye/keyboard/TypingFormActivity.java": "9d5963763e8dc1b0c71f67437fa8cfe76ac88c3a7368d6cae471ee55188a815a",
+    "tools/pinyin41/run_daily.py": "78c7ccc8829852937885f117683f3ee08b804ab7143ecc6f419752cbe0811108"
+  }
+}

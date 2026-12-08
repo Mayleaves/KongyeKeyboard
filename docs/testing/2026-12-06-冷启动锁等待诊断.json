@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-06",
+  "automationMainIssue": "Remaining cold-start latency; one issue only",
+  "newAcceptedProductFixesThisRun": 0,
+  "progress": "A new actual shared-startup timeline found native query monitor contention; bounded publication prototype validated on emulator only, default off.",
+  "phone": "OnePlus PHK110 / 525114fb connected but locked; no phone input or installation in this scheduled run.",
+  "device": "Dedicated emulator-5554 sdk_gphone64_x86_64 API37",
+  "productionVersion": "4.2.16 / 100, no version bump",
+  "runs": [
+    "200220-startup-11e538",
+    "200608-startup-259a2c",
+    "200803-startup-a89e41"
+  ],
+  "sourceBase": "6db1158",
+  "sourceWorktree": "E:\\Vibe Coding\\Projects\\KongyeKeyboardPerf",
+  "sourceBranch": "qa/startup-timeline-1206",
+  "sourceSha256": {
+    "app/src/main/java/com/kongye/keyboard/Lexicon.kt": "499471085d76f64dca590900e051b4adedbe9a83d5521064994c077156f82711",
+    "app/src/androidTest/java/com/kongye/keyboard/StartupTimelineRegression.kt": "d22ad863409f39ddbccf52fc1e1dabebdcaad9d6d0204d2b7f4d098efa8d12ad",
+    "app/src/androidTest/java/com/kongye/keyboard/OfflineResourcesCheck.java": "480800f018955ff73eb3b90e2be5a755a04b3c27e4b73269809325b498b5ea52",
+    "tools/pinyin41/run_startup_timeline.py": "68c01f180607f65e7df6ec257523db4324d787908c9ad2d757fb679e75ed4b9b"
+  },
+  "baseline": {
+    "firstFromStartupMs": [
+      1262,
+      1368,
+      1340,
+      1233
+    ],
+    "firstMedianMs": 1301.0,
+    "postFcitxFirstMs": [
+      51,
+      385,
+      222,
+      212
+    ],
+    "postFcitxMedianMs": 217.0,
+    "blockedOwnerSamples": [
+      0,
+      20,
+      12,
+      12
+    ],
+    "allCallbacksMs": [
+      1584,
+      1385,
+      1350,
+      1256
+    ]
+  },
+  "prototype": {
+    "firstFromStartupMs": [
+      1221,
+      1006,
+      1058,
+      1016
+    ],
+    "firstMedianMs": 1037.0,
+    "postFcitxFirstMs": [
+      62,
+      40,
+      35,
+      34
+    ],
+    "postFcitxMedianMs": 37.5,
+    "blockedOwnerSamples": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "allCallbacksMs": [
+      1533,
+      1201,
+      1270,
+      1232
+    ]
+  },
+  "qualityGate": {
+    "passed": true,
+    "loadedReadingCount": 26810,
+    "loadedReadingMapSha256": "86ab7d5e58a5c710937055636c769b2492f634a7b100970400911e13f2a56f81",
+    "identicalSevenCandidateProbesAcrossEightProcesses": true,
+    "duplicateAndMalformedReadingProbe": true
+  },
+  "settingsPreserved": true,
+  "personalDataScope": "user_lexicon.txt only, not all native userdb files",
+  "corpusAudit": {
+    "train": 105,
+    "validation": 71,
+    "test": 75,
+    "familyAndSha256": "PASSED, not relabeled or re-queried"
+  },
+  "existingSameVersionEvidence": "133303-dcf177: Xiaomi 71 validation 0 coverage failures / 10 ranking reviews; OTP10, warm fast typing7, early confirm3, abbreviation selection4. Referenced, not counted as new fixes.",
+  "emulatorBaselineRestored": {
+    "app": {
+      "sha256": "84d8a78bdff95709fc728a31eff1c5a710968f2d6724ba7ee3cb8a669818f06b",
+      "result": "Performing Streamed Install\nSuccess"
+    },
+    "test": {
+      "sha256": "02c9da6f582c80593afcff5b104d2727c8e720a197f38acfe1edf7434e420941",
+      "result": "Performing Streamed Install\nSuccess",
+      "artifact": "E:\\Vibe Coding\\Projects\\KongyeKeyboard\\build\\native-batch\\diagnostic-packages\\4.2.16-bundled-test.apk",
+      "verifiedAgainst": "133303-dcf177 testApkSha256"
+    },
+    "defaultInputMethod": "com.kongye.keyboard/.KongyeIME",
+    "restorationCorrection": "Current main test build (16:50) was initially selected; replaced with pinned daytime 02c9da6f test artifact before finishing. No tests ran on the mismatched intermediate pair; no main artifact overwritten."
+  },
+  "unresolved": [
+    "OnePlus cold-start UI and actual draw latency untested while locked.",
+    "Full model readiness and Lexicon.compactForNative duration remain; no overall cold-start elimination claim.",
+    "Prototype not promoted; full regression/learning/reload concurrency and phone validation still needed.",
+    "zd→账单 coverage fixed since4.2.7; rank85 and historical frozen7 coverage failures remain.",
+    "Xiaomi fullscreen handwriting rotation exits mode; earlier fixed-orientation timeout passed in4.2.11, do not conflate."
+  ],
+  "nextMinimalExperiment": "Test cold normal production IME on unlocked OnePlus with first/draw/engine milestones and canonical reading controls; separately stress learning/model reload while publishing the complete reading map. If native owner still waits, correlate exact simultaneous startup stack with compactForNative before changing it.",
+  "git": "No commits, pushes, tags or release created in scheduled run.",
+  "newEvidenceSummary": "Native engine can be ready while its first query is blocked on the Lexicon monitor held by Rime reading parsing/compaction. Parsing readings off-monitor gives the waiting query an execution window before compaction."
+}

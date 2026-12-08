@@ -4,9 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
@@ -689,18 +692,18 @@ class VoiceBoard(
     init {
         orientation = VERTICAL
         val inset = (12 * d).toInt()
-        val iconWidth = (44*d).toInt()
+        val iconSize = (38*d).toInt()
         val controls = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(inset, (6*d).toInt(), inset, 0)
+            setPadding(inset, (8*d).toInt(), inset, 0)
         }
         controls.addView(segmented(context, skin, listOf("普通话", "四川话"), dialect, 10f, 5f, 13f, onDialect), lp(WRAP, WRAP))
         controls.addView(View(context), lp(0, 1, 1f))
-        if (onCollapse != null) controls.addView(IconButton(context,R.drawable.ic_voice_minimize,skin.keyFg,22f,onCollapse).apply {
+        if (onCollapse != null) controls.addView(IconButton(context,R.drawable.ic_voice_minimize,skin.keyFg,20f,onCollapse).apply {
             contentDescription="收起"
             tooltipText="收起听写面板"
-        },lp(iconWidth,iconWidth))
+        },lp(iconSize,iconSize))
         addView(controls, lp(MATCH, WRAP))
         addView(wave, lp(MATCH, 0, 1f))
 
@@ -721,7 +724,7 @@ class VoiceBoard(
             maxLines = 1
             gravity = Gravity.CENTER
             minHeight = (36 * d).toInt()
-            setPadding((8 * d).toInt(), 0, (8 * d).toInt(), 0)
+            setPadding((10 * d).toInt(), 0, (10 * d).toInt(), 0)
             setTextColor(skin.candHi)
             background = null
             setOnClickListener { onClick() }
@@ -739,14 +742,15 @@ class VoiceBoard(
             addView(polishControls,lp(MATCH,WRAP))
         }
 
-        val footer = FrameLayout(context).apply {setPadding(inset, (4*d).toInt(), inset, (9*d).toInt())}
+        val footer = FrameLayout(context).apply {setPadding(inset, (4*d).toInt(), inset, (11*d).toInt())}
         primary.apply {
             gravity=Gravity.CENTER
             maxLines=1
-            textSize=18f
-            typeface=Typeface.DEFAULT_BOLD
+            textSize=16f
+            typeface=Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(skin.accFg)
-            background=roundBg(skin.accBg,15*d)
+            background=roundBg(skin.accBg,22*d)
+            elevation=3*d
             setOnClickListener {
                 when {
                     active || hasText -> onFinish()
@@ -763,9 +767,9 @@ class VoiceBoard(
     override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int) {
         val width=MeasureSpec.getSize(widthMeasureSpec)
         val available=(width-(24*d).toInt()).coerceAtLeast(1)
-        val buttonWidth=(width*.39f).toInt().coerceAtLeast((128*d).toInt()).coerceAtMost(available)
+        val buttonWidth=(width*.38f).toInt().coerceAtLeast((132*d).toInt()).coerceAtMost(available)
         primary.layoutParams.width=buttonWidth
-        val size=(buttonWidth/(5.4f*d)).coerceIn(11f,18f)
+        val size=(buttonWidth/(6.2f*d)).coerceIn(11f,16.5f)
         val unit=android.util.TypedValue.COMPLEX_UNIT_SP
         if (primary.textSize!=android.util.TypedValue.applyDimension(unit,size,resources.displayMetrics)) {
             primary.setTextSize(unit,size)
@@ -815,64 +819,198 @@ class VoiceBoard(
 
     fun spectrum(values: FloatArray) { wave.bands(values) }
 
-    /** 中间频段跟随音量，两端始终保留点状尾部。 */
+    private class RibbonLayer(
+        val amp: Float,
+        val freq: Float,
+        val speed: Float,
+        val phase: Float,
+        val widthDp: Float,
+        val colorA: Int,
+        val colorB: Int,
+        val strokeAlpha: Float,
+        val fillAlpha: Float,
+    )
+
+    /** 落日三色暖渐变实时频谱丝带：零背景光晕，三层谐波丝带随真实音谱流畅起伏。 */
     private inner class Wave : View(context) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rmsProfile=floatArrayOf(.22f,.30f,.48f,.73f,1f,.64f,.45f,.63f,.89f,.67f,.54f,.70f,.98f,.65f,.42f,.27f,.19f)
-        private val levels=FloatArray(17)
-        private val displayed=FloatArray(17)
-        private var lastSpectrum=0L
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val topPath = Path()
+        private val ribbonPath = Path()
+        private val steps = 72
+        private val xs = FloatArray(steps + 1)
+        private val ysTop = FloatArray(steps + 1)
+        private val ysBot = FloatArray(steps + 1)
+        private val envTable = FloatArray(steps + 1) { i ->
+            val u = i.toFloat() / steps
+            val s = kotlin.math.sin(Math.PI * u)
+            (s * s).toFloat()
+        }
+        private val bandGoals = FloatArray(3)
+        private val bandSmooth = FloatArray(3)
+        private var lastSpectrum = 0L
+        private var startedAt = android.os.SystemClock.uptimeMillis()
+        private var lastFrameMs = 0L
+        private var simTime = 0.0
+        private var cachedW = 0
+        private val strokeShaders = arrayOfNulls<LinearGradient>(3)
+        private val fillShaders = arrayOfNulls<LinearGradient>(3)
+        private var idleShader: LinearGradient? = null
+
+        private val layers = arrayOf(
+            RibbonLayer(.62f, 2.1f, 2.5f, 1.5f, 1.8f, 0xFFB05C, 0xF0492C, .52f, .07f),
+            RibbonLayer(.84f, 3.1f, -2.8f, 0.6f, 2.1f, 0xF45666, 0xFF8C56, .68f, .08f),
+            RibbonLayer(1.00f, 2.6f, 3.7f, 2.4f, 2.7f, 0xF0492C, 0xFFA85E, .96f, .11f),
+        )
+
         var active = false
             set(v) {
-                if(field==v)return
-                field=v
-                if(!v) {
-                    levels.fill(0f)
-                    lastSpectrum=0L
+                if (field == v) return
+                field = v
+                if (!v) {
+                    bandGoals.fill(0f)
+                    lastSpectrum = 0L
+                } else {
+                    startedAt = android.os.SystemClock.uptimeMillis()
+                    lastFrameMs = startedAt
                 }
                 postInvalidateOnAnimation()
             }
 
+        private fun rgb(hex: Int, alpha: Float): Int =
+            android.graphics.Color.argb((alpha * 255f).toInt().coerceIn(0, 255), (hex shr 16) and 0xFF, (hex shr 8) and 0xFF, hex and 0xFF)
+
+        private fun ensureShaders(w: Float) {
+            val wi = w.toInt()
+            if (cachedW == wi && idleShader != null) return
+            cachedW = wi
+            val margin = w * .05f
+            val end = w - margin
+            for (idx in layers.indices) {
+                val l = layers[idx]
+                strokeShaders[idx] = LinearGradient(
+                    margin, 0f, end, 0f,
+                    intArrayOf(rgb(l.colorA, 0f), rgb(l.colorA, l.strokeAlpha), rgb(l.colorB, l.strokeAlpha), rgb(l.colorB, 0f)),
+                    floatArrayOf(0f, .28f, .72f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                fillShaders[idx] = LinearGradient(
+                    margin, 0f, end, 0f,
+                    intArrayOf(rgb(l.colorA, 0f), rgb(l.colorA, 1f), rgb(l.colorB, 1f), rgb(l.colorB, 0f)),
+                    floatArrayOf(0f, .35f, .68f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            val idleRgb = if (skin.dark) 0xB9C0CE else 0x6E7380
+            idleShader = LinearGradient(
+                w * .08f, 0f, w * .92f, 0f,
+                intArrayOf(rgb(idleRgb, 0f), rgb(idleRgb, .36f), rgb(idleRgb, 0f)),
+                floatArrayOf(0f, .5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+
         fun bands(values: FloatArray) {
-            if(!active) return
-            lastSpectrum=android.os.SystemClock.uptimeMillis()
+            if (!active || values.isEmpty()) return
+            lastSpectrum = android.os.SystemClock.uptimeMillis()
             val mirrored = VoiceSpectrum.mirrored(values)
-            mirrored.copyInto(levels)
+            var low = 0f; var mid = 0f; var high = 0f
+            for (i in 0..4) high += mirrored[i] + mirrored[16 - i]
+            for (i in 5..6) mid += mirrored[i] + mirrored[16 - i]
+            for (i in 7..9) low += mirrored[i]
+            bandGoals[0] = (high / 10f).coerceIn(0f, 1f)
+            bandGoals[1] = (mid / 4f).coerceIn(0f, 1f)
+            bandGoals[2] = (low / 3f).coerceIn(0f, 1f)
             postInvalidateOnAnimation()
         }
 
-        fun sample(value:Float) {
-            if(!active || (lastSpectrum!=0L && android.os.SystemClock.uptimeMillis()-lastSpectrum<600)) return
-            // 系统识别只给总音量时采用固定位置的包络；离线录音使用实际频谱。
-            for(i in levels.indices) {
-                val profile=rmsProfile[i]
-                levels[i]=value*profile*profile
-            }
+        fun sample(value: Float) {
+            if (!active || (lastSpectrum != 0L && android.os.SystemClock.uptimeMillis() - lastSpectrum < 600)) return
+            val v = value.coerceIn(0f, 1f)
+            bandGoals[0] = (v * .82f).coerceIn(0f, 1f)
+            bandGoals[1] = (v * .94f).coerceIn(0f, 1f)
+            bandGoals[2] = v
             postInvalidateOnAnimation()
         }
 
         override fun onDraw(c: Canvas) {
-            val tail=8
-            val count=levels.size+2*tail
-            val gap=width*.72f/(count-1)
-            val stroke=min(3*d,gap*.52f)
-            var x=(width-(count-1)*gap)/2
-            val amplitude=min(82*d,height*.74f)
-            p.color=skin.candHi
-            var moving=false
-            for (position in 0 until count) {
-                val i=position-tail
-                val h=if(i in levels.indices) {
-                    val response=if(levels[i]>displayed[i]).58f else .28f
-                    displayed[i]+=(levels[i]-displayed[i])*response
-                    if(abs(levels[i]-displayed[i])>.002f)moving=true
-                    val taper=.58f+.42f*(1f-abs(i-8)/8f)
-                    stroke+amplitude*kotlin.math.sqrt(displayed[i])*taper
-                } else stroke
-                c.drawRoundRect(x-stroke/2,height/2f-h/2,x+stroke/2,height/2f+h/2,stroke/2,stroke/2,p)
-                x+=gap
+            if (width <= 0 || height <= 0) return
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val cy = h / 2f
+            ensureShaders(w)
+
+            val now = android.os.SystemClock.uptimeMillis()
+            val dt = if (lastFrameMs == 0L) .016 else ((now - lastFrameMs) / 1000.0).coerceIn(.008, .05)
+            lastFrameMs = now
+            simTime += dt
+
+            var moving = active
+            for (idx in 0..2) {
+                val goal = if (active) bandGoals[idx] else 0f
+                val rate = if (goal > bandSmooth[idx]) .34f else .18f
+                bandSmooth[idx] += (goal - bandSmooth[idx]) * rate
+                if (abs(goal - bandSmooth[idx]) > .002f) moving = true
             }
-            if(moving) postInvalidateOnAnimation()
+            val energy = (bandSmooth[0] * .22f + bandSmooth[1] * .33f + bandSmooth[2] * .45f).coerceIn(0f, 1f)
+
+            if (!active && energy <= .004f) {
+                strokePaint.shader = idleShader
+                strokePaint.strokeWidth = 1.8f * d
+                strokePaint.alpha = 255
+                c.drawLine(w * .08f, cy, w * .92f, cy, strokePaint)
+                return
+            }
+
+            val margin = w * .05f
+            val span = w - margin * 2f
+            val maxAmp = min(40f * d, h * .40f)
+            val quietAmp = 3.2f * d
+
+            for (idx in layers.indices) {
+                val l = layers[idx]
+                val layerEnergy = (energy * .65f + bandSmooth[idx] * .35f).coerceIn(0f, 1f)
+                val baseAmp = (quietAmp + kotlin.math.sqrt(layerEnergy) * maxAmp) * l.amp
+                topPath.rewind()
+                ribbonPath.rewind()
+                for (i in 0..steps) {
+                    val u = i.toFloat() / steps
+                    val x = margin + u * span
+                    val env = envTable[i]
+                    val s = .64 * sin(u * Math.PI * l.freq * 2.0 + simTime * l.speed + l.phase) +
+                        .36 * sin(u * Math.PI * (l.freq * 1.55) - simTime * l.speed * .65 + idx)
+                    val yOff = (s * baseAmp * env).toFloat()
+                    xs[i] = x
+                    ysTop[i] = cy + yOff
+                    ysBot[i] = cy - yOff * .45f
+                    if (i == 0) {
+                        topPath.moveTo(x, ysTop[i])
+                        ribbonPath.moveTo(x, ysTop[i])
+                    } else {
+                        topPath.lineTo(x, ysTop[i])
+                        ribbonPath.lineTo(x, ysTop[i])
+                    }
+                }
+                for (i in steps downTo 0) ribbonPath.lineTo(xs[i], ysBot[i])
+                ribbonPath.close()
+
+                fillPaint.shader = fillShaders[idx]
+                fillPaint.alpha = ((l.fillAlpha * (.45f + layerEnergy * .85f)) * 255f).toInt().coerceIn(0, 255)
+                c.drawPath(ribbonPath, fillPaint)
+
+                strokePaint.shader = strokeShaders[idx]
+                strokePaint.strokeWidth = l.widthDp * d
+                strokePaint.alpha = 255
+                c.drawPath(topPath, strokePaint)
+            }
+
+            if (moving) postInvalidateOnAnimation()
         }
     }
 }

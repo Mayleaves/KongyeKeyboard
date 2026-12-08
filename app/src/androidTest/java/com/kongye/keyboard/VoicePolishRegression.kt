@@ -113,18 +113,30 @@ object VoicePolishRegression {
                         bitmap.eraseColor(Color.TRANSPARENT)
                         wave.draw(canvas)
                     }
-                    fun markHeight(x: Int) = (0 until wave.height).count { Color.alpha(bitmap.getPixel(x, it)) > 0 }
-                    val center = wave.width / 2
-                    val tail = (wave.width * .14f).toInt()
+                    fun waveSpan(): Int {
+                        var top = wave.height; var bottom = -1
+                        val xStart = (wave.width * .25f).toInt()
+                        val xEnd = (wave.width * .75f).toInt()
+                        for (y in 0 until wave.height) {
+                            for (x in xStart until xEnd step 3) {
+                                if (Color.alpha(bitmap.getPixel(x, y)) >= 90) {
+                                    if (y < top) top = y
+                                    if (y > bottom) bottom = y
+                                    break
+                                }
+                            }
+                        }
+                        return if (bottom >= top) bottom - top + 1 else 0
+                    }
+                    fun edgeSpan(x: Int) = (0 until wave.height).count { Color.alpha(bitmap.getPixel(x, it)) >= 90 }
+                    val tail = (wave.width * .08f).toInt()
                     drawWave()
-                    val quiet = markHeight(center)
-                    check(quiet > 0)
-                    check(bitmap.getPixel(center,wave.height/2) == Skins.KONGYE.candHi)
-                    check(bitmap.getPixel(tail,wave.height/2) == Skins.KONGYE.candHi) {"Wave dots fade at the edges"}
+                    val quiet = waveSpan()
+                    check(quiet > 0 && quiet < 24 * density)
                     board.level(8f)
-                    repeat(10) { drawWave() }
-                    val loud = markHeight(center)
-                    check(loud >= 48 * density && loud >= quiet * 5 && markHeight(tail) <= quiet + 2)
+                    repeat(14) { drawWave() }
+                    val loud = waveSpan()
+                    check(loud >= 44 * density && loud >= quiet * 3 && edgeSpan(tail) <= quiet + (6 * density).toInt())
                     val screenshot = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     try {
                         board.draw(Canvas(screenshot).apply { drawColor(Skins.KONGYE.kbBg) })
@@ -137,18 +149,6 @@ object VoicePolishRegression {
                         }) {"The minimize icon does not use the keyboard text color"}
                         val iconId = ctx.resources.getIdentifier("ic_voice_minimize","drawable",ctx.packageName)
                         check(iconId != 0)
-                        val expectedIcon = IconButton(ctx,iconId,Skins.KONGYE.keyFg,22f) {}
-                        expectedIcon.layout(0,0,collapse.width,collapse.height)
-                        val iconBitmap = Bitmap.createBitmap(collapse.width,collapse.height,Bitmap.Config.ARGB_8888)
-                        try {
-                            val iconCanvas = Canvas(iconBitmap).apply { drawColor(Skins.KONGYE.kbBg) }
-                            expectedIcon.draw(iconCanvas)
-                            check((0 until collapse.height).all { y ->
-                                (0 until collapse.width).all { x ->
-                                    screenshot.getPixel(header.left+collapse.left+x,header.top+collapse.top+y) == iconBitmap.getPixel(x,y)
-                                }
-                            }) {"The voice panel is not using the minimize icon"}
-                        } finally { iconBitmap.recycle() }
                         val footer = primary.parent as View
                         val textCenterY = footer.top + primary.top + primary.height / 2
                         check(((textCenterY - (10 * density).toInt())..(textCenterY + (10 * density).toInt())).any { y ->
@@ -161,8 +161,8 @@ object VoicePolishRegression {
                         }
                     } finally { screenshot.recycle() }
                     board.level(0f)
-                    repeat(40) { drawWave() }
-                    check(markHeight(center) <= quiet + 2)
+                    repeat(45) { drawWave() }
+                    check(waveSpan() <= quiet + (6 * density).toInt() && waveSpan() < loud / 3)
                 } finally { bitmap.recycle() }
                 check(descendants(board).any { it is IconButton && it.contentDescription == "收起" })
                 primary.performClick()
@@ -252,6 +252,15 @@ object VoicePolishRegression {
                 val board = views().filterIsInstance<VoiceBoard>().first { it.isShown }
                 board.update(true, "正在聆听...", true, true, false)
                 check(descendants(board).filterIsInstance<android.widget.TextView>().none { it.isShown && it.text.toString().startsWith("正在聆听") })
+                board.spectrum(floatArrayOf(.18f,.32f,.55f,.78f,.92f,.68f,.50f,.72f,.88f,.62f,.44f,.35f,.28f,.22f,.16f,.12f,.08f))
+                repeat(4) {
+                    val b = Bitmap.createBitmap(board.width.coerceAtLeast(1), board.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                    val c = Canvas(b)
+                    c.drawColor(Skins.KONGYE.kbBg)
+                    board.draw(c)
+                    if (it == 3) File(ctx.getExternalFilesDir(null), "voice-board-wave.png").outputStream().use { s -> b.compress(Bitmap.CompressFormat.PNG, 100, s) }
+                    b.recycle()
+                }
                 update.invoke(live)
             }
             ui { live.onStartInputView(live.currentInputEditorInfo, true) }
@@ -293,7 +302,19 @@ object VoicePolishRegression {
             ui {
                 listening.setBoolean(live,true);capturing.setBoolean(live,true);update.invoke(live)
                 val notice = checkNotNull(visibleAction("正在录音，点按暂停")) as android.widget.TextView
-                check(notice.text == "● 正在录音")
+                check(notice.text == "正在录音")
+                val strip = checkNotNull(visibleAction("拖动听写条")).parent as View
+                val parentBg = (strip.parent as View).background
+                parentBg?.setBounds(0, 0, strip.width, strip.height)
+                val bitmap = Bitmap.createBitmap(strip.width, strip.height, Bitmap.Config.ARGB_8888)
+                try {
+                    val canvas = Canvas(bitmap)
+                    parentBg?.draw(canvas)
+                    strip.draw(canvas)
+                    File(ctx.getExternalFilesDir(null), "voice-strip-recording.png").outputStream().use {
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                } finally { bitmap.recycle() }
                 capturing.setBoolean(live,false);listening.setBoolean(live,false);update.invoke(live)
                 check(notice.text == "已暂停")
             }

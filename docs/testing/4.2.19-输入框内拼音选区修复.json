@@ -1,0 +1,659 @@
+{
+  "date": "2026-12-07",
+  "version": "4.2.19",
+  "versionCode": 103,
+  "status": "PARTIAL_LOCAL_VALIDATION; boundary suite remains FAILED",
+  "physicalDeviceTested": false,
+  "phoneVersionRetained": "4.2.18 / 102",
+  "phoneSettingsRestoration": "Pending original values from user; no phone settings modified in this continuation",
+  "baselineDirectory": "build/pinyin41/2026-12-07/195358-ce0ca2",
+  "finalDirectory": "build/pinyin41/2026-12-07/200925-99038e",
+  "baseline": {
+    "runToken": "b61f267ab4064cbc91879f06d785e038",
+    "appVersion": "4.2.18",
+    "complete": true,
+    "passed": false,
+    "error": "",
+    "cases": [
+      {
+        "kind": "caret-move",
+        "position": 0,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "selection-range",
+        "position": 0,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "partial-pick-backspace",
+        "position": 0,
+        "after": {
+          "text": "甲乙丙丁你好",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-switch",
+        "position": 0,
+        "second": {
+          "text": "乙框保留输入",
+          "start": 6,
+          "end": 6
+        },
+        "first": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-restart",
+        "position": 0,
+        "after": {
+          "text": "甲乙丙丁输入",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "caret-move",
+        "position": 1,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "selection-range",
+        "position": 1,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "partial-pick-backspace",
+        "position": 1,
+        "after": {
+          "text": "甲乙丙丁你好",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-switch",
+        "position": 1,
+        "second": {
+          "text": "乙框保留输入输入",
+          "start": 8,
+          "end": 8
+        },
+        "first": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-restart",
+        "position": 1,
+        "after": {
+          "text": "甲乙丙丁输入",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "caret-move",
+        "position": 2,
+        "before": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": false,
+        "error": "IllegalStateException: Clearing inline pinyin changed editor selection",
+        "raw": ""
+      },
+      {
+        "kind": "selection-range",
+        "position": 2,
+        "before": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": false,
+        "error": "IllegalStateException: Clearing inline pinyin changed editor selection",
+        "raw": ""
+      },
+      {
+        "kind": "partial-pick-backspace",
+        "position": 2,
+        "after": {
+          "text": "甲乙丙丁你好",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-switch",
+        "position": 2,
+        "second": {
+          "text": "乙框保留输入输入输入",
+          "start": 10,
+          "end": 10
+        },
+        "first": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "passed": false,
+        "error": "IllegalStateException: Check failed.",
+        "after": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "raw": ""
+      },
+      {
+        "kind": "editor-restart",
+        "position": 2,
+        "after": {
+          "text": "甲乙丙丁ni'hao输入",
+          "start": 12,
+          "end": 12
+        },
+        "passed": false,
+        "error": "IllegalStateException: Check failed.",
+        "raw": ""
+      }
+    ],
+    "failures": 4,
+    "settingsPreserved": true,
+    "personalDataPreserved": true
+  },
+  "final": {
+    "runToken": "558c3447d0ac4ccfb0e5f421a5ec6c9f",
+    "appVersion": "4.2.19",
+    "complete": true,
+    "passed": false,
+    "error": "",
+    "cases": [
+      {
+        "kind": "caret-move",
+        "position": 0,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "selection-range",
+        "position": 0,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "partial-pick-backspace",
+        "position": 0,
+        "after": {
+          "text": "甲乙丙丁你好",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-switch",
+        "position": 0,
+        "second": {
+          "text": "乙框保留输入",
+          "start": 6,
+          "end": 6
+        },
+        "first": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-restart",
+        "position": 0,
+        "after": {
+          "text": "甲乙丙丁输入",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "caret-move",
+        "position": 1,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "selection-range",
+        "position": 1,
+        "before": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "partial-pick-backspace",
+        "position": 1,
+        "after": {
+          "text": "甲乙丙丁你好",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-switch",
+        "position": 1,
+        "second": {
+          "text": "乙框保留输入",
+          "start": 6,
+          "end": 6
+        },
+        "first": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-restart",
+        "position": 1,
+        "after": {
+          "text": "甲乙丙丁输入",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "caret-move",
+        "position": 2,
+        "before": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "selection-range",
+        "position": 2,
+        "before": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "partial-pick-backspace",
+        "position": 2,
+        "after": {
+          "text": "甲乙丙丁你好",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "editor-switch",
+        "position": 2,
+        "second": {
+          "text": "乙框保留输入",
+          "start": 6,
+          "end": 6
+        },
+        "first": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "passed": false,
+        "error": "IllegalStateException: Check failed.",
+        "after": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 10,
+          "end": 10
+        },
+        "raw": ""
+      },
+      {
+        "kind": "editor-restart",
+        "position": 2,
+        "after": {
+          "text": "甲乙丙丁ni'hao输入",
+          "start": 12,
+          "end": 12
+        },
+        "passed": false,
+        "error": "IllegalStateException: Check failed.",
+        "raw": ""
+      },
+      {
+        "kind": "inline-selection-mapping-0",
+        "position": 2,
+        "before": {
+          "text": "甲乙ni'hao丙丁",
+          "start": 8,
+          "end": 8
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 4,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "inline-selection-mapping-1",
+        "position": 2,
+        "before": {
+          "text": "甲乙ni'hao丙丁",
+          "start": 8,
+          "end": 8
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 4
+        },
+        "passed": true
+      },
+      {
+        "kind": "inline-selection-mapping-2",
+        "position": 2,
+        "before": {
+          "text": "甲乙ni'hao丙丁",
+          "start": 8,
+          "end": 8
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 1,
+          "end": 2
+        },
+        "passed": true
+      },
+      {
+        "kind": "inline-selection-mapping-3",
+        "position": 2,
+        "before": {
+          "text": "甲乙ni'hao丙丁",
+          "start": 8,
+          "end": 8
+        },
+        "after": {
+          "text": "甲乙丙丁",
+          "start": 2,
+          "end": 2
+        },
+        "passed": true
+      },
+      {
+        "kind": "application-replaced-preview",
+        "position": 2,
+        "after": {
+          "text": "甲乙丙丁替换",
+          "start": 6,
+          "end": 6
+        },
+        "passed": true
+      },
+      {
+        "kind": "rejected-inline-preview",
+        "position": 2,
+        "before": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 4,
+          "end": 4
+        },
+        "after": {
+          "text": "甲乙丙丁ni'hao",
+          "start": 1,
+          "end": 1
+        },
+        "passed": true
+      },
+      {
+        "kind": "host-rejects-preview-removal",
+        "position": 2,
+        "after": {
+          "text": "甲续乙丙丁ni'hao",
+          "start": 2,
+          "end": 2
+        },
+        "passed": true
+      }
+    ],
+    "lifecycle": [
+      {
+        "case": "editor-switch:2",
+        "raw": "nihao",
+        "field": 300,
+        "sameConnection": true,
+        "storedConnection": true
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 300,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 301,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 301,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 301,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-switch:2",
+        "raw": "",
+        "field": 300,
+        "sameConnection": false,
+        "storedConnection": false
+      },
+      {
+        "case": "editor-restart:2",
+        "raw": "nihao",
+        "field": 300,
+        "sameConnection": false,
+        "storedConnection": true
+      }
+    ],
+    "failures": 2,
+    "settingsPreserved": true,
+    "personalDataPreserved": true
+  },
+  "summary": {
+    "started": "2026-12-07T20:09:25.687339+08:00",
+    "serial": "emulator-5554",
+    "runs": [
+      {
+        "name": "composition-boundaries",
+        "kind": "regression",
+        "passed": false,
+        "cases": 22,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 2
+      },
+      {
+        "name": "fast-sequence",
+        "kind": "regression",
+        "passed": true,
+        "cases": 40,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 0,
+        "motionCases": 8,
+        "controls": 3,
+        "zeroGapNaturalCases": 8,
+        "zeroGapNaturalFailures": 0
+      },
+      {
+        "name": "startup-commit",
+        "kind": "regression",
+        "passed": true,
+        "cases": 3,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "fast-spelling-ui",
+        "kind": "regression",
+        "passed": true,
+        "cases": 10,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      }
+    ],
+    "status": "FAILED",
+    "phoneUiAuthorized": false,
+    "model": "sdk_gphone64_x86_64",
+    "abi": "x86_64",
+    "version": "4.2.19",
+    "apkSha256": "73abc69d1297b8af14ae94d2109357e09a70999c6e7262319748aa30fa682866",
+    "testApkSha256": "50cd7e9f4580b97c85f9ab0f906b2dfc8707a7732413ef97af3df6d3035b99a5",
+    "finished": "2026-12-07T20:10:35.015430+08:00"
+  },
+  "priorCandidateRegressionDirectory": "build/pinyin41/2026-12-07/200346-c0376b",
+  "priorCandidateOnlyRegressionNote": "71 validation cases and 7 warm typing cases passed before nonvisual ownership marker was added; not reported as final package full regression",
+  "published": false,
+  "sourceSha256": {
+    "app/src/main/java/com/kongye/keyboard/KongyeIME.kt": "dcb735c91a6c310bd201aa35f747e8606e48f7934f49674fd0cbdea7a76543fc",
+    "app/src/androidTest/java/com/kongye/keyboard/CompositionBoundaryRegression.kt": "3b2922f2cb70c3743720ede9a3ff2df01b774feae9965627447f05a96621c967",
+    "app/src/androidTest/java/com/kongye/keyboard/TypingFormActivity.java": "75a83c6b4e3adaa83a48fa91904bc7b94b8a7ba565db032257765f2da470769c",
+    "tools/pinyin41/run_daily.py": "2786b491376d78d08b8cbacc5f15b78f94c89f5628a9ecbef3e2341a17f0f423"
+  },
+  "localApks": {
+    "build/local-candidates/4.2.19/KongyeKeyboard-4.2.19-local-arm64-v8a.apk": "4ba3dbef6ca4e21af32a44cc54755ca8da517428cf3358c1da53656e3c9ce537",
+    "build/local-candidates/4.2.19/KongyeKeyboard-4.2.19-local-universal.apk": "63fec20e942e0be607d0d2afa3584d9bb4423ec416aadee569562ee50cf6d98e",
+    "build/local-candidates/4.2.19/KongyeKeyboard-4.2.19-local-x86_64.apk": "73abc69d1297b8af14ae94d2109357e09a70999c6e7262319748aa30fa682866"
+  }
+}

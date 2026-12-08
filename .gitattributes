@@ -6,6 +6,7 @@
 *.sh text eol=lf
 *.md text eol=lf
 *.txt text eol=lf
+app/src/androidTest/assets/pinyin41/*.json text eol=lf
 gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary

@@ -70,6 +70,9 @@ object Lexicon {
     private val initials = HashMap<String, ArrayList<Entry>>()
     private val byHead = HashMap<Char, ArrayList<Entry>>()
     private var nativeOnly = false
+    @Volatile private var compoundSpellings:Map<Int,List<String>> = emptyMap()
+    @Volatile internal var spellingRevision=0
+        private set
     private val associationWords = HashMap<Char, List<String>>()
 
     /** Keep common dictionary entries for mixed-abbreviation completion and
@@ -102,6 +105,11 @@ object Lexicon {
             exact.getOrPut(entry.p) { ArrayList() }.add(entry)
             if (entry.syl.size > 1) initials.getOrPut(entry.ini) { ArrayList() }.add(entry)
         }
+        // Reuse retained fixed spellings; no full SymSpell index or personal boost.
+        compoundSpellings=exact.mapNotNull {(spelling,entries)->
+            spelling.takeIf {it.length in 3..17&&entries.any{e->!e.user&&e.syl.size>=2&&e.sc>=49}}
+        }.groupBy {it.length}
+        spellingRevision++
         sorted = emptyArray(); rangeEntries = emptyArray(); rangeExtras.clear()
         prefixRanges.clear(); byHead.clear()
         corrector = null; candidateCache.clear(); nativeOnly = true
@@ -112,6 +120,13 @@ object Lexicon {
     /** 所有词，分词用 */
     private val words = HashSet<String>()
     @Synchronized fun knownWord(text: String) = text in words
+    /** Fixed dictionary evidence for bounded spelling alternatives; no personal boost. */
+    @Synchronized internal fun spellingFrequency(spelling:String):Int =
+        exact[spelling].orEmpty().asSequence().filterNot {it.user}.maxOfOrNull {it.sc} ?: 0
+    internal fun compoundSpellings(length:Int):Sequence<String> {
+        val snapshot=compoundSpellings
+        return (length-1..length+1).asSequence().flatMap {snapshot[it].orEmpty().asSequence()}
+    }
     private var syllables: List<String> = emptyList()
     private var sylSet: Set<String> = emptySet()
     internal fun pinyinSyllables():List<String> = syllables
@@ -214,6 +229,7 @@ object Lexicon {
                 if (v.size > 800) byHead[k] = ArrayList(v.subList(0, 800))
             }
             rebuildRanges(buildCorrections=!deferCorrections)
+            spellingRevision++
             ready = true
         }
     }

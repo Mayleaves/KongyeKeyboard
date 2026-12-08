@@ -1,0 +1,1248 @@
+{
+  "date": "2026-12-07",
+  "trigger": "existing daily heartbeat automation, 20:00 Asia/Shanghai",
+  "mainIssue": "FAST-006 inline composition lifecycle",
+  "newProductFixes": 0,
+  "version": "4.2.19 /103 diagnostic variant; no version increment",
+  "phoneUiTested": false,
+  "diagnosticComplete": true,
+  "productPassed": false,
+  "sourceDirectory": "build/pinyin41/2026-12-07/202447-b491cc",
+  "summary": {
+    "started": "2026-12-07T20:24:47.872859+08:00",
+    "serial": "emulator-5554",
+    "runs": [
+      {
+        "name": "composition-lifecycle",
+        "kind": "regression",
+        "passed": false,
+        "cases": 3,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 3,
+        "diagnosticComplete": true,
+        "hostReports": [
+          {
+            "case": "request-focus",
+            "fresh": true,
+            "file": "composition-lifecycle-host-request-focus.json"
+          },
+          {
+            "case": "touch-focus",
+            "fresh": true,
+            "file": "composition-lifecycle-host-touch-focus.json"
+          },
+          {
+            "case": "restart",
+            "fresh": true,
+            "file": "composition-lifecycle-host-restart.json"
+          }
+        ]
+      }
+    ],
+    "status": "FAILED",
+    "phoneUiAuthorized": false,
+    "model": "sdk_gphone64_x86_64",
+    "abi": "x86_64",
+    "version": "4.2.19",
+    "apkSha256": "917d5a77777427ad1ef0a8ba8968420f30400f9f99012e9c77af34c4399b9567",
+    "testApkSha256": "c91267ace61e1a1df8c6fa24a4fb32f8a5992a398c88980c5ad0c6ab6c6928e9",
+    "finished": "2026-12-07T20:24:59.396496+08:00"
+  },
+  "probe": {
+    "runToken": "3ace7352ea6e48279727acdfe06eaf65",
+    "appVersion": "4.2.19",
+    "complete": true,
+    "diagnosticComplete": true,
+    "passed": false,
+    "error": "",
+    "cases": [
+      {
+        "kind": "request-focus",
+        "actionNano": 2025240173300,
+        "sourceBefore": "甲乙丙丁ni'hao",
+        "targetText": "乙框保留",
+        "sourceAfter": "甲乙丙丁ni'hao",
+        "residual": true,
+        "hostFile": "composition-lifecycle-host-request-focus.json"
+      },
+      {
+        "kind": "touch-focus",
+        "actionNano": 2026245960000,
+        "sourceBefore": "甲乙丙丁ni'hao",
+        "targetText": "乙框保留",
+        "sourceAfter": "甲乙丙丁ni'hao",
+        "residual": true,
+        "hostFile": "composition-lifecycle-host-touch-focus.json"
+      },
+      {
+        "kind": "restart",
+        "actionNano": 2027870238300,
+        "sourceBefore": "甲乙丙丁ni'hao",
+        "targetText": "甲乙丙丁ni'hao",
+        "sourceAfter": "甲乙丙丁ni'hao",
+        "residual": true,
+        "hostFile": "composition-lifecycle-host-restart.json"
+      }
+    ],
+    "failures": 3,
+    "imeEvents": [
+      {
+        "at": 2025266,
+        "nano": 2025266634500,
+        "case": "request-focus",
+        "event": "finish-view-entry",
+        "data": [
+          1
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": true,
+        "storedReadable": false
+      },
+      {
+        "at": 2025286,
+        "nano": 2025286135700,
+        "case": "request-focus",
+        "event": "reset",
+        "data": [
+          7,
+          5
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": true,
+        "storedReadable": false
+      },
+      {
+        "at": 2025288,
+        "nano": 2025288970000,
+        "case": "request-focus",
+        "event": "finish-input-entry",
+        "data": [],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025289,
+        "nano": 2025289133100,
+        "case": "request-focus",
+        "event": "reset",
+        "data": [
+          8,
+          0
+        ],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025289,
+        "nano": 2025289575400,
+        "case": "request-focus",
+        "event": "start-input-entry",
+        "data": [
+          301,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025289,
+        "nano": 2025289649800,
+        "case": "request-focus",
+        "event": "start-view-entry",
+        "data": [
+          301,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025289,
+        "nano": 2025289741500,
+        "case": "request-focus",
+        "event": "reset",
+        "data": [
+          9,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025436,
+        "nano": 2025436964700,
+        "case": "request-focus",
+        "event": "finish-view-entry",
+        "data": [
+          1
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025439,
+        "nano": 2025439442800,
+        "case": "request-focus",
+        "event": "reset",
+        "data": [
+          10,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025439,
+        "nano": 2025439622900,
+        "case": "request-focus",
+        "event": "finish-input-entry",
+        "data": [],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025439,
+        "nano": 2025439753800,
+        "case": "request-focus",
+        "event": "reset",
+        "data": [
+          11,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025440,
+        "nano": 2025440147600,
+        "case": "request-focus",
+        "event": "start-input-entry",
+        "data": [
+          300,
+          0
+        ],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025440,
+        "nano": 2025440220700,
+        "case": "request-focus",
+        "event": "start-view-entry",
+        "data": [
+          300,
+          0
+        ],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2025440,
+        "nano": 2025440329200,
+        "case": "request-focus",
+        "event": "reset",
+        "data": [
+          12,
+          0
+        ],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026510,
+        "nano": 2026510344100,
+        "case": "touch-focus",
+        "event": "view-clicked",
+        "data": [
+          1
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": true,
+        "storedReadable": false
+      },
+      {
+        "at": 2026535,
+        "nano": 2026535438800,
+        "case": "touch-focus",
+        "event": "finish-view-entry",
+        "data": [
+          1
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": true,
+        "storedReadable": false
+      },
+      {
+        "at": 2026668,
+        "nano": 2026668217300,
+        "case": "touch-focus",
+        "event": "reset",
+        "data": [
+          23,
+          5
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": true,
+        "storedReadable": false
+      },
+      {
+        "at": 2026670,
+        "nano": 2026670298600,
+        "case": "touch-focus",
+        "event": "finish-input-entry",
+        "data": [],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026670,
+        "nano": 2026670428900,
+        "case": "touch-focus",
+        "event": "reset",
+        "data": [
+          24,
+          0
+        ],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026671,
+        "nano": 2026671701000,
+        "case": "touch-focus",
+        "event": "start-input-entry",
+        "data": [
+          301,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026671,
+        "nano": 2026671777500,
+        "case": "touch-focus",
+        "event": "start-view-entry",
+        "data": [
+          301,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026671,
+        "nano": 2026671908100,
+        "case": "touch-focus",
+        "event": "reset",
+        "data": [
+          25,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026835,
+        "nano": 2026835304300,
+        "case": "touch-focus",
+        "event": "finish-view-entry",
+        "data": [
+          1
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026835,
+        "nano": 2026835961500,
+        "case": "touch-focus",
+        "event": "reset",
+        "data": [
+          26,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026836,
+        "nano": 2026836132000,
+        "case": "touch-focus",
+        "event": "finish-input-entry",
+        "data": [],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026836,
+        "nano": 2026836225800,
+        "case": "touch-focus",
+        "event": "reset",
+        "data": [
+          27,
+          0
+        ],
+        "raw": "",
+        "currentField": 301,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026836,
+        "nano": 2026836529000,
+        "case": "touch-focus",
+        "event": "start-input-entry",
+        "data": [
+          300,
+          0
+        ],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026836,
+        "nano": 2026836597400,
+        "case": "touch-focus",
+        "event": "start-view-entry",
+        "data": [
+          300,
+          0
+        ],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2026836,
+        "nano": 2026836660500,
+        "case": "touch-focus",
+        "event": "reset",
+        "data": [
+          28,
+          0
+        ],
+        "raw": "",
+        "currentField": 300,
+        "stored": false,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2027897,
+        "nano": 2027897863500,
+        "case": "restart",
+        "event": "selection",
+        "data": [
+          10,
+          10,
+          10,
+          10,
+          -1,
+          -1
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": true,
+        "storedReadable": false
+      },
+      {
+        "at": 2027901,
+        "nano": 2027901939300,
+        "case": "restart",
+        "event": "start-input-entry",
+        "data": [
+          300,
+          1
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2027917,
+        "nano": 2027917333100,
+        "case": "restart",
+        "event": "start-view-entry",
+        "data": [
+          300,
+          1
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      {
+        "at": 2027918,
+        "nano": 2027918895200,
+        "case": "restart",
+        "event": "reset",
+        "data": [
+          39,
+          5
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": false,
+        "storedReadable": false
+      }
+    ],
+    "settingsPreserved": true,
+    "personalDataPreserved": true
+  },
+  "alignedCases": [
+    {
+      "kind": "request-focus",
+      "residual": true,
+      "sourceBefore": "甲乙丙丁ni'hao",
+      "sourceAfter": "甲乙丙丁ni'hao",
+      "hostClose": {
+        "at": 2025264,
+        "nano": 2025264664800,
+        "event": "close-after",
+        "field": 300,
+        "connection": 1,
+        "selectionStart": 10,
+        "selectionEnd": 10,
+        "composingStart": -1,
+        "composingEnd": -1,
+        "text": "甲乙丙丁ni'hao"
+      },
+      "firstImeEntry": {
+        "at": 2025266,
+        "nano": 2025266634500,
+        "case": "request-focus",
+        "event": "finish-view-entry",
+        "data": [
+          1
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": true,
+        "storedReadable": false
+      },
+      "closeBeforeFirstImeEntryMs": 1.9697,
+      "hostEvents": [
+        {
+          "at": 2023814,
+          "nano": 2023815002700,
+          "event": "create",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2024911,
+          "nano": 2024911322000,
+          "event": "finish-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2024911,
+          "nano": 2024911410000,
+          "event": "finish-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2025239,
+          "nano": 2025239477500,
+          "event": "extract",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": 4,
+          "composingEnd": 10,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2025264,
+          "nano": 2025264418200,
+          "event": "finish-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": 4,
+          "composingEnd": 10,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2025264,
+          "nano": 2025264473600,
+          "event": "finish-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2025264,
+          "nano": 2025264585200,
+          "event": "create",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2025264,
+          "nano": 2025264630800,
+          "event": "close-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2025264,
+          "nano": 2025264664800,
+          "event": "close-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2025408,
+          "nano": 2025408477800,
+          "event": "extract",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2025435,
+          "nano": 2025435403300,
+          "event": "finish-before",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2025435,
+          "nano": 2025435457200,
+          "event": "finish-after",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2025435,
+          "nano": 2025435596500,
+          "event": "create",
+          "field": 300,
+          "connection": 3,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2025435,
+          "nano": 2025435627600,
+          "event": "close-before",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2025435,
+          "nano": 2025435668100,
+          "event": "close-after",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2025461,
+          "nano": 2025461199700,
+          "event": "extract",
+          "field": 300,
+          "connection": 3,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        }
+      ]
+    },
+    {
+      "kind": "touch-focus",
+      "residual": true,
+      "sourceBefore": "甲乙丙丁ni'hao",
+      "sourceAfter": "甲乙丙丁ni'hao",
+      "hostClose": {
+        "at": 2026507,
+        "nano": 2026507872700,
+        "event": "close-after",
+        "field": 300,
+        "connection": 1,
+        "selectionStart": 10,
+        "selectionEnd": 10,
+        "composingStart": -1,
+        "composingEnd": -1,
+        "text": "甲乙丙丁ni'hao"
+      },
+      "firstImeEntry": {
+        "at": 2026510,
+        "nano": 2026510344100,
+        "case": "touch-focus",
+        "event": "view-clicked",
+        "data": [
+          1
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": true,
+        "storedReadable": false
+      },
+      "closeBeforeFirstImeEntryMs": 2.4714,
+      "hostEvents": [
+        {
+          "at": 2025704,
+          "nano": 2025704888700,
+          "event": "create",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2025764,
+          "nano": 2025764815700,
+          "event": "finish-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2025765,
+          "nano": 2025765328900,
+          "event": "finish-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2025910,
+          "nano": 2025910371800,
+          "event": "finish-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2025910,
+          "nano": 2025910460800,
+          "event": "finish-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2026242,
+          "nano": 2026243021000,
+          "event": "extract",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": 4,
+          "composingEnd": 10,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2026507,
+          "nano": 2026507647100,
+          "event": "finish-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": 4,
+          "composingEnd": 10,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2026507,
+          "nano": 2026507692600,
+          "event": "finish-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2026507,
+          "nano": 2026507810700,
+          "event": "create",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2026507,
+          "nano": 2026507843600,
+          "event": "close-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2026507,
+          "nano": 2026507872700,
+          "event": "close-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2026796,
+          "nano": 2026796821700,
+          "event": "extract",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2026833,
+          "nano": 2026833165800,
+          "event": "finish-before",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2026833,
+          "nano": 2026833216500,
+          "event": "finish-after",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2026833,
+          "nano": 2026833327800,
+          "event": "create",
+          "field": 300,
+          "connection": 3,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2026833,
+          "nano": 2026833366600,
+          "event": "close-before",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2026833,
+          "nano": 2026833410800,
+          "event": "close-after",
+          "field": 301,
+          "connection": 2,
+          "selectionStart": 4,
+          "selectionEnd": 4,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "乙框保留"
+        },
+        {
+          "at": 2026853,
+          "nano": 2026853633300,
+          "event": "extract",
+          "field": 300,
+          "connection": 3,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        }
+      ]
+    },
+    {
+      "kind": "restart",
+      "residual": true,
+      "sourceBefore": "甲乙丙丁ni'hao",
+      "sourceAfter": "甲乙丙丁ni'hao",
+      "hostClose": {
+        "at": 2027897,
+        "nano": 2027897435500,
+        "event": "close-after",
+        "field": 300,
+        "connection": 1,
+        "selectionStart": 10,
+        "selectionEnd": 10,
+        "composingStart": -1,
+        "composingEnd": -1,
+        "text": "甲乙丙丁ni'hao"
+      },
+      "firstImeEntry": {
+        "at": 2027901,
+        "nano": 2027901939300,
+        "case": "restart",
+        "event": "start-input-entry",
+        "data": [
+          300,
+          1
+        ],
+        "raw": "nihao",
+        "currentField": 300,
+        "stored": true,
+        "sameConnection": false,
+        "storedReadable": false
+      },
+      "closeBeforeFirstImeEntryMs": 4.5038,
+      "hostEvents": [
+        {
+          "at": 2027111,
+          "nano": 2027111805500,
+          "event": "create",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2027197,
+          "nano": 2027197805700,
+          "event": "finish-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2027197,
+          "nano": 2027197908900,
+          "event": "finish-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2027680,
+          "nano": 2027680583000,
+          "event": "finish-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2027680,
+          "nano": 2027680676800,
+          "event": "finish-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 0,
+          "selectionEnd": 0,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": ""
+        },
+        {
+          "at": 2027869,
+          "nano": 2027869701100,
+          "event": "extract",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": 4,
+          "composingEnd": 10,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2027897,
+          "nano": 2027897294200,
+          "event": "create",
+          "field": 300,
+          "connection": 2,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": 4,
+          "composingEnd": 10,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2027897,
+          "nano": 2027897358100,
+          "event": "close-before",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": 4,
+          "composingEnd": 10,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2027897,
+          "nano": 2027897435500,
+          "event": "close-after",
+          "field": 300,
+          "connection": 1,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2028041,
+          "nano": 2028041324100,
+          "event": "extract",
+          "field": 300,
+          "connection": 2,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        },
+        {
+          "at": 2028042,
+          "nano": 2028042099600,
+          "event": "extract",
+          "field": 300,
+          "connection": 2,
+          "selectionStart": 10,
+          "selectionEnd": 10,
+          "composingStart": -1,
+          "composingEnd": -1,
+          "text": "甲乙丙丁ni'hao"
+        }
+      ]
+    }
+  ],
+  "automation": {
+    "id": "automation",
+    "status": "ACTIVE",
+    "schedule": "daily 20:00 Asia/Shanghai, unchanged",
+    "chatUnchanged": true,
+    "promptUpdatedAndReadBack": true
+  },
+  "limits": [
+    "Three controlled emulator paths, not a device matrix or human touch accuracy",
+    "Timing only orders callbacks; diagnostic IPC affects subsequent durations and is not a latency benchmark",
+    "No deletion or rebind policy was changed",
+    "Original Xiaomi settings remain pending user confirmation; phone UI untouched"
+  ],
+  "nextMinimalExperiment": "Review same-field restart preservation/cancellation contract with host-text-replacement and recreated-field negative controls; do not move reset earlier inside callbacks or delete text by literal match.",
+  "sourceSha256": {
+    "app/src/main/java/com/kongye/keyboard/KongyeIME.kt": "df0f2700cd1b84b69fa4d7c95382c4ea1e63b7775e5ffc48f7dac30c42d0fb70",
+    "app/src/androidTest/java/com/kongye/keyboard/CompositionLifecycleProbe.kt": "37a84071fd6d1029999d8a9c30d679a519eeb7accb3b5b5cc29915cdb6cace81",
+    "app/src/androidTest/java/com/kongye/keyboard/TypingFormActivity.java": "0f3ec3f8272e8e468349a6a95f6540d453522cc4219ef4d957e6b9695b58e326",
+    "tools/pinyin41/run_daily.py": "cb0e3979e272c921f151119cde85b2b0bbcbeb565aa038020817ec3af9fb551a"
+  },
+  "sdkSources": {
+    "D:/Program/Android/Sdk/sources/android-37.0/android/view/inputmethod/BaseInputConnection.java": "03ce298a547dbfdabcaca7bfac4da575094ca1ce185897e480bf3af275e5b77a",
+    "D:/Program/Android/Sdk/sources/android-37.0/android/inputmethodservice/InputMethodService.java": "327bc0eae0c5cbc12fd103aef3f50121b49bca728fdcf59d84b99faa3edd3c1c"
+  }
+}

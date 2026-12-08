@@ -209,3 +209,8 @@
 # Destination-specific backup result UI regression.
 -keepclassmembers class com.kongye.keyboard.SettingsActivity { private *** backupFeedback; }
 -keep class com.kongye.keyboard.SettingsActivity$BackupFeedback { *; }
+
+# Synthetic-editor diagnostics used by the companion release regression.
+-keepclassmembers class com.kongye.keyboard.KongyeIME {
+    public void observeTestComposition*(kotlin.jvm.functions.Function2);
+}

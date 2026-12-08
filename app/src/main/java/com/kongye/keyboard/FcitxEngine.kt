@@ -17,6 +17,8 @@ object FcitxEngine {
     private var fuzzy=emptySet<String>()
     private var correctionFlags=-1
     @Volatile internal var orderRepairQueries=true
+    @Volatile internal var reuseRepairQueries=true
+    @Volatile internal var lastReusedRepairQueries=0;private set
     internal data class RepairWork(val variants:Int,val originalEvents:Int,val plannedEvents:Int,val sentEvents:Int)
     @Volatile internal var lastRepairWork=RepairWork(0,0,0,0);private set
     private var sentEvents=0
@@ -175,6 +177,7 @@ object FcitxEngine {
     private fun query(keys:List<String>,current:()->Boolean,includeShort:Boolean,onPrimary:((List<Cand>)->Unit)?=null):List<Cand> = native {
         check(ready)
         lastRepairWork=RepairWork(0,0,0,0)
+        lastReusedRepairQueries=0
         if(!current()) throw java.util.concurrent.CancellationException()
         if(fuzzy!=Lexicon.fuzzyRules || correctionFlags!=SpellingAssist.correctionFlags) configure(Lexicon.fuzzyRules)
         val raw=keys.joinToString("")
@@ -232,7 +235,14 @@ object FcitxEngine {
                 val reading=first.py.orEmpty()
                 val tolerance=if(displayParts.size==2)0f else 1f
                 val supported=mixed.any {it.n==count && it.w==first.w && mixed.first().score-it.score<=tolerance}
+                // A native whole-input reading has sentence context. Local
+                // mixed-syllable recombination must not replace it merely
+                // because its individual word frequencies add up higher.
+                val completeReading=!first.correction&&SpellingAssist.matchesCompleteReading(letters,reading)
+                val singleSlip=first.correction&&SpellingAssist.wordCost(letters,reading)<=8&&
+                    SpellingAssist.allows(letters,reading)
                 if(reading.replace(" ","")==letters ||
+                    completeReading || singleSlip ||
                     supported && !first.correction ||
                     mixed.first().n<count && (!first.correction || SpellingAssist.wordCost(letters,reading)<=15))return words
             }
@@ -247,6 +257,9 @@ object FcitxEngine {
         val original=merge(sortNative(if(onPrimary!=null) firstBatch+collect(raw,raw,36,12)
             else collect(raw,raw,if(includeShort)512 else 48)))
         val result=original.toMutableList()
+        // Query-local only: identical spelling, source and first-page limit.
+        // Never reuse across keystrokes, settings changes or native selections.
+        val decodedRepairs=HashMap<String,List<Cand>>()
         // An order typo may break a syllable into several tokens. Repair it before
         // decoding the mixed spelling, so the words after it can still match.
         if(SpellingAssist.correctionFlags and 2!=0 && !SpellingAssist.matchesTypedReading(raw, original.firstOrNull()?.py.orEmpty())) {
@@ -255,12 +268,14 @@ object FcitxEngine {
                 if(!current()) throw java.util.concurrent.CancellationException()
                 val parts=Lexicon.streamingDisplay(spelling.map(Char::toString)).split('\'')
                 val phrase=Lexicon.mixedSyllableCandidates(parts,current).firstOrNull {it.n==count && !it.correction && SpellingAssist.matchesTypedReading(spelling,it.py.orEmpty())}
-                if(phrase!=null) Cand(phrase.w,count,phrase.e,phrase.score,abbr=true,py=phrase.py,
-                    inputDisplay=display,correction=true)
-                else {
-                    prepare(spelling,current)
-                    collect(spelling,raw,12).firstOrNull {it.n==count && it.py.orEmpty().replace(" ","")==spelling}
+                prepare(spelling,current)
+                val page=collect(spelling,raw,12)
+                decodedRepairs[spelling]=page
+                val decoded=page.firstOrNull {
+                    it.n==count&&SpellingAssist.matchesCompleteReading(spelling,it.py.orEmpty())
                 }
+                decoded ?: phrase?.let {Cand(it.w,count,it.e,it.score,abbr=true,py=it.py,
+                    inputDisplay=display,correction=true)}
             }.maxByOrNull {it.score}
             if(repaired!=null) {
                 result.removeAll {it.w==repaired.w}
@@ -299,22 +314,35 @@ object FcitxEngine {
                 SpellingAssist.sentenceVariants(raw,displayParts,current).take(4) else emptyList()
             val extra=if(SpellingAssist.correctionFlags and 4!=0 && raw.length in 4..32 &&
                 raw.all {it in 'a'..'z'} && raw.last()==raw[raw.lastIndex-1])listOf(raw.dropLast(1)) else emptyList()
-            val variants=(extra+boundary+if(protectedPhrase)emptyList() else SpellingAssist.repairs(raw,current)).distinct().take(12)
+            val generated=SpellingAssist.repairs(raw,current)
+            // Initials can form a native sentence even when a letter is missing.
+            // Preserve that sentence, but still offer verified dictionary spellings.
+            val supported=generated.filter {Lexicon.spellingFrequency(it)>0}
+            val variants=(supported+extra+boundary+if(protectedPhrase)emptyList() else generated).distinct().take(12)
             val startInput=input
             fun work(order:List<Int>):Int {
                 var previous=startInput;var total=0
                 for(index in order){total+=editEvents(previous,variants[index]);previous=variants[index]}
                 return total+editEvents(previous,raw)
             }
-            val originalOrder=variants.indices.toList()
-            val queryOrder=if(orderRepairQueries)repairOrder(startInput,variants,raw) else originalOrder
+            val originalOrder=variants.indices.filter { !reuseRepairQueries || variants[it] !in decodedRepairs }
+            val queryOrder=if(orderRepairQueries)repairOrder(startInput,originalOrder.map {variants[it]},raw).map {originalOrder[it]} else originalOrder
             val matches=arrayOfNulls<Cand>(variants.size)
+            for(index in variants.indices)if(index !in originalOrder) {
+                val variant=variants[index]
+                val decoded=decodedRepairs.getValue(variant)
+                matches[index]=decoded.firstOrNull {it.n==count&&it.py.orEmpty().replace(" ","")==variant}
+                    ?: decoded.firstOrNull {it.n==count}
+                lastReusedRepairQueries++
+            }
             val at=sentEvents
             for(index in queryOrder) {
                 if(!current()) throw java.util.concurrent.CancellationException()
                 val variant=variants[index]
                 prepare(variant,current)
-                matches[index]=collect(variant,raw,12).firstOrNull {it.n==count}
+                val decoded=collect(variant,raw,12)
+                matches[index]=decoded.firstOrNull {it.n==count&&it.py.orEmpty().replace(" ","")==variant}
+                    ?: decoded.firstOrNull {it.n==count}
             }
             prepare(raw,current)
             lastRepairWork=RepairWork(variants.size,work(originalOrder),work(queryOrder),sentEvents-at)
@@ -329,7 +357,32 @@ object FcitxEngine {
                 } else if(old<0) additions.add(c)
             }
             val fullEnd=result.indexOfFirst {it.n<count}.let {if(it<0)result.size else it}
-            result.addAll(minOf(3,fullEnd),additions)
+            val dictionaryRepairs=additions.filter {c->c.correction&&
+                c.nativeChoice?.raw==c.py.orEmpty().replace(" ","")&&Lexicon.knownWord(c.w)}
+            // Reserve one early alternative, rather than letting a whole batch
+            // push existing high-confidence corrections off the first page.
+            val early=dictionaryRepairs.take(1)
+            val nativeSlip=result.take(3).any {it.n==count&&it.correction&&Lexicon.knownWord(it.w)&&
+                SpellingAssist.wordCost(raw,it.py.orEmpty())<=12&&SpellingAssist.allows(raw,it.py.orEmpty())}
+            result.addAll(minOf(if(nativeSlip)3 else 1,fullEnd),early)
+            result.addAll(fullEnd+early.size,additions.filterNot {it in early})
+            // A one-edit dictionary word can be stronger evidence than an
+            // unknown phrase assembled by inferring several initial syllables.
+            // Never replace an exact spelling or a recognized original word.
+            val leader=result.firstOrNull()
+            if(leader!=null&&leader.n==count&&!leader.correction&&
+                leader.py.orEmpty().replace(" ","")!=letters&&!Lexicon.knownWord(leader.w)) {
+                val oldSounds=leader.py.orEmpty().split(' ')
+                val inferred=leader.py.orEmpty().replace(" ","").length-letters.length
+                val corrected=result.drop(1).firstOrNull {c->
+                    c.n==count&&c.correction&&Lexicon.knownWord(c.w)&&
+                        c.py.orEmpty().split(' ').size<oldSounds.size&&
+                        c.py.orEmpty().replace(" ","").length-letters.length<inferred&&
+                        SpellingAssist.wordCost(letters,c.py.orEmpty())<=8&&
+                        SpellingAssist.allows(letters,c.py.orEmpty())
+                }
+                if(corrected!=null){result.remove(corrected);result.add(0,corrected)}
+            }
             // Ask the native dictionary for real short prefix phrases as well.
             // A full-sentence-heavy native page must not hide all 3/2/1-char words.
             if(includeShort && tokens.size>3) for(size in listOf(3,2,1)) {

@@ -1,0 +1,148 @@
+{
+  "version": "4.2.17 / 101",
+  "date": "2026-12-06",
+  "acceptedScope": "Reported spelling priority fix; not a blanket all-tests-passed claim",
+  "installed": {
+    "version": "4.2.17",
+    "versionCode": 101,
+    "device": "OnePlus PHK110 / API36",
+    "serial": "525114fb",
+    "installedApkSha256": "84fee7b55074954f0b3380dd9db46b04e164751b7804d953367677e4af42d6a0",
+    "defaultInputMethod": "com.kongye.keyboard/.KongyeIME",
+    "releaseApks": {
+      "KongyeKeyboard-4.2.17-arm64.apk": "84fee7b55074954f0b3380dd9db46b04e164751b7804d953367677e4af42d6a0",
+      "KongyeKeyboard-4.2.17-x86_64.apk": "9b0e044e1f43854b649cd57df188970b30bd8fee843d7fffcfd65cae03a14f2f",
+      "KongyeKeyboard-4.2.17-universal.apk": "cb55b2c8d7ba6d3db38bf0b7657127fb01141190d67bc7c42b6499849ea7e0db"
+    },
+    "githubPublished": false
+  },
+  "baseline": "210054-spelling-5b7ea7",
+  "afterProbe": "211253-spelling-414153",
+  "probeCases": 70,
+  "probeAcceptanceFailures": [],
+  "rankChanges": [
+    {
+      "input": "hahhazhneshikexiao",
+      "target": "哈哈哈真是可笑",
+      "beforeRank": 7,
+      "beforeFirst": "哈哈哈着呢是可小",
+      "afterRank": 1,
+      "afterFirst": "哈哈哈真是可笑"
+    },
+    {
+      "input": "jinttianqizmy",
+      "target": "今天天气怎么样",
+      "beforeRank": 6,
+      "beforeFirst": "今天天其中没有",
+      "afterRank": 1,
+      "afterFirst": "今天天气怎么样"
+    },
+    {
+      "input": "shyru",
+      "target": "输入",
+      "beforeRank": 4,
+      "beforeFirst": "使用如",
+      "afterRank": 1,
+      "afterFirst": "输入"
+    },
+    {
+      "input": "jintain",
+      "target": "今天",
+      "beforeRank": 5,
+      "beforeFirst": "进太难",
+      "afterRank": 1,
+      "afterFirst": "今天"
+    },
+    {
+      "input": "xueix",
+      "target": "学习",
+      "beforeRank": 1,
+      "beforeFirst": "学习",
+      "afterRank": 1,
+      "afterFirst": "学习"
+    },
+    {
+      "input": "mingtiantianqizmy",
+      "target": "明天天气怎么样",
+      "beforeRank": 6,
+      "beforeFirst": "明天天其中没有",
+      "afterRank": 1,
+      "afterFirst": "明天天气怎么样"
+    }
+  ],
+  "expandedEmulatorRegression": "211343-e57f59",
+  "emulatorFastTyping": "211525-d5baf1",
+  "finalEmulatorUi": "212027-b2db93",
+  "phoneRegression": "212058-59f053",
+  "phoneUiRepeatReports": [
+    "212426-3dc706",
+    "212655-1007c1"
+  ],
+  "phoneUiCasesEach": 10,
+  "phoneUiSettingsPreserved": true,
+  "phoneUiPersonalDataPreserved": true,
+  "personalDataScope": "user_lexicon.txt, not all native userdb files",
+  "phoneValidatedRuns": [
+    {
+      "name": "validation",
+      "kind": "corpus",
+      "passed": true,
+      "cases": 71,
+      "failures": 0,
+      "reviews": 8,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "firstBatchP50Ms": 13,
+      "firstBatchP95Ms": 45,
+      "totalP95Ms": 75
+    },
+    {
+      "name": "phone-fast-typing-warm",
+      "kind": "regression",
+      "passed": true,
+      "cases": 7,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "nativeBatchCalls": 45,
+      "nativeBatchEnabled": true,
+      "candidateDrawStartP50Ms": 295,
+      "candidateDrawStartP95Ms": 490,
+      "firstCandidateDrawStartP50Ms": 37,
+      "firstCandidateDrawStartP95Ms": 89
+    },
+    {
+      "name": "startup-commit",
+      "kind": "regression",
+      "passed": true,
+      "cases": 3,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    {
+      "name": "abbreviation-selection",
+      "kind": "regression",
+      "passed": true,
+      "cases": 4,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    }
+  ],
+  "unresolved": [
+    "Zero-wait boundary between synthetic commit/delete scenarios cleared the next composition once. A 150ms between-scenario callback drain isolates independent cases; no delay within typing or immediate SPACE. Not a product fix for continuous cross-sentence callback races.",
+    "SMS-priority on OnePlus failed before capturing preservation snapshots: keyboard not visible, 0 cases. Selected IME remained Kongye and inputShown=false; cause unconfirmed, not attributed to secure keyboard. No actual clipboard test writes occurred before the failure. False preservation fields represent not observed, not evidence of erased data.",
+    "Historical frozen coverage failures and ranking reviews remain; no frozen-test tuning."
+  ],
+  "sourceFilesSha256": {
+    "app/src/main/java/com/kongye/keyboard/FcitxEngine.kt": "ccd5a822b839052d58024434af58b5dea388521e310ba1db82efa8e38be62a42",
+    "app/src/main/java/com/kongye/keyboard/KongyeIME.kt": "dad559cb2f55983ad212ac1c3b78c98b1e7f8b5e406c09bff5281cb6f9059e5d",
+    "app/src/main/java/com/kongye/keyboard/Ui13.kt": "67e32027f35f067c75796cf194f35c3ea626174289acc7c46a3eca52c97faf2d",
+    "app/src/androidTest/java/com/kongye/keyboard/FastSpellingUiRegression.kt": "7d365841487922718d0345b27d41ba305595350e876f53dcf160f249c7235690",
+    "app/src/androidTest/java/com/kongye/keyboard/FastSpellingProbe.kt": "58e34e9a5ddb76ea85c5e0e757b7a349af25d8d9a0468caa1f8909929f8874a6"
+  },
+  "notes": [
+    "No keyboard hitbox or raw key sequence rewriting. Changes use actual native candidates and configured correction rules.",
+    "Existing pending voice UI source changes included in the final build without modification by this fix.",
+    "No GitHub push, tag or release.",
+    "Final test-only SMS focus attempt was unsuccessful and reverted; product APK remained unchanged."
+  ]
+}

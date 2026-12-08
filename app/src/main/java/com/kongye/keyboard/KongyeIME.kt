@@ -272,6 +272,9 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private var zh = true
     private var appComposing=false
     private var appComposingText=""
+    private var appComposingConnection:InputConnection?=null
+    private var appComposingStart:Int?=null
+    private var appComposingToken:String?=null
     private var voicePolishJob:VoicePolish.Job?=null
     private var voicePolishOriginal:String?=null
     private var voicePolishApproved:String?=null
@@ -279,9 +282,9 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private var continuousVoiceOwner:String?=null
     private var voiceCollapsed=false
     private var continuousStrip: FrameLayout? = null
-    private var continuousStatusButton: android.widget.TextView? = null
-    private var continuousExpandButton: android.widget.ImageView? = null
-    private var continuousStopButton: android.widget.ImageView? = null
+    private var continuousStatusButton: ContinuousStatusView? = null
+    private var continuousExpandButton: View? = null
+    private var continuousStopButton: ContinuousStopView? = null
     private var lastHomophone=""
 
     /** 输入的键：每个元素是这个键的字母集合，' 是分词符 */
@@ -872,9 +875,12 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private var inputPackage: String? = null
     private var inputKind = 0
     private var inputFieldId = 0
+    private var inputImeOptions = 0
+    private var inputPrivateImeOptions:String?=null
     private var restoringHistoryUntil = 0L
     private var editMoveAt = 0L
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        traceTestComposition("start-view-entry",info.fieldId,if(restarting)1 else 0)
         EditorDeletion.cancel()
         if (!restarting) {
             if (inlineOwner == info.packageName) deferInlineClear() else hideInline()
@@ -923,10 +929,21 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if(sameEditor && restarting && panel==Panel.ASSOCIATIONS && associationBusy) {
             renderBar();return
         }
+        // A same-field restart does not confirm or cancel off-editor preedit.
+        // Retain it only when the editor's local text, selection and options
+        // still match the anchor captured before the first key.
+        if(sameEditor && restarting && !VaultFields.sensitive(info) && !passwordField && zh && !remoteEditor() &&
+            info.extras?.getInt("com.kongye.input.EDITOR_PROTOCOL",0)!=1 && sink==Sink.NONE && panel in listOf(Panel.NONE,Panel.CANDS) && !appComposing &&
+            prefs.getInt(V3Prefs.PINYIN_POSITION,0) in 0..1 &&
+            info.imeOptions==inputImeOptions && info.privateImeOptions==inputPrivateImeOptions &&
+            (seq.isNotEmpty() || picks.isNotEmpty()) && restartContextMatches()) {
+            renderBar();updateExpandedCandidates();return
+        }
         if(!sameEditor || !restarting) remoteHistory.reset()
         if(sameEditor && SystemClock.uptimeMillis()-editMoveAt<1000 && (keyboard.cursorMode || restarting && panel==Panel.NONE)) return
         val keepEdit=panel==Panel.EDIT && sameEditor && (restarting || SystemClock.uptimeMillis()-editMoveAt<1000)
         inputPackage=info.packageName;inputKind=info.inputType;inputFieldId=info.fieldId
+        inputImeOptions=info.imeOptions;inputPrivateImeOptions=info.privateImeOptions
         if(keepEdit) {
             resetComposing();assoc=emptyList();renderBar();return
         }
@@ -998,6 +1015,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        traceTestComposition("finish-view-entry",if(finishingInput)1 else 0)
         finishQuickFloatAdjustment()
         setFullHandwriting(false)
         cancelHandwritingPreview()
@@ -1119,8 +1137,14 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
+        traceTestComposition("start-input-entry",info.fieldId,if(restarting)1 else 0)
         if (inlineOwner.isNotEmpty() && inlineOwner != info.packageName) hideInline()
         super.onStartInput(info, restarting)
+    }
+
+    override fun onViewClicked(focusChanged:Boolean) {
+        traceTestComposition("view-clicked",if(focusChanged)1 else 0)
+        super.onViewClicked(focusChanged)
     }
 
     override fun onWindowHidden() {
@@ -1132,6 +1156,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onFinishInput() {
+        traceTestComposition("finish-input-entry")
         remoteHistory.reset()
         if (panel == Panel.TOKENS) closePanel(render = false, animate = false)
         if (panel == Panel.VOICE || voiceCollapsed) {
@@ -1144,8 +1169,21 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if(!candidateWorker.isShutdown) candidateWorker.submit { PinyinEngine.endInput() }
     }
 
+    private var testCompositionObserver:((String,IntArray)->Unit)?=null
+    internal fun observeTestComposition(observer:((String,IntArray)->Unit)?) {
+        check(observer==null || currentInputEditorInfo?.let{it.packageName==packageName+".test"&&
+            it.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING!=0}==true)
+        testCompositionObserver=observer
+    }
+    private fun traceTestComposition(event:String,vararg data:Int) {
+        if(currentInputEditorInfo?.packageName==packageName+".test"&&
+            currentInputEditorInfo!!.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING!=0)
+            testCompositionObserver?.invoke(event,data)
+    }
+
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        traceTestComposition("selection",oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd)
         if(passwordField && sink==Sink.NONE) vault.selection(newSelStart,newSelEnd)
         tokenDraft?.let { draft ->
             if (newSelStart != oldSelStart || newSelEnd != oldSelEnd) {
@@ -1175,7 +1213,24 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if (sink != Sink.NONE || (seq.isEmpty() && picks.isEmpty())) return
         // 拼音只显示在拼音条上，编辑框里没有组字文字；打拼音时光标被挪走了就放弃这次输入
         if(appComposing && candidatesStart>=0 && newSelStart==candidatesEnd && newSelStart==newSelEnd)return
-        if (newSelStart != oldSelStart || newSelEnd != oldSelEnd) { resetComposing(); renderBar() }
+        if (newSelStart != oldSelStart || newSelEnd != oldSelEnd) {
+            val notified=newSelStart to newSelEnd
+            // The editor can acknowledge our previous commit/delete after the
+            // next off-editor composition has already started. Keep that new
+            // input only when its anchor, or the current editor, proves this
+            // notification is not a move away from the composition.
+            if(!appComposing && compositionSelection!=null) {
+                if(notified==compositionSelection)return
+                val current=editorSelection()
+                if(current!=null && current!=notified)return
+            }
+            if(appComposing) {
+                val current=editorSelection()
+                if(current!=null && current!=notified)return
+                clearAppComposition(notified)
+            }
+            resetComposing(); renderBar()
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -1212,7 +1267,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         }
         if(key==Prefs.VOICE_LANG) { if (panel==Panel.VOICE) OfflineVoice.prewarm(applicationContext,prefs.getInt(Prefs.VOICE_LANG,0)); return }
         if (key == Prefs.FUZZY) { Lexicon.fuzzyRules = Prefs.fuzzy(this); if (seq.isNotEmpty()) refreshComposing(); return }
-        if(key==V3Prefs.PINYIN_POSITION && appComposing) {ic()?.setComposingText("",1);ic()?.finishComposingText();appComposing=false;appComposingText=""}
+        if(key==V3Prefs.PINYIN_POSITION && appComposing) clearAppComposition()
         if (root == null || key in setOf(Prefs.ZH, Prefs.RECENT_EMOJI, Prefs.RECENT_SYM, Prefs.COUNT_TODAY, Prefs.COUNT_DATE, Prefs.FLOAT_X, Prefs.FLOAT_Y,
                 Prefs.TRANS_TO, Prefs.VOICE_LANG, Prefs.VOICE_OFFLINE, Prefs.UPDATE_CHECKED)) return
         if(key==Prefs.FAV_EMOJI) {
@@ -1595,7 +1650,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             (han(previous) && current?.isLetter()==true && !han(current) || han(current) && previous?.isLetter()==true && !han(previous))) ||
             (V3Prefs.enabled(this,V3Prefs.SPACE_DIGIT,false) && (han(previous) && current?.isDigit()==true || han(current) && previous?.isDigit()==true)))
         val output=(if(needsSpace) " " else "")+text
-        appComposing=false;appComposingText=""
+        appComposing=false;appComposingText="";appComposingConnection=null;appComposingStart=null;appComposingToken=null
         val committed=ic()?.commitText(output,1)==true
         if(remoteEditor() && !passwordField) remoteHistory.inserted(output,typing)
         if(committed) {
@@ -1657,7 +1712,21 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         val composingText=pending+spelling
         bar.inputSpelling=if(zh && position==1 && seq.isNotEmpty())composingText else ""
         if((zh && position==2 || !zh && !glideSpelling) && sink==Sink.NONE && !passwordField && seq.isNotEmpty() && composingText!=appComposingText) {
-            appComposing=true;appComposingText=composingText;ic()?.setComposingText(composingText,1)
+            if(!appComposing) {
+                appComposingConnection=ic()
+                appComposingStart=compositionSelection?.let{minOf(it.first,it.second)}
+                appComposingToken=SystemClock.elapsedRealtimeNanos().toString()
+            }
+            val preview=android.text.SpannableString(composingText).apply {
+                setSpan(android.text.Annotation("com.kongye.keyboard.inline",appComposingToken.orEmpty()),0,length,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE or android.text.Spanned.SPAN_COMPOSING)
+            }
+            if(appComposingConnection?.setComposingText(preview,1)==true) {
+                appComposing=true;appComposingText=composingText
+            } else if(!appComposing) {
+                // A rejected preview never grants ownership of existing editor text.
+                appComposingConnection=null;appComposingStart=null;appComposingToken=null
+            }
         }
         val show = zh && position==0 && (seq.isNotEmpty() || picks.isNotEmpty() || liveGlideRaw!=null) && sink==Sink.NONE && !(glideSpelling && !zh)
         if (!show) {
@@ -1715,7 +1784,63 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     /** 在拼音条光标处插入一个键（光标在最后就是追加） */
+    private var compositionSelection: Pair<Int,Int>?=null
+    private data class RestartContext(val start:Int,val end:Int,val offset:Int,val text:String)
+    private var compositionRestartContext:RestartContext?=null
+
+    // Read at composition start and to verify selection callbacks, never per key.
+    // Only selection offsets are retained.
+    private fun editorSelection():Pair<Int,Int>? = runCatching {
+        readEditorSelection()
+    }.getOrNull()
+
+    private fun readEditorSelection():Pair<Int,Int>? {
+        val connection=ic() ?: return null
+        if(Build.VERSION.SDK_INT>=31) {
+            val around=connection.getSurroundingText(0,0,0)
+            if(around!=null && around.offset>=0 && around.selectionStart>=0 && around.selectionEnd>=0)
+                return around.offset+around.selectionStart to around.offset+around.selectionEnd
+        }
+        return extractedEditorSelection(connection)
+    }
+
+    private fun extractedEditorSelection(connection:InputConnection):Pair<Int,Int>? {
+        val extracted=connection.getExtractedText(ExtractedTextRequest().apply{hintMaxChars=1;hintMaxLines=1},0)
+            ?: return null
+        if(extracted.startOffset<0 || extracted.selectionStart<0 || extracted.selectionEnd<0)return null
+        return extracted.startOffset+extracted.selectionStart to extracted.startOffset+extracted.selectionEnd
+    }
+
+    private fun captureCompositionAnchor() {
+        compositionSelection=null;compositionRestartContext=null
+        if(sink!=Sink.NONE || passwordField)return
+        if(zh && prefs.getInt(V3Prefs.PINYIN_POSITION,0) in 0..1 && Build.VERSION.SDK_INT>=31) {
+            val connection=ic() ?: return
+            val around=runCatching{connection.getSurroundingText(32,32,0)}.getOrNull()
+            if(around!=null && around.offset>=0 && around.selectionStart>=0 && around.selectionEnd>=0) {
+                val start=around.offset+around.selectionStart;val end=around.offset+around.selectionEnd
+                compositionSelection=start to end
+                // Retain only a bounded, in-memory anchor. Large selected ranges
+                // and hosts without surrounding text keep the existing reset path.
+                if(around.text.length<=128)
+                    compositionRestartContext=RestartContext(start,end,around.offset,around.text.toString())
+                return
+            }
+            compositionSelection=runCatching{extractedEditorSelection(connection)}.getOrNull()
+        } else compositionSelection=editorSelection()
+    }
+
+    private fun restartContextMatches():Boolean {
+        val expected=compositionRestartContext ?: return false
+        if(Build.VERSION.SDK_INT<31)return false
+        val actual=runCatching{ic()?.getSurroundingText(32,32,0)}.getOrNull() ?: return false
+        return actual.offset==expected.offset && actual.selectionStart>=0 && actual.selectionEnd>=0 &&
+            actual.offset+actual.selectionStart==expected.start && actual.offset+actual.selectionEnd==expected.end &&
+            actual.text.length<=128 && actual.text.toString()==expected.text
+    }
+
     private fun insertKey(k: String) {
+        if(seq.isEmpty() && picks.isEmpty())captureCompositionAnchor()
         if (pyCaret in 0 until seq.size) { seq.add(pyCaret, k); pyCaret++ } else seq.add(k)
     }
 
@@ -1810,14 +1935,57 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
 
     private fun pendingText() = picks.joinToString("") { it.w }
 
+    /** Remove only our inline preview, preserving an explicit editor selection. */
+    private fun clearAppComposition(keepSelection:Pair<Int,Int>?=null) {
+        if(!appComposing)return
+        val connection=appComposingConnection ?: ic()
+        val start=appComposingStart
+        val text=appComposingText
+        val token=appComposingToken
+        appComposing=false;appComposingText="";appComposingConnection=null;appComposingStart=null;appComposingToken=null
+        if(connection==null)return
+        val extracted=if(start!=null)connection.getExtractedText(ExtractedTextRequest().apply{
+            flags=InputConnection.GET_TEXT_WITH_STYLES;hintMaxChars=512;hintMaxLines=8
+        },0) else null
+        val value=extracted?.text as? android.text.Spanned
+        val local=if(start!=null && extracted!=null)start-extracted.startOffset else -1
+        // Matching letters alone are not proof of ownership: an editor may
+        // reject a preview while already containing that same literal text.
+        // Only the exact, nonvisual composing annotation permits its removal.
+        val owned=value!=null && local>=0 && local+text.length<=value.length &&
+            value.subSequence(local,local+text.length).toString()==text &&
+            value.getSpans(local,local+text.length,android.text.Annotation::class.java).any {
+                it.key=="com.kongye.keyboard.inline" && it.value==token &&
+                    value.getSpanStart(it)==local && value.getSpanEnd(it)==local+text.length
+            }
+        if(!owned || start==null) {connection.finishComposingText();return}
+        if(!connection.setComposingRegion(start,start+text.length))return
+        connection.beginBatchEdit()
+        try {
+            val removed=connection.setComposingText("",1)
+            connection.finishComposingText()
+            if(removed) {
+                if(keepSelection!=null && start!=null) {
+                    fun adjusted(position:Int)=when {
+                        position<=start->position
+                        position>=start+text.length->position-text.length
+                        else->start
+                    }
+                    connection.setSelection(adjusted(keepSelection.first),adjusted(keepSelection.second))
+                }
+            }
+        } finally { connection.endBatchEdit() }
+    }
+
     private fun resetComposing() {
+        traceTestComposition("reset",candidateRevision,seq.size)
+        compositionSelection=null;compositionRestartContext=null
         candidatePinyin.reset();unfilteredPinyinCandidates=null
         cancelHandwritingPreview()
         candidateRevision++;candidateTask?.cancel(false);candidatesPending=false
         pendingPick=null;pendingSymbol=null;deferFollowingActions=false;main.removeCallbacks(replayFollowingActions)
         glidePending=false;liveGlideRaw=null;glideSpelling=false;glidePrefixRaw="";glidePrefixText="";glideBefore=emptyList();queuedGlides.clear();followingActions.clear()
-        if(appComposing) {ic()?.setComposingText("",1);ic()?.finishComposingText()}
-        appComposing=false;appComposingText=""
+        clearAppComposition()
         seq.clear();tabPresentationRaw="";tabPresentation=""
         picks.clear()
         pyCaret = -1
@@ -3006,7 +3174,11 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
                 updateVoice()
             }
             override fun onBeginningOfSpeech() = Unit
-            override fun onRmsChanged(rmsdB: Float) { if (active()) voiceBoard?.level(rmsdB) }
+            override fun onRmsChanged(rmsdB: Float) {
+                if (!active()) return
+                voiceBoard?.level(rmsdB)
+                continuousStatusButton?.sampleLevel(((rmsdB - 1.2f) / 7f).coerceIn(0f, 1f))
+            }
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() {
                 if (!active()) return
@@ -3110,7 +3282,11 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
                 voiceStatus = text
                 updateVoice()
             }
-            override fun level(value: Float) { if (active()) voiceBoard?.level(value) }
+            override fun level(value: Float) {
+                if (!active()) return
+                voiceBoard?.level(value)
+                continuousStatusButton?.sampleLevel(((value - 1.2f) / 7f).coerceIn(0f, 1f))
+            }
             override fun spectrum(values: FloatArray) { if (active()) voiceBoard?.spectrum(values) }
             override fun partial(text: String) { if (active()) previewVoice(text) }
             override fun result(text: String) {
@@ -3173,41 +3349,32 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         keyboard.visibility=View.GONE;barHost.visibility=View.GONE;bottomStrip.visibility=View.GONE;panelHost.visibility=View.GONE
         tab.visibility=View.GONE;candidatePreview.visibility=View.GONE
         val params=col.layoutParams as FrameLayout.LayoutParams
-        val desiredWidth=(resources.displayMetrics.widthPixels*.80f).toInt().coerceAtMost((360*d).toInt())
+        val desiredWidth=(300*d).toInt().coerceAtMost((resources.displayMetrics.widthPixels*.80f).toInt())
         if(params.width!=desiredWidth || params.gravity!=(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)) {
             params.width=desiredWidth;params.gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL;col.layoutParams=params
             col.translationX=0f;col.translationY=0f
         }
         col.setPadding(0,0,0,0)
-        col.background=roundBg(skin.keyBg,22*d).apply {
-            setStroke(d.toInt().coerceAtLeast(1),withAlpha(skin.keyFg,22))
-        }
-        col.elevation=4*d
+        col.elevation=5*d
         if (strip.childCount > 0) {
             refreshContinuousControls()
             return
         }
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            val inset = (8*d).toInt()
+            val inset = (4*d).toInt()
             setPaddingRelative(inset,0,inset,0)
         }
         strip.addView(controls,FrameLayout.LayoutParams(MATCH_PARENT,MATCH_PARENT).apply {
-            topMargin = (9*d).toInt()
-            bottomMargin = (1*d).toInt()
+            topMargin = (5*d).toInt()
+            bottomMargin = (2*d).toInt()
         })
-        fun icon(action: () -> Unit) = android.widget.ImageView(this).apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            val pad = (7 * d).toInt()
-            setPadding(pad, pad, pad, pad)
-            setOnClickListener { action() }
-        }
         val handle = object : View(this) {
             private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
             override fun onDraw(canvas: android.graphics.Canvas) {
-                paint.color = withAlpha(skin.keyFg,96)
+                paint.color = withAlpha(skin.keyFg, if (skin.dark) 56 else 46)
                 val center = width/2f
-                canvas.drawRoundRect(center-12*d,4*d,center+12*d,6*d,d,d,paint)
+                canvas.drawRoundRect(center-11*d,3.6f*d,center+11*d,5.8f*d,1.1f*d,1.1f*d,paint)
             }
         }.apply {
             isClickable = true
@@ -3229,65 +3396,182 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             }
             true
         }
-        strip.addView(handle,FrameLayout.LayoutParams((76*d).toInt(),(14*d).toInt(),Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        val sideWidth = (44*d).toInt()
-        val expand = icon { expandVoice() }.apply {
-            setImageResource(R.drawable.ic_chevron_up)
+        strip.addView(handle,FrameLayout.LayoutParams((76*d).toInt(),(10*d).toInt(),Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        val sideWidth = (40*d).toInt()
+        val expand = object : View(this) {
+            private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                strokeWidth = 1.9f * d
+            }
+            private val path = android.graphics.Path()
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                val cx = width / 2f; val cy = height / 2f
+                p.color = withAlpha(skin.keyFg, if (skin.dark) 148 else 138)
+                path.rewind()
+                path.moveTo(cx - 5f * d, cy + 2.2f * d)
+                path.lineTo(cx, cy - 2.8f * d)
+                path.lineTo(cx + 5f * d, cy + 2.2f * d)
+                canvas.drawPath(path, p)
+            }
+        }.apply {
+            isClickable = true
             contentDescription = "展开听写面板"
+            setOnClickListener { expandVoice() }
         }
         continuousExpandButton = expand
         controls.addView(expand,LinearLayout.LayoutParams(sideWidth,MATCH_PARENT))
-        val status = android.widget.TextView(this).apply {
-            textSize = 13f
+        val status = ContinuousStatusView(this).apply {
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13.2f)
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            typeface = android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)
-            setOnClickListener { if (voicePolishJob != null) polishVoiceAction() else toggleListening() }
+            typeface = android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD)
+            setOnClickListener { toggleListening() }
         }
         continuousStatusButton = status
         controls.addView(status,LinearLayout.LayoutParams(0,MATCH_PARENT,1f))
-        continuousStopButton = icon {
-            finishRecognition {
-                continuousVoiceOwner = null
-                voiceCollapsed = false
-                cancelVoiceDraft()
-                updateContinuousStrip()
-            }
-        }.apply {
-            setImageResource(R.drawable.ic_voice_stop)
+        continuousStopButton = ContinuousStopView(this).apply {
+            isClickable = true
             contentDescription = "停止听写"
             tooltipText = "停止"
+            setOnClickListener {
+                finishRecognition {
+                    continuousVoiceOwner = null
+                    voiceCollapsed = false
+                    cancelVoiceDraft()
+                    updateContinuousStrip()
+                }
+            }
         }.also { controls.addView(it,LinearLayout.LayoutParams(sideWidth,MATCH_PARENT)) }
         refreshContinuousControls()
     }
 
+    private inner class ContinuousStopView(context: android.content.Context) : View(context) {
+        private val d = resources.displayMetrics.density
+        private val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 1.35f * d
+        }
+        private val sqPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.FILL
+        }
+        var recording = false
+            set(v) {
+                if (field != v) { field = v; invalidate() }
+            }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val cx = width / 2f; val cy = height / 2f
+            ringPaint.color = if (recording) withAlpha(skin.candHi, if (skin.dark) 158 else 118)
+                else withAlpha(skin.keyFg, if (skin.dark) 56 else 44)
+            canvas.drawCircle(cx, cy, 11.5f * d, ringPaint)
+            sqPaint.color = if (recording) skin.candHi else withAlpha(skin.keyFg, if (skin.dark) 148 else 138)
+            val half = 4f * d
+            canvas.drawRoundRect(cx - half, cy - half, cx + half, cy + half, 2.2f * d, 2.2f * d, sqPaint)
+        }
+    }
+
+    private inner class ContinuousStatusView(context: android.content.Context) : android.widget.TextView(context) {
+        private val d = resources.displayMetrics.density
+        private val barPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private var targetLevel = 0f
+        private var smoothLevel = 0f
+        var recording = false
+            set(v) {
+                if (field == v) return
+                field = v
+                if (!v) targetLevel = 0f
+                updateIconInset()
+                postInvalidateOnAnimation()
+            }
+        var pausedCue = true
+            set(v) {
+                if (field == v) return
+                field = v
+                updateIconInset()
+                invalidate()
+            }
+
+        private fun updateIconInset() {
+            val shift = when {
+                recording -> (28 * d).toInt()
+                pausedCue -> (13 * d).toInt()
+                else -> 0
+            }
+            if (paddingStart != shift) setPaddingRelative(shift, 0, 0, 0)
+        }
+
+        fun sampleLevel(v: Float) {
+            targetLevel = v.coerceIn(0f, 1f)
+            if (recording) postInvalidateOnAnimation()
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            if (w > 24 * d && h > 4 * d) {
+                val cy = h / 2f
+                val textW = paint.measureText(text?.toString().orEmpty())
+                val textLeft = paddingStart + (w - paddingStart - textW) / 2f
+                val goal = if (recording) targetLevel else 0f
+                smoothLevel += (goal - smoothLevel) * if (goal > smoothLevel) .42f else .2f
+                if (recording) {
+                    val phase = android.os.SystemClock.uptimeMillis() / 145.0
+                    val barW = 2.7f * d
+                    val pitch = 5.0f * d
+                    val barsW = pitch * 3f + barW
+                    val startX = textLeft - 9.5f * d - barsW
+                    barPaint.color = skin.candHi
+                    for (k in 0..3) {
+                        val wave = (0.5 + 0.5 * kotlin.math.sin(phase - k * 1.05)).toFloat()
+                        val env = if (k == 1 || k == 2) 1f else .65f
+                        val barH = (4.0f + (3.6f * wave + 7.2f * maxOf(.22f, smoothLevel)) * env) * d
+                        val x = startX + k * pitch
+                        canvas.drawRoundRect(x, cy - barH / 2f, x + barW, cy + barH / 2f, barW / 2f, barW / 2f, barPaint)
+                    }
+                    postInvalidateOnAnimation()
+                } else if (pausedCue) {
+                    val barW = 2.1f * d
+                    val barH = 8.2f * d
+                    val startX = textLeft - 6.8f * d - 6.4f * d
+                    barPaint.color = withAlpha(skin.keyFg, if (skin.dark) 115 else 102)
+                    canvas.drawRoundRect(startX, cy - barH / 2f, startX + barW, cy + barH / 2f, barW / 2f, barW / 2f, barPaint)
+                    canvas.drawRoundRect(startX + 4.3f * d, cy - barH / 2f, startX + 4.3f * d + barW, cy + barH / 2f, barW / 2f, barW / 2f, barPaint)
+                }
+            }
+            super.onDraw(canvas)
+        }
+    }
+
     private fun refreshContinuousControls() {
-        continuousExpandButton?.setColorFilter(skin.modFg)
-        continuousStopButton?.setColorFilter(skin.modFg)
+        val d = resources.displayMetrics.density
+        val stopping = afterVoiceStop != null
+        val active = !stopping && (voiceCapturing || voiceStarting || voiceWantsListening || listening)
+        if (voiceCollapsed && ::col.isInitialized) {
+            col.background = roundBg(skin.keyBg, 22 * d).apply {
+                setStroke(
+                    (1.1f * d).toInt().coerceAtLeast(1),
+                    if (active) withAlpha(skin.candHi, if (skin.dark) 122 else 76)
+                    else withAlpha(skin.keyFg, if (skin.dark) 26 else 22),
+                )
+            }
+            col.elevation = 5 * d
+        }
+        continuousExpandButton?.invalidate()
+        continuousStopButton?.apply {
+            recording = active
+            invalidate()
+        }
         continuousStatusButton?.apply {
-            val busy = voicePolishJob != null
-            val stopping = afterVoiceStop != null
-            val recognizing = stopping || listening && !voiceCapturing && voiceStatus.startsWith("正在识别")
-            val preparing = voiceStarting || voiceWantsListening || listening
-            val label = when {
-                busy -> "正在润色…"
-                recognizing -> "正在识别…"
-                voiceCapturing -> "● 正在录音"
-                preparing -> "准备录音…"
-                else -> "已暂停"
-            }
+            val label = if (active) "正在录音" else "已暂停"
             if (text != label) text = label
-            setTextColor(if (voiceCapturing) skin.candHi else skin.modFg)
+            recording = active
+            pausedCue = !active
+            setTextColor(if (active) skin.keyFg else withAlpha(skin.keyFg, if (skin.dark) 148 else 138))
             isEnabled = !stopping
-            contentDescription = when {
-                stopping -> "正在识别"
-                busy -> "正在润色，点按取消"
-                recognizing -> "正在识别，点按停止"
-                voiceCapturing -> "正在录音，点按暂停"
-                preparing -> "准备录音，点按停止"
-                else -> "已暂停，点按继续"
-            }
+            invalidate()
+            contentDescription = if (active) "正在录音，点按暂停" else "已暂停，点按继续"
         }
     }
 

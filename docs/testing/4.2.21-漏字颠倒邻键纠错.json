@@ -1,0 +1,3115 @@
+{
+  "version": "4.2.21",
+  "date": "2026-12-07",
+  "baselineVersion": "4.2.20",
+  "queryCount": 84,
+  "fixtureSha256": "01a4221197425287847a74ae54f04c4893df3c4890b80b2b6a1f855ae1b4f412",
+  "scope": "Supplemental exposed development/validation families; not an unseen frozen test or a population error-rate estimate.",
+  "beforeReport": "build\\pinyin41\\2026-12-07\\214604-spelling-7cd441",
+  "afterReport": "build\\pinyin41\\2026-12-07\\215431-spelling-cddffd",
+  "comparison": {
+    "exact/15": {
+      "before": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 12,
+        "top1": 12
+      },
+      "after": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 12,
+        "top1": 12
+      }
+    },
+    "missing/8": {
+      "before": {
+        "queries": 12,
+        "coverage": 10,
+        "top3": 3,
+        "top1": 0
+      },
+      "after": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 10,
+        "top1": 1
+      }
+    },
+    "missing/15": {
+      "before": {
+        "queries": 12,
+        "coverage": 10,
+        "top3": 0,
+        "top1": 0
+      },
+      "after": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 8,
+        "top1": 1
+      }
+    },
+    "near/1": {
+      "before": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 8,
+        "top1": 6
+      },
+      "after": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 12,
+        "top1": 6
+      }
+    },
+    "near/15": {
+      "before": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 8,
+        "top1": 5
+      },
+      "after": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 11,
+        "top1": 5
+      }
+    },
+    "swap/2": {
+      "before": {
+        "queries": 12,
+        "coverage": 11,
+        "top3": 11,
+        "top1": 10
+      },
+      "after": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 12,
+        "top1": 10
+      }
+    },
+    "swap/15": {
+      "before": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 11,
+        "top1": 10
+      },
+      "after": {
+        "queries": 12,
+        "coverage": 12,
+        "top3": 11,
+        "top1": 10
+      }
+    }
+  },
+  "settingsPreserved": true,
+  "personalLexiconPreserved": true,
+  "cases": [
+    {
+      "input": "bianji",
+      "target": "编辑",
+      "kind": "exact",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "编辑",
+      "afterFirst": "编辑",
+      "afterTop3": [
+        {
+          "word": "编辑",
+          "reading": "bian ji",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "便捷",
+          "reading": "bian jie",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "边界",
+          "reading": "bian jie",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "banji",
+      "target": "编辑",
+      "kind": "missing",
+      "split": "development",
+      "mask": 8,
+      "beforeRank": 8,
+      "afterRank": 6,
+      "beforeFirst": "班级",
+      "afterFirst": "班级",
+      "afterTop3": [
+        {
+          "word": "班级",
+          "reading": "ban ji",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "半径",
+          "reading": "ban jing",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "搬家",
+          "reading": "ban jia",
+          "n": 5,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "banji",
+      "target": "编辑",
+      "kind": "missing",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 18,
+      "afterRank": 6,
+      "beforeFirst": "班级",
+      "afterFirst": "班级",
+      "afterTop3": [
+        {
+          "word": "班级",
+          "reading": "ban ji",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "半径",
+          "reading": "ban jing",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "搬家",
+          "reading": "ban jia",
+          "n": 5,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "bainji",
+      "target": "编辑",
+      "kind": "swap",
+      "split": "development",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "编辑",
+      "afterFirst": "编辑",
+      "afterTop3": [
+        {
+          "word": "编辑",
+          "reading": "bian ji",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "遍及",
+          "reading": "bian ji",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "边际",
+          "reading": "bian ji",
+          "n": 6,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "bainji",
+      "target": "编辑",
+      "kind": "swap",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "编辑",
+      "afterFirst": "编辑",
+      "afterTop3": [
+        {
+          "word": "编辑",
+          "reading": "bian ji",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "遍及",
+          "reading": "bian ji",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "边际",
+          "reading": "bian ji",
+          "n": 6,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "bianju",
+      "target": "编辑",
+      "kind": "near",
+      "split": "development",
+      "mask": 1,
+      "beforeRank": 11,
+      "afterRank": 2,
+      "beforeFirst": "编剧",
+      "afterFirst": "编剧",
+      "afterTop3": [
+        {
+          "word": "编剧",
+          "reading": "bian ju",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "编辑",
+          "reading": "bian ji",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "变局",
+          "reading": "bian ju",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "bianju",
+      "target": "编辑",
+      "kind": "near",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 11,
+      "afterRank": 2,
+      "beforeFirst": "编剧",
+      "afterFirst": "编剧",
+      "afterTop3": [
+        {
+          "word": "编剧",
+          "reading": "bian ju",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "编辑",
+          "reading": "bian ji",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "变局",
+          "reading": "bian ju",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "ceshi",
+      "target": "测试",
+      "kind": "exact",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "测试",
+      "afterFirst": "测试",
+      "afterTop3": [
+        {
+          "word": "测试",
+          "reading": "ce shi",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "格式",
+          "reading": "ge shi",
+          "n": 5,
+          "correction": true
+        },
+        {
+          "word": "侧室",
+          "reading": "ce shi",
+          "n": 5,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "cshi",
+      "target": "测试",
+      "kind": "missing",
+      "split": "development",
+      "mask": 8,
+      "beforeRank": 7,
+      "afterRank": 7,
+      "beforeFirst": "城市",
+      "afterFirst": "城市",
+      "afterTop3": [
+        {
+          "word": "城市",
+          "reading": "cheng shi",
+          "n": 4,
+          "correction": false
+        },
+        {
+          "word": "从事",
+          "reading": "cong shi",
+          "n": 4,
+          "correction": false
+        },
+        {
+          "word": "措施",
+          "reading": "cuo shi",
+          "n": 4,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "cshi",
+      "target": "测试",
+      "kind": "missing",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 7,
+      "afterRank": 7,
+      "beforeFirst": "城市",
+      "afterFirst": "城市",
+      "afterTop3": [
+        {
+          "word": "城市",
+          "reading": "cheng shi",
+          "n": 4,
+          "correction": false
+        },
+        {
+          "word": "从事",
+          "reading": "cong shi",
+          "n": 4,
+          "correction": false
+        },
+        {
+          "word": "措施",
+          "reading": "cuo shi",
+          "n": 4,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "cehsi",
+      "target": "测试",
+      "kind": "swap",
+      "split": "development",
+      "mask": 2,
+      "beforeRank": 2,
+      "afterRank": 2,
+      "beforeFirst": "车四",
+      "afterFirst": "车四",
+      "afterTop3": [
+        {
+          "word": "车四",
+          "reading": "che si",
+          "n": 5,
+          "correction": true
+        },
+        {
+          "word": "测试",
+          "reading": "ce shi",
+          "n": 5,
+          "correction": true
+        },
+        {
+          "word": "侧室",
+          "reading": "ce shi",
+          "n": 5,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "cehsi",
+      "target": "测试",
+      "kind": "swap",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 2,
+      "afterRank": 2,
+      "beforeFirst": "车四",
+      "afterFirst": "车四",
+      "afterTop3": [
+        {
+          "word": "车四",
+          "reading": "che si",
+          "n": 5,
+          "correction": true
+        },
+        {
+          "word": "测试",
+          "reading": "ce shi",
+          "n": 5,
+          "correction": true
+        },
+        {
+          "word": "侧室",
+          "reading": "ce shi",
+          "n": 5,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "ceshu",
+      "target": "测试",
+      "kind": "near",
+      "split": "development",
+      "mask": 1,
+      "beforeRank": 7,
+      "afterRank": 2,
+      "beforeFirst": "册数",
+      "afterFirst": "册数",
+      "afterTop3": [
+        {
+          "word": "册数",
+          "reading": "ce shu",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "测试",
+          "reading": "ce shi",
+          "n": 5,
+          "correction": true
+        },
+        {
+          "word": "策书",
+          "reading": "ce shu",
+          "n": 5,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "ceshu",
+      "target": "测试",
+      "kind": "near",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 7,
+      "afterRank": 2,
+      "beforeFirst": "册数",
+      "afterFirst": "册数",
+      "afterTop3": [
+        {
+          "word": "册数",
+          "reading": "ce shu",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "测试",
+          "reading": "ce shi",
+          "n": 5,
+          "correction": true
+        },
+        {
+          "word": "策书",
+          "reading": "ce shu",
+          "n": 5,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "pengyou",
+      "target": "朋友",
+      "kind": "exact",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "朋友",
+      "afterFirst": "朋友",
+      "afterTop3": [
+        {
+          "word": "朋友",
+          "reading": "peng you",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "碰头",
+          "reading": "peng tou",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "喷灌",
+          "reading": "pen guan",
+          "n": 7,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "pengyu",
+      "target": "朋友",
+      "kind": "missing",
+      "split": "development",
+      "mask": 8,
+      "beforeRank": 3,
+      "afterRank": 2,
+      "beforeFirst": "彭宇",
+      "afterFirst": "彭宇",
+      "afterTop3": [
+        {
+          "word": "彭宇",
+          "reading": "peng yu",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "朋友",
+          "reading": "peng you",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "彭玉",
+          "reading": "peng yu",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "pengyu",
+      "target": "朋友",
+      "kind": "missing",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 9,
+      "afterRank": 2,
+      "beforeFirst": "彭宇",
+      "afterFirst": "彭宇",
+      "afterTop3": [
+        {
+          "word": "彭宇",
+          "reading": "peng yu",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "朋友",
+          "reading": "peng you",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "彭玉",
+          "reading": "peng yu",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "pengoyu",
+      "target": "朋友",
+      "kind": "swap",
+      "split": "development",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "朋友",
+      "afterFirst": "朋友",
+      "afterTop3": [
+        {
+          "word": "朋友",
+          "reading": "peng you",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "盆",
+          "reading": "pen",
+          "n": 3,
+          "correction": false
+        },
+        {
+          "word": "喷",
+          "reading": "pen",
+          "n": 3,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "pengoyu",
+      "target": "朋友",
+      "kind": "swap",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "朋友",
+      "afterFirst": "朋友",
+      "afterTop3": [
+        {
+          "word": "朋友",
+          "reading": "peng you",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "盆公寓",
+          "reading": "pen gong yu",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "喷公寓",
+          "reading": "pen gong yu",
+          "n": 7,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "pengyiu",
+      "target": "朋友",
+      "kind": "near",
+      "split": "development",
+      "mask": 1,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "朋友",
+      "afterFirst": "朋友",
+      "afterTop3": [
+        {
+          "word": "朋友",
+          "reading": "peng you",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "碰",
+          "reading": "peng",
+          "n": 4,
+          "correction": false
+        },
+        {
+          "word": "捧",
+          "reading": "peng",
+          "n": 4,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "pengyiu",
+      "target": "朋友",
+      "kind": "near",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "朋友",
+      "afterFirst": "朋友",
+      "afterTop3": [
+        {
+          "word": "朋友",
+          "reading": "peng you",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "喷灌",
+          "reading": "pen guan",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "喷管",
+          "reading": "pen guan",
+          "n": 7,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "shijian",
+      "target": "时间",
+      "kind": "exact",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "时间",
+      "afterFirst": "时间",
+      "afterTop3": [
+        {
+          "word": "时间",
+          "reading": "shi jian",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "是将",
+          "reading": "shi jiang",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "试讲",
+          "reading": "shi jiang",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "shijan",
+      "target": "时间",
+      "kind": "missing",
+      "split": "development",
+      "mask": 8,
+      "beforeRank": null,
+      "afterRank": 1,
+      "beforeFirst": "时间按",
+      "afterFirst": "时间",
+      "afterTop3": [
+        {
+          "word": "时间",
+          "reading": "shi jian",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "时间按",
+          "reading": "shi jian an",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "是吉安",
+          "reading": "shi ji an",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "shijan",
+      "target": "时间",
+      "kind": "missing",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": null,
+      "afterRank": 1,
+      "beforeFirst": "石板",
+      "afterFirst": "时间",
+      "afterTop3": [
+        {
+          "word": "时间",
+          "reading": "shi jian",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "时间按",
+          "reading": "shi jian an",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "是吉安",
+          "reading": "shi ji an",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "shijain",
+      "target": "时间",
+      "kind": "swap",
+      "split": "development",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "时间",
+      "afterFirst": "时间",
+      "afterTop3": [
+        {
+          "word": "时间",
+          "reading": "shi jian",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "实践",
+          "reading": "shi jian",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "事件",
+          "reading": "shi jian",
+          "n": 7,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "shijain",
+      "target": "时间",
+      "kind": "swap",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "时间",
+      "afterFirst": "时间",
+      "afterTop3": [
+        {
+          "word": "时间",
+          "reading": "shi jian",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "13时54分",
+          "reading": "1 3 shi 5 4 fen",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "十三时五十四分",
+          "reading": "shi san shi wu shi si fen",
+          "n": 7,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "shijuan",
+      "target": "时间",
+      "kind": "near",
+      "split": "development",
+      "mask": 1,
+      "beforeRank": 10,
+      "afterRank": 2,
+      "beforeFirst": "试卷",
+      "afterFirst": "试卷",
+      "afterTop3": [
+        {
+          "word": "试卷",
+          "reading": "shi juan",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "时间",
+          "reading": "shi jian",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "诗卷",
+          "reading": "shi juan",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "shijuan",
+      "target": "时间",
+      "kind": "near",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 10,
+      "afterRank": 2,
+      "beforeFirst": "试卷",
+      "afterFirst": "试卷",
+      "afterTop3": [
+        {
+          "word": "试卷",
+          "reading": "shi juan",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "时间",
+          "reading": "shi jian",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "诗卷",
+          "reading": "shi juan",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "kuaile",
+      "target": "快乐",
+      "kind": "exact",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "快乐",
+      "afterFirst": "快乐",
+      "afterTop3": [
+        {
+          "word": "快乐",
+          "reading": "kuai le",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "开了",
+          "reading": "kai le",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "快了",
+          "reading": "kuai le",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "kuile",
+      "target": "快乐",
+      "kind": "missing",
+      "split": "development",
+      "mask": 8,
+      "beforeRank": 3,
+      "afterRank": 3,
+      "beforeFirst": "亏了",
+      "afterFirst": "亏了",
+      "afterTop3": [
+        {
+          "word": "亏了",
+          "reading": "kui le",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "傀儡",
+          "reading": "kui lei",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "快乐",
+          "reading": "kuai le",
+          "n": 5,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "kuile",
+      "target": "快乐",
+      "kind": "missing",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 7,
+      "afterRank": 3,
+      "beforeFirst": "亏了",
+      "afterFirst": "亏了",
+      "afterTop3": [
+        {
+          "word": "亏了",
+          "reading": "kui le",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "傀儡",
+          "reading": "kui lei",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "快乐",
+          "reading": "kuai le",
+          "n": 5,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "kauile",
+      "target": "快乐",
+      "kind": "swap",
+      "split": "development",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "快乐",
+      "afterFirst": "快乐",
+      "afterTop3": [
+        {
+          "word": "快乐",
+          "reading": "kuai le",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "快了",
+          "reading": "kuai le",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "快",
+          "reading": "kuai",
+          "n": 4,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "kauile",
+      "target": "快乐",
+      "kind": "swap",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "快乐",
+      "afterFirst": "快乐",
+      "afterTop3": [
+        {
+          "word": "快乐",
+          "reading": "kuai le",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "快了",
+          "reading": "kuai le",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "开了",
+          "reading": "kai le",
+          "n": 6,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "kuaule",
+      "target": "快乐",
+      "kind": "near",
+      "split": "development",
+      "mask": 1,
+      "beforeRank": 3,
+      "afterRank": 3,
+      "beforeFirst": "跨页了",
+      "afterFirst": "跨页了",
+      "afterTop3": [
+        {
+          "word": "跨页了",
+          "reading": "kua ye le",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "跨月了",
+          "reading": "kua yue le",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "快乐",
+          "reading": "kuai le",
+          "n": 6,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "kuaule",
+      "target": "快乐",
+      "kind": "near",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 3,
+      "afterRank": 3,
+      "beforeFirst": "跨页了",
+      "afterFirst": "跨页了",
+      "afterTop3": [
+        {
+          "word": "跨页了",
+          "reading": "kua ye le",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "跨月了",
+          "reading": "kua yue le",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "快乐",
+          "reading": "kuai le",
+          "n": 6,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "xiexie",
+      "target": "谢谢",
+      "kind": "exact",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "谢谢",
+      "afterFirst": "谢谢",
+      "afterTop3": [
+        {
+          "word": "谢谢",
+          "reading": "xie xie",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "雪鞋",
+          "reading": "xue xie",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "写写",
+          "reading": "xie xie",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "xiexe",
+      "target": "谢谢",
+      "kind": "missing",
+      "split": "development",
+      "mask": 8,
+      "beforeRank": 4,
+      "afterRank": 2,
+      "beforeFirst": "谢谢而",
+      "afterFirst": "谢谢而",
+      "afterTop3": [
+        {
+          "word": "谢谢而",
+          "reading": "xie xie er",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "谢谢",
+          "reading": "xie xie",
+          "n": 5,
+          "correction": true
+        },
+        {
+          "word": "谢谢二",
+          "reading": "xie xie er",
+          "n": 5,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "xiexe",
+      "target": "谢谢",
+      "kind": "missing",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 7,
+      "afterRank": 5,
+      "beforeFirst": "写的",
+      "afterFirst": "写的",
+      "afterTop3": [
+        {
+          "word": "写的",
+          "reading": "xie de",
+          "n": 5,
+          "correction": true
+        },
+        {
+          "word": "谢谢而",
+          "reading": "xie xie er",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "谢谢二",
+          "reading": "xie xie er",
+          "n": 5,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "xieixe",
+      "target": "谢谢",
+      "kind": "swap",
+      "split": "development",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "谢谢",
+      "afterFirst": "谢谢",
+      "afterTop3": [
+        {
+          "word": "谢谢",
+          "reading": "xie xie",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "系诶邪恶",
+          "reading": "xi ei xie e",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "系诶小儿",
+          "reading": "xi ei xiao er",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "xieixe",
+      "target": "谢谢",
+      "kind": "swap",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "谢谢",
+      "afterFirst": "谢谢",
+      "afterTop3": [
+        {
+          "word": "谢谢",
+          "reading": "xie xie",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "谢谢欸",
+          "reading": "xie xie ei",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "昔日邪恶",
+          "reading": "xi ri xie e",
+          "n": 6,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "xiexue",
+      "target": "谢谢",
+      "kind": "near",
+      "split": "development",
+      "mask": 1,
+      "beforeRank": 5,
+      "afterRank": 2,
+      "beforeFirst": "谐谑",
+      "afterFirst": "谐谑",
+      "afterTop3": [
+        {
+          "word": "谐谑",
+          "reading": "xie xue",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "谢谢",
+          "reading": "xie xie",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "写雪",
+          "reading": "xie xue",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "xiexue",
+      "target": "谢谢",
+      "kind": "near",
+      "split": "development",
+      "mask": 15,
+      "beforeRank": 6,
+      "afterRank": 4,
+      "beforeFirst": "谐谑",
+      "afterFirst": "谐谑",
+      "afterTop3": [
+        {
+          "word": "谐谑",
+          "reading": "xie xue",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "写雪",
+          "reading": "xie xue",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "些许",
+          "reading": "xie xu",
+          "n": 6,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "zhongwen",
+      "target": "中文",
+      "kind": "exact",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "中文",
+      "afterFirst": "中文",
+      "afterTop3": [
+        {
+          "word": "中文",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": false
+        },
+        {
+          "word": "中温",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": false
+        },
+        {
+          "word": "钟文",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "zhongwn",
+      "target": "中文",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 8,
+      "beforeRank": null,
+      "afterRank": 2,
+      "beforeFirst": "中无奈",
+      "afterFirst": "中无奈",
+      "afterTop3": [
+        {
+          "word": "中无奈",
+          "reading": "zhong wu nai",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "中文",
+          "reading": "zhong wen",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "中温暖",
+          "reading": "zhong wen nuan",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "zhongwn",
+      "target": "中文",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": null,
+      "afterRank": 2,
+      "beforeFirst": "中无奈",
+      "afterFirst": "中无奈",
+      "afterTop3": [
+        {
+          "word": "中无奈",
+          "reading": "zhong wu nai",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "中文",
+          "reading": "zhong wen",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "中温暖",
+          "reading": "zhong wen nuan",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "zhongwne",
+      "target": "中文",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "中文",
+      "afterFirst": "中文",
+      "afterTop3": [
+        {
+          "word": "中文",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "中温",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "钟文",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "zhongwne",
+      "target": "中文",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "中文",
+      "afterFirst": "中文",
+      "afterTop3": [
+        {
+          "word": "中文",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "中温",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "钟文",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "zhongwrn",
+      "target": "中文",
+      "kind": "near",
+      "split": "validation",
+      "mask": 1,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "中文",
+      "afterFirst": "中文",
+      "afterTop3": [
+        {
+          "word": "中文",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "中",
+          "reading": "zhong",
+          "n": 5,
+          "correction": false
+        },
+        {
+          "word": "种",
+          "reading": "zhong",
+          "n": 5,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "zhongwrn",
+      "target": "中文",
+      "kind": "near",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 2,
+      "afterRank": 2,
+      "beforeFirst": "中晚年",
+      "afterFirst": "中晚年",
+      "afterTop3": [
+        {
+          "word": "中晚年",
+          "reading": "zhong wan nian",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "中文",
+          "reading": "zhong wen",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "中国",
+          "reading": "zhong guo",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "shuijiao",
+      "target": "睡觉",
+      "kind": "exact",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "睡觉",
+      "afterFirst": "睡觉",
+      "afterTop3": [
+        {
+          "word": "睡觉",
+          "reading": "shui jiao",
+          "n": 8,
+          "correction": false
+        },
+        {
+          "word": "视角",
+          "reading": "shi jiao",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "水饺",
+          "reading": "shui jiao",
+          "n": 8,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "shujiao",
+      "target": "睡觉",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 8,
+      "beforeRank": 6,
+      "afterRank": 2,
+      "beforeFirst": "树胶",
+      "afterFirst": "树胶",
+      "afterTop3": [
+        {
+          "word": "树胶",
+          "reading": "shu jiao",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "睡觉",
+          "reading": "shui jiao",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "蜀椒",
+          "reading": "shu jiao",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "shujiao",
+      "target": "睡觉",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 13,
+      "afterRank": 15,
+      "beforeFirst": "树胶",
+      "afterFirst": "树胶",
+      "afterTop3": [
+        {
+          "word": "树胶",
+          "reading": "shu jiao",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "视角",
+          "reading": "shi jiao",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "蜀椒",
+          "reading": "shu jiao",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "shuijaio",
+      "target": "睡觉",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "睡觉",
+      "afterFirst": "睡觉",
+      "afterTop3": [
+        {
+          "word": "睡觉",
+          "reading": "shui jiao",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "水饺",
+          "reading": "shui jiao",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "水窖",
+          "reading": "shui jiao",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "shuijaio",
+      "target": "睡觉",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 8,
+      "afterRank": 7,
+      "beforeFirst": "水饺",
+      "afterFirst": "水饺",
+      "afterTop3": [
+        {
+          "word": "水饺",
+          "reading": "shui jiao",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "睡觉爱哦",
+          "reading": "shui jiao ai o",
+          "n": 8,
+          "correction": false
+        },
+        {
+          "word": "说教",
+          "reading": "shuo jiao",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "shuijuao",
+      "target": "睡觉",
+      "kind": "near",
+      "split": "validation",
+      "mask": 1,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "睡觉",
+      "afterFirst": "睡觉",
+      "afterTop3": [
+        {
+          "word": "睡觉",
+          "reading": "shui jiao",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "追缴",
+          "reading": "zhui jiao",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "说倨傲",
+          "reading": "shuo ju ao",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "shuijuao",
+      "target": "睡觉",
+      "kind": "near",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "睡觉",
+      "afterFirst": "睡觉",
+      "afterTop3": [
+        {
+          "word": "睡觉",
+          "reading": "shui jue",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "税局",
+          "reading": "shui ju",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "水局",
+          "reading": "shui ju",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "xianzai",
+      "target": "现在",
+      "kind": "exact",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "现在",
+      "afterFirst": "现在",
+      "afterTop3": [
+        {
+          "word": "现在",
+          "reading": "xian zai",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "现代",
+          "reading": "xian dai",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "陷在",
+          "reading": "xian zai",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "xinzai",
+      "target": "现在",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 8,
+      "beforeRank": 4,
+      "afterRank": 2,
+      "beforeFirst": "心在",
+      "afterFirst": "心在",
+      "afterTop3": [
+        {
+          "word": "心在",
+          "reading": "xin zai",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "现在",
+          "reading": "xian zai",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "新在",
+          "reading": "xin zai",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "xinzai",
+      "target": "现在",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 12,
+      "afterRank": 2,
+      "beforeFirst": "心在",
+      "afterFirst": "心在",
+      "afterTop3": [
+        {
+          "word": "心在",
+          "reading": "xin zai",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "现在",
+          "reading": "xian zai",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "新在",
+          "reading": "xin zai",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "xianzia",
+      "target": "现在",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 2,
+      "beforeRank": null,
+      "afterRank": 2,
+      "beforeFirst": "仙子啊",
+      "afterFirst": "仙子啊",
+      "afterTop3": [
+        {
+          "word": "仙子啊",
+          "reading": "xian zi a",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "现在",
+          "reading": "xian zai",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "仙子爱",
+          "reading": "xian zi ai",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "xianzia",
+      "target": "现在",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "现在",
+      "afterFirst": "现在",
+      "afterTop3": [
+        {
+          "word": "现在",
+          "reading": "xian zai",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "线下",
+          "reading": "xian xia",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "闲暇",
+          "reading": "xian xia",
+          "n": 7,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "xianzao",
+      "target": "现在",
+      "kind": "near",
+      "split": "validation",
+      "mask": 1,
+      "beforeRank": 3,
+      "afterRank": 3,
+      "beforeFirst": "鲜枣",
+      "afterFirst": "鲜枣",
+      "afterTop3": [
+        {
+          "word": "鲜枣",
+          "reading": "xian zao",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "险遭",
+          "reading": "xian zao",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "现在",
+          "reading": "xian zai",
+          "n": 7,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "xianzao",
+      "target": "现在",
+      "kind": "near",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 3,
+      "afterRank": 3,
+      "beforeFirst": "鲜枣",
+      "afterFirst": "鲜枣",
+      "afterTop3": [
+        {
+          "word": "鲜枣",
+          "reading": "xian zao",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "险遭",
+          "reading": "xian zao",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "现在",
+          "reading": "xian zai",
+          "n": 7,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "jianpan",
+      "target": "键盘",
+      "kind": "exact",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "键盘",
+      "afterFirst": "键盘",
+      "afterTop3": [
+        {
+          "word": "键盘",
+          "reading": "jian pan",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "建安",
+          "reading": "jian an",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "间盘",
+          "reading": "jian pan",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "jianpn",
+      "target": "键盘",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 8,
+      "beforeRank": 4,
+      "afterRank": 2,
+      "beforeFirst": "间盘内",
+      "afterFirst": "间盘内",
+      "afterTop3": [
+        {
+          "word": "间盘内",
+          "reading": "jian pan nei",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "键盘",
+          "reading": "jian pan",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "键盘你",
+          "reading": "jian pan ni",
+          "n": 6,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "jianpn",
+      "target": "键盘",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 5,
+      "afterRank": 3,
+      "beforeFirst": "吉安娜",
+      "afterFirst": "吉安娜",
+      "afterTop3": [
+        {
+          "word": "吉安娜",
+          "reading": "ji an na",
+          "n": 6,
+          "correction": true
+        },
+        {
+          "word": "间盘内",
+          "reading": "jian pan nei",
+          "n": 6,
+          "correction": false
+        },
+        {
+          "word": "键盘",
+          "reading": "jian pan",
+          "n": 6,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "jianapn",
+      "target": "键盘",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "键盘",
+      "afterFirst": "键盘",
+      "afterTop3": [
+        {
+          "word": "键盘",
+          "reading": "jian pan",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "家哪怕你",
+          "reading": "jia na pa ni",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "家拿牌你",
+          "reading": "jia na pai ni",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "jianapn",
+      "target": "键盘",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "键盘",
+      "afterFirst": "键盘",
+      "afterTop3": [
+        {
+          "word": "键盘",
+          "reading": "jian pan",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "家哪怕你",
+          "reading": "jia na pa ni",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "家拿牌你",
+          "reading": "jia na pai ni",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "jianpqn",
+      "target": "键盘",
+      "kind": "near",
+      "split": "validation",
+      "mask": 1,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "键盘",
+      "afterFirst": "键盘",
+      "afterTop3": [
+        {
+          "word": "键盘",
+          "reading": "jian pan",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "鉴频器你",
+          "reading": "jian pin qi ni",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "键盘青年",
+          "reading": "jian pan qing nian",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "jianpqn",
+      "target": "键盘",
+      "kind": "near",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "键盘",
+      "afterFirst": "键盘",
+      "afterTop3": [
+        {
+          "word": "键盘",
+          "reading": "jian pan",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "鉴频器你",
+          "reading": "jian pin qi ni",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "键盘青年",
+          "reading": "jian pan qing nian",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "huanjing",
+      "target": "环境",
+      "kind": "exact",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "环境",
+      "afterFirst": "环境",
+      "afterTop3": [
+        {
+          "word": "环境",
+          "reading": "huan jing",
+          "n": 8,
+          "correction": false
+        },
+        {
+          "word": "愿景",
+          "reading": "yuan jing",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "幻境",
+          "reading": "huan jing",
+          "n": 8,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "huanjng",
+      "target": "环境",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 8,
+      "beforeRank": 3,
+      "afterRank": 2,
+      "beforeFirst": "环境能够",
+      "afterFirst": "环境能够",
+      "afterTop3": [
+        {
+          "word": "环境能够",
+          "reading": "huan jing neng gou",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "环境",
+          "reading": "huan jing",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "环节能够",
+          "reading": "huan jie neng gou",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "huanjng",
+      "target": "环境",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 6,
+      "afterRank": 2,
+      "beforeFirst": "环境能够",
+      "afterFirst": "环境能够",
+      "afterTop3": [
+        {
+          "word": "环境能够",
+          "reading": "huan jing neng gou",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "环境",
+          "reading": "huan jing",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "环节能够",
+          "reading": "huan jie neng gou",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "huanjign",
+      "target": "环境",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "环境",
+      "afterFirst": "环境",
+      "afterTop3": [
+        {
+          "word": "环境",
+          "reading": "huan jing",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "幻境",
+          "reading": "huan jing",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "幻景",
+          "reading": "huan jing",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "huanjign",
+      "target": "环境",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "环境",
+      "afterFirst": "环境",
+      "afterTop3": [
+        {
+          "word": "环境",
+          "reading": "huan jing",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "不安静",
+          "reading": "bu an jing",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "幻境",
+          "reading": "huan jing",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "huanjung",
+      "target": "环境",
+      "kind": "near",
+      "split": "validation",
+      "mask": 1,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "环境",
+      "afterFirst": "环境",
+      "afterTop3": [
+        {
+          "word": "环境",
+          "reading": "huan jing",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "换",
+          "reading": "huan",
+          "n": 4,
+          "correction": false
+        },
+        {
+          "word": "还",
+          "reading": "huan",
+          "n": 4,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "huanjung",
+      "target": "环境",
+      "kind": "near",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "环境",
+      "afterFirst": "环境",
+      "afterTop3": [
+        {
+          "word": "环境",
+          "reading": "huan jing",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "华南",
+          "reading": "hua nan",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "花鸟",
+          "reading": "hua niao",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "zaoshang",
+      "target": "早上",
+      "kind": "exact",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "早上",
+      "afterFirst": "早上",
+      "afterTop3": [
+        {
+          "word": "早上",
+          "reading": "zao shang",
+          "n": 8,
+          "correction": false
+        },
+        {
+          "word": "招商",
+          "reading": "zhao shang",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "到上",
+          "reading": "dao shang",
+          "n": 8,
+          "correction": true
+        }
+      ]
+    },
+    {
+      "input": "zaoshng",
+      "target": "早上",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 8,
+      "beforeRank": 4,
+      "afterRank": 2,
+      "beforeFirst": "早上能够",
+      "afterFirst": "早上能够",
+      "afterTop3": [
+        {
+          "word": "早上能够",
+          "reading": "zao shang neng gou",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "早上",
+          "reading": "zao shang",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "遭受能够",
+          "reading": "zao shou neng gou",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "zaoshng",
+      "target": "早上",
+      "kind": "missing",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 5,
+      "afterRank": 2,
+      "beforeFirst": "早上能够",
+      "afterFirst": "早上能够",
+      "afterTop3": [
+        {
+          "word": "早上能够",
+          "reading": "zao shang neng gou",
+          "n": 7,
+          "correction": false
+        },
+        {
+          "word": "早上",
+          "reading": "zao shang",
+          "n": 7,
+          "correction": true
+        },
+        {
+          "word": "遭受能够",
+          "reading": "zao shou neng gou",
+          "n": 7,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "zaoshagn",
+      "target": "早上",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 2,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "早上",
+      "afterFirst": "早上",
+      "afterTop3": [
+        {
+          "word": "早上",
+          "reading": "zao shang",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "早",
+          "reading": "zao",
+          "n": 3,
+          "correction": false
+        },
+        {
+          "word": "遭",
+          "reading": "zao",
+          "n": 3,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "zaoshagn",
+      "target": "早上",
+      "kind": "swap",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "早上",
+      "afterFirst": "早上",
+      "afterTop3": [
+        {
+          "word": "早上",
+          "reading": "zao shang",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "到上",
+          "reading": "dao shang",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "早",
+          "reading": "zao",
+          "n": 3,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "zaoshqng",
+      "target": "早上",
+      "kind": "near",
+      "split": "validation",
+      "mask": 1,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "早上",
+      "afterFirst": "早上",
+      "afterTop3": [
+        {
+          "word": "早上",
+          "reading": "zao shang",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "早上却能够",
+          "reading": "zao shang que neng gou",
+          "n": 8,
+          "correction": false
+        },
+        {
+          "word": "早上去那个",
+          "reading": "zao shang qu na ge",
+          "n": 8,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "input": "zaoshqng",
+      "target": "早上",
+      "kind": "near",
+      "split": "validation",
+      "mask": 15,
+      "beforeRank": 1,
+      "afterRank": 1,
+      "beforeFirst": "早上",
+      "afterFirst": "早上",
+      "afterTop3": [
+        {
+          "word": "早上",
+          "reading": "zao shang",
+          "n": 8,
+          "correction": true
+        },
+        {
+          "word": "早上却能够",
+          "reading": "zao shang que neng gou",
+          "n": 8,
+          "correction": false
+        },
+        {
+          "word": "早上去那个",
+          "reading": "zao shang qu na ge",
+          "n": 8,
+          "correction": false
+        }
+      ]
+    }
+  ],
+  "emulator": {
+    "serial": "emulator-5554",
+    "version": "4.2.21",
+    "apkSha256": "eeea3d8adefddee51c444f8eac582efb616ed9a8aa210d5a7cb870ce96c8b95d",
+    "testApkSha256": "cfdb24f4564a87942c24a9b73d760c5bf9de63dbe9e714f3e7de140eabc317a0",
+    "runs": [
+      {
+        "name": "validation",
+        "kind": "corpus",
+        "passed": true,
+        "cases": 71,
+        "failures": 0,
+        "reviews": 6,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "firstBatchP50Ms": 12,
+        "firstBatchP95Ms": 35,
+        "totalP95Ms": 63
+      },
+      {
+        "name": "correction-matrix",
+        "kind": "regression",
+        "passed": true,
+        "cases": 216,
+        "failures": 0,
+        "reviews": 0,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "firstBatchP50Ms": 7,
+        "firstBatchP95Ms": 41,
+        "totalP95Ms": 134
+      },
+      {
+        "name": "fuzzy-switches",
+        "kind": "regression",
+        "passed": true,
+        "cases": 144,
+        "failures": 0,
+        "reviews": 5,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "firstBatchP50Ms": 2,
+        "firstBatchP95Ms": 11,
+        "totalP95Ms": 16
+      },
+      {
+        "name": "fast-spelling-ui",
+        "kind": "regression",
+        "passed": true,
+        "cases": 19,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "fast-sequence",
+        "kind": "regression",
+        "passed": true,
+        "cases": 40,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 0,
+        "motionCases": 8,
+        "controls": 3,
+        "zeroGapNaturalCases": 8,
+        "zeroGapNaturalFailures": 0
+      },
+      {
+        "name": "fast-typing-warm",
+        "kind": "regression",
+        "passed": true,
+        "cases": 7,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "nativeBatchCalls": 29,
+        "nativeBatchEnabled": true,
+        "candidateDrawStartP50Ms": 46,
+        "candidateDrawStartP95Ms": 84,
+        "firstCandidateDrawStartP50Ms": 46,
+        "firstCandidateDrawStartP95Ms": 84
+      }
+    ],
+    "directory": "build/pinyin41/2026-12-07/215506-9a3975"
+  },
+  "phone": {
+    "serial": "77079774",
+    "version": "4.2.21",
+    "apkSha256": "1a17d996aad4aaec5487b918cd097963340be5a76d1ed822d95eca39eb026aaf",
+    "testApkSha256": "cfdb24f4564a87942c24a9b73d760c5bf9de63dbe9e714f3e7de140eabc317a0",
+    "runs": [
+      {
+        "name": "validation",
+        "kind": "corpus",
+        "passed": true,
+        "cases": 71,
+        "failures": 0,
+        "reviews": 6,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "firstBatchP50Ms": 10,
+        "firstBatchP95Ms": 33,
+        "totalP95Ms": 42
+      },
+      {
+        "name": "fast-spelling-ui",
+        "kind": "regression",
+        "passed": true,
+        "cases": 19,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "fast-sequence",
+        "kind": "regression",
+        "passed": true,
+        "cases": 40,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "failures": 0,
+        "motionCases": 8,
+        "controls": 3,
+        "zeroGapNaturalCases": 8,
+        "zeroGapNaturalFailures": 0
+      },
+      {
+        "name": "phone-fast-typing-warm",
+        "kind": "regression",
+        "passed": true,
+        "cases": 7,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "nativeBatchCalls": 68,
+        "nativeBatchEnabled": true,
+        "candidateDrawStartP50Ms": 192,
+        "candidateDrawStartP95Ms": 316,
+        "firstCandidateDrawStartP50Ms": 28,
+        "firstCandidateDrawStartP95Ms": 45
+      },
+      {
+        "name": "startup-commit",
+        "kind": "regression",
+        "passed": true,
+        "cases": 3,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "abbreviation-selection",
+        "kind": "regression",
+        "passed": true,
+        "cases": 4,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      }
+    ],
+    "directory": "build/pinyin41/2026-12-07/215652-527edc",
+    "checkpoint": {
+      "capture": {
+        "runToken": "c3bc7fbe126a48dd9033533aeedc05df",
+        "action": "capture",
+        "appVersion": "4.2.20",
+        "settings": {
+          "learn": true,
+          "v3_stats_enabled": true,
+          "assoc": false,
+          "zh": true,
+          "abbr": true,
+          "float_mode": false,
+          "vault_fill": true,
+          "layout": "26",
+          "v3_pinyin_position": 0
+        },
+        "dataHashes": {
+          "user_lexicon.txt": "16d7d014b8498c5b88aadb5405cc3e021e934ae5a1bf44c9b5e5f3f976df0a77",
+          "typing-stats.json": "0ec00937ebf82e647ce4ce776278948dfdb2b08062377c2e8fd0873810c43f6d"
+        },
+        "snapshotStored": true,
+        "complete": true,
+        "passed": true
+      },
+      "restore": {
+        "runToken": "c3bc7fbe126a48dd9033533aeedc05df",
+        "action": "restore",
+        "appVersion": "4.2.21",
+        "settingsBeforeRestore": {
+          "learn": true,
+          "v3_stats_enabled": true,
+          "assoc": false,
+          "zh": true,
+          "abbr": true,
+          "float_mode": false,
+          "vault_fill": true,
+          "layout": "26",
+          "v3_pinyin_position": 0
+        },
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "statsDataPreserved": true,
+        "dataHashesBefore": {
+          "user_lexicon.txt": "16d7d014b8498c5b88aadb5405cc3e021e934ae5a1bf44c9b5e5f3f976df0a77",
+          "typing-stats.json": "0ec00937ebf82e647ce4ce776278948dfdb2b08062377c2e8fd0873810c43f6d"
+        },
+        "dataHashesAfter": {
+          "user_lexicon.txt": "16d7d014b8498c5b88aadb5405cc3e021e934ae5a1bf44c9b5e5f3f976df0a77",
+          "typing-stats.json": "0ec00937ebf82e647ce4ce776278948dfdb2b08062377c2e8fd0873810c43f6d"
+        },
+        "settingsAfter": {
+          "learn": true,
+          "v3_stats_enabled": true,
+          "assoc": false,
+          "zh": true,
+          "abbr": true,
+          "float_mode": false,
+          "vault_fill": true,
+          "layout": "26",
+          "v3_pinyin_position": 0
+        },
+        "complete": true,
+        "passed": true
+      },
+      "restored": true
+    }
+  },
+  "phoneDefaultSwitches": {
+    "serial": "77079774",
+    "version": "4.2.21",
+    "apkSha256": "1a17d996aad4aaec5487b918cd097963340be5a76d1ed822d95eca39eb026aaf",
+    "testApkSha256": "a70d5f62c041a7f99f8e908dfd0f1e8d1b738d8b235208db3d8ca288901dd2e5",
+    "runs": [
+      {
+        "name": "fast-spelling-ui",
+        "kind": "regression",
+        "passed": true,
+        "cases": 19,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      }
+    ],
+    "directory": "build/pinyin41/2026-12-07/215832-437570",
+    "checkpoint": {
+      "capture": {
+        "runToken": "1880c45f8e884768a037513af0f9c6a4",
+        "action": "capture",
+        "appVersion": "4.2.21",
+        "settings": {
+          "learn": true,
+          "v3_stats_enabled": true,
+          "assoc": false,
+          "zh": true,
+          "abbr": true,
+          "float_mode": false,
+          "vault_fill": true,
+          "layout": "26",
+          "v3_pinyin_position": 0
+        },
+        "dataHashes": {
+          "user_lexicon.txt": "16d7d014b8498c5b88aadb5405cc3e021e934ae5a1bf44c9b5e5f3f976df0a77",
+          "typing-stats.json": "0ec00937ebf82e647ce4ce776278948dfdb2b08062377c2e8fd0873810c43f6d"
+        },
+        "snapshotStored": true,
+        "complete": true,
+        "passed": true
+      },
+      "restore": {
+        "runToken": "1880c45f8e884768a037513af0f9c6a4",
+        "action": "restore",
+        "appVersion": "4.2.21",
+        "settingsBeforeRestore": {
+          "learn": true,
+          "v3_stats_enabled": true,
+          "assoc": false,
+          "zh": true,
+          "abbr": true,
+          "float_mode": false,
+          "vault_fill": true,
+          "layout": "26",
+          "v3_pinyin_position": 0
+        },
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "statsDataPreserved": true,
+        "dataHashesBefore": {
+          "user_lexicon.txt": "16d7d014b8498c5b88aadb5405cc3e021e934ae5a1bf44c9b5e5f3f976df0a77",
+          "typing-stats.json": "0ec00937ebf82e647ce4ce776278948dfdb2b08062377c2e8fd0873810c43f6d"
+        },
+        "dataHashesAfter": {
+          "user_lexicon.txt": "16d7d014b8498c5b88aadb5405cc3e021e934ae5a1bf44c9b5e5f3f976df0a77",
+          "typing-stats.json": "0ec00937ebf82e647ce4ce776278948dfdb2b08062377c2e8fd0873810c43f6d"
+        },
+        "settingsAfter": {
+          "learn": true,
+          "v3_stats_enabled": true,
+          "assoc": false,
+          "zh": true,
+          "abbr": true,
+          "float_mode": false,
+          "vault_fill": true,
+          "layout": "26",
+          "v3_pinyin_position": 0
+        },
+        "complete": true,
+        "passed": true
+      },
+      "restored": true
+    },
+    "selections": [
+      {
+        "input": "shijan",
+        "target": "时间",
+        "strategy": "tap-alternative",
+        "mask": 11,
+        "targetRank": 1,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      },
+      {
+        "input": "xiexe",
+        "target": "谢谢",
+        "strategy": "tap-alternative",
+        "mask": 11,
+        "targetRank": 5,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      },
+      {
+        "input": "bainji",
+        "target": "编辑",
+        "strategy": "tap-alternative",
+        "mask": 3,
+        "targetRank": 1,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      },
+      {
+        "input": "cehsi",
+        "target": "测试",
+        "strategy": "tap-alternative",
+        "mask": 3,
+        "targetRank": 2,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      },
+      {
+        "input": "pengyiu",
+        "target": "朋友",
+        "strategy": "tap-alternative",
+        "mask": 3,
+        "targetRank": 1,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      },
+      {
+        "input": "kuaule",
+        "target": "快乐",
+        "strategy": "tap-alternative",
+        "mask": 3,
+        "targetRank": 3,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      },
+      {
+        "input": "zhongwn",
+        "target": "中文",
+        "strategy": "tap-alternative",
+        "mask": 11,
+        "targetRank": 2,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      },
+      {
+        "input": "xianzia",
+        "target": "现在",
+        "strategy": "tap-alternative",
+        "mask": 3,
+        "targetRank": 1,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      },
+      {
+        "input": "jianpqn",
+        "target": "键盘",
+        "strategy": "tap-alternative",
+        "mask": 3,
+        "targetRank": 1,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      }
+    ]
+  },
+  "installedVerification": {
+    "serial": "77079774",
+    "version": "4.2.21",
+    "versionCode": 105,
+    "installedBaseSha256": "1a17d996aad4aaec5487b918cd097963340be5a76d1ed822d95eca39eb026aaf",
+    "expectedSha256": "1a17d996aad4aaec5487b918cd097963340be5a76d1ed822d95eca39eb026aaf",
+    "defaultIme": "com.kongye.keyboard/.KongyeIME",
+    "independentFixtureClosed": true
+  }
+}

@@ -183,6 +183,11 @@ object SpellingAssist {
     fun allows(raw:String,reading:String):Boolean {
         if(matchesTypedReading(raw,reading))return true
         if(correctionFlags==15)return true
+        // A swap may cross the parser's provisional boundary (zi'a -> zai).
+        // Validate the complete spelling before aligning individual syllables.
+        val input=plain(raw);val target=plain(reading)
+        if(permittedDistance(input,target)==1)return true
+        if(StrictEdits(input,correctionFlags).doubleRepair(target))return true
         val groups=align(raw,reading) ?: return false
         return groups.all {group->
             val a=group.typed;val b=group.expected
@@ -202,9 +207,22 @@ object SpellingAssist {
         return dp.last()
     }
 
-    /** One edit only; native dictionaries still decide the words and ranking. */
+    /** Bounded alternatives; native dictionaries still decide the words and ranking. */
     fun repairs(raw:String,current:()->Boolean={true}):List<String> {
         if(correctionFlags==0 || raw.length !in 3..32 || raw.any {it !in 'a'..'z'})return emptyList()
+        if(!current())throw java.util.concurrent.CancellationException()
+        val key=RepairKey(raw,correctionFlags,Lexicon.spellingRevision)
+        synchronized(repairCache){repairCache[key]?.let{return it}}
+        val result=buildRepairs(raw,current)
+        if(!current())throw java.util.concurrent.CancellationException()
+        if(key.flags==correctionFlags&&key.revision==Lexicon.spellingRevision)synchronized(repairCache){repairCache[key]=result}
+        return result
+    }
+    private data class RepairKey(val raw:String,val flags:Int,val revision:Int)
+    private val repairCache=object:LinkedHashMap<RepairKey,List<String>>(8,.75f,true){
+        override fun removeEldestEntry(eldest:MutableMap.MutableEntry<RepairKey,List<String>>?)=size>4
+    }
+    private fun buildRepairs(raw:String,current:()->Boolean):List<String> {
         val syllables=Lexicon.pinyinSyllables().toHashSet()
         fun score(word:String):Int {
             val dp=IntArray(word.length+1){10000};dp[0]=0
@@ -232,10 +250,107 @@ object SpellingAssist {
         if(correctionFlags and 4!=0)for(i in raw.indices)variants.add(raw.removeRange(i,i+1))
         if(correctionFlags and 8!=0)for(i in 0..raw.length)for(c in 'a'..'z')variants.add(raw.substring(0,i)+c+raw.substring(i))
         if(correctionFlags and 2!=0)variants.addAll(transpositions(raw))
-        return variants.asSequence().filter {it!=raw}.map {
+        val single=variants.asSequence().filter {it!=raw}.map {
             if(!current())throw java.util.concurrent.CancellationException()
             it to score(it)
-        }.filter {it.second<10000}.sortedBy {it.second}.take(12).map {it.first}.toList()
+        }.filter {it.second<10000}
+            .sortedWith(compareByDescending<Pair<String,Int>> {Lexicon.spellingFrequency(it.first)}.thenBy {it.second})
+            .take(12).map {it.first}.toList()
+        if(raw.length !in 4..16 || Lexicon.spellingFrequency(raw)>0)return single
+        val matcher=StrictEdits(raw,correctionFlags)
+        val compound=Lexicon.compoundSpellings(raw.length).filter {spelling->
+            if(!current())throw java.util.concurrent.CancellationException()
+            matcher.doubleRepair(spelling)
+        }.sortedByDescending {Lexicon.spellingFrequency(it)}.take(3).toList()
+        // Preserve supported one-edit alternatives before adding a few two-edit
+        // words. The native query budget stays at twelve, even for mixed errors.
+        return (single.filter {Lexicon.spellingFrequency(it)>0}+compound+single).distinct().take(12)
+    }
+
+    /** Banded restricted Damerau distance, reusing three small rows per lookup.
+     * Unsupported operations have cost three and cannot enter a two-edit repair. */
+    private class StrictEdits(private val input:String,private val flags:Int) {
+        private val rows=Array(3){IntArray(input.length+4)}
+        fun doubleRepair(target:String)=distance(target)==2&&!oneEditApart(target)
+        // A disabled substitution/swap must not reappear disguised as two
+        // allowed operations (for example delete+insert with near-key off).
+        private fun oneEditApart(target:String):Boolean {
+            if(input.length==target.length) {
+                var first=-1;var last=-1;var count=0
+                for(j in input.indices)if(input[j]!=target[j]) {
+                    if(first<0)first=j
+                    last=j;count++;if(count>2)return false
+                }
+                return count<=1||last==first+1&&input[first]==target[last]&&input[last]==target[first]
+            }
+            if(abs(input.length-target.length)!=1)return false
+            val longer=if(input.length>target.length)input else target
+            val shorter=if(input.length>target.length)target else input
+            var a=0;var b=0;var skipped=false
+            while(a<longer.length&&b<shorter.length) {
+                if(longer[a]==shorter[b]){a++;b++}
+                else {if(skipped)return false;skipped=true;a++}
+            }
+            return true
+        }
+        fun distance(target:String):Int {
+            val distance=bandedDistance(target)
+            if(distance<=2||flags and 2==0)return distance
+            // Missing a letter between swapped letters is a real two-operation
+            // typo, but restricted Damerau/OSA counts it as three. Verify the
+            // skipped-letter + adjacent-swap path without enumerating strings.
+            if(target.length==input.length+1&&flags and 8!=0&&swappedAfterSkipping(target,input))return 2
+            if(input.length==target.length+1&&flags and 4!=0&&swappedAfterSkipping(input,target))return 2
+            return 3
+        }
+        private fun swappedAfterSkipping(longer:String,shorter:String):Boolean {
+            for(skip in longer.indices) {
+                var first=-1;var last=-1;var count=0
+                for(j in shorter.indices)if(shorter[j]!=longer[j+if(j>=skip)1 else 0]) {
+                    if(first<0)first=j
+                    last=j;count++;if(count>2)break
+                }
+                if(count==2&&last==first+1&&
+                    shorter[first]==longer[last+if(last>=skip)1 else 0]&&
+                    shorter[last]==longer[first+if(first>=skip)1 else 0])return true
+            }
+            return false
+        }
+        private fun bandedDistance(target:String):Int {
+            if(abs(input.length-target.length)>2||target.length>=rows[0].size)return 3
+            rows.forEach {it.fill(3)}
+            var older=rows[0];var previous=rows[1];var next=rows[2]
+            previous[0]=0
+            if(flags and 8!=0)for(j in 1..minOf(2,target.length))previous[j]=j
+            var previousMin=0
+            for(i in 1..input.length) {
+                next.fill(3);next[0]=if(flags and 4!=0)minOf(i,3)else 3
+                var lowest=next[0]
+                for(j in maxOf(1,i-2)..minOf(target.length,i+2)) {
+                    val a=input[i-1];val b=target[j-1]
+                    val substitution=if(a==b)0 else if(flags and 1!=0&&neighbors(a,b))1 else 3
+                    var value=previous[j-1]+substitution
+                    if(flags and 4!=0)value=minOf(value,previous[j]+1)
+                    if(flags and 8!=0)value=minOf(value,next[j-1]+1)
+                    if(flags and 2!=0&&i>1&&j>1&&a==target[j-2]&&input[i-2]==b)value=minOf(value,older[j-2]+1)
+                    next[j]=minOf(3,value);lowest=minOf(lowest,next[j])
+                }
+                // A pending transposition can recover from one blocked row.
+                if(lowest>2&&previousMin>2)return 3
+                previousMin=lowest
+                val spare=older;older=previous;previous=next;next=spare
+            }
+            return previous[target.length]
+        }
+        private fun neighbors(a:Char,b:Char):Boolean {
+            val p=keyPositions[a] ?: return false;val q=keyPositions[b] ?: return false
+            return abs(p.first-q.first)<=1.25f&&abs(p.second-q.second)<=1
+        }
+    }
+    private val keyPositions=buildMap<Char,Pair<Float,Int>> {
+        listOf("qwertyuiop","asdfghjkl","zxcvbnm").forEachIndexed{row,keys->
+            keys.forEachIndexed{x,c->put(c,(x+when(row){1->.5f;2->1.5f;else->0f})to row)}
+        }
     }
 
     private fun fuzzyEquivalent(input:String,target:String):Boolean {

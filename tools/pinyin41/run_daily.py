@@ -34,6 +34,7 @@ EXTRA_MODES.add('engine-startup')
 EXTRA_MODES.add('candidate-latency')
 EXTRA_MODES.add('parallel-sentence')
 EXTRA_MODES.add('repair-order')
+EXTRA_MODES.add('repair-reuse')
 EXTRA_MODES.add('handwriting-rotation')
 EXTRA_MODES.add('handwriting-resize')
 EXTRA_MODES.add('native-prefix')
@@ -42,17 +43,28 @@ EXTRA_MODES.add('sms-priority')
 EXTRA_MODES.add('bundled-batch')
 EXTRA_MODES.update({'startup-readiness','startup-fallback'})
 EXTRA_MODES.add('abbreviation-selection')
+EXTRA_MODES.add('fast-spelling-ui')
+EXTRA_MODES.add('phonetic-prefix')
+EXTRA_MODES.add('fast-sequence')
+EXTRA_MODES.add('composition-boundaries')
+EXTRA_MODES.add('composition-lifecycle')
+EXTRA_MODES.add('composition-restart')
 EXTRA_MODES.add('phone-smoke-landscape')
 EXTRA_MODES.update({'phone-edit','phone-edit-landscape'})
 PHONE_SAFE = {'pinyin-adversarial', 'pinyin-400', 'correction-switches', 'layout-400','floating-edit','landscape-editor','note-delete'}
 PHONE_SAFE.add('handwriting-resize')
 PHONE_UI = {'phone-smoke','phone-smoke-landscape','phone-fast-typing','phone-fast-typing-warm','phone-edit','phone-edit-landscape'}
 PHONE_UI.add('abbreviation-selection')
+PHONE_UI.add('fast-spelling-ui')
+PHONE_UI.add('phonetic-prefix')
+PHONE_UI.add('fast-sequence')
+PHONE_UI.add('composition-restart')
 PHONE_UI.add('startup-commit')
 PHONE_UI.add('sms-priority')
 PHONE_UI.add('bundled-batch')
 PHONE_UI.add('parallel-sentence')
 PHONE_UI.add('repair-order')
+PHONE_UI.add('repair-reuse')
 PHONE_UI.add('candidate-latency')
 PHONE_UI.add('handwriting-rotation')
 
@@ -86,9 +98,11 @@ def main():
     p.add_argument('--modes', nargs='*', choices=sorted(EXTRA_MODES), default=['pinyin-adversarial','pinyin-400'])
     p.add_argument('--build', action='store_true')
     p.add_argument('--install', action='store_true')
+    p.add_argument('--phone-checkpoint',action='store_true',help='Durably checkpoint current phone settings before APK installation and restore after the run')
     p.add_argument('--phone-ui',action='store_true',help='Use only after explicit user authorization; enables confined phone UI tests')
     p.add_argument('--require-native-batch',action='store_true',help='Require real batch hits in fast-typing profiles')
     args = p.parse_args()
+    if args.phone_checkpoint and (not args.phone_ui or not args.install or args.serial.startswith('emulator-')):p.error('--phone-checkpoint requires --phone-ui --install and a physical device')
     if not args.splits and not args.modes: p.error('Select at least one corpus or regression mode')
     check_corpora()
     base = ROOT/'build/pinyin41'
@@ -105,6 +119,17 @@ def main():
             (folder/'summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
         save()
         print('Report directory: '+str(folder), flush=True)
+        checkpoint_token=uuid.uuid4().hex
+        checkpoint_started=False
+        def checkpoint(action):
+            mode='phone-checkpoint-'+action
+            code,output=execute([ADB,'-s',args.serial,'shell','am','instrument','-w','-e','mode',mode,'-e','runToken',checkpoint_token,'-e','phoneUiAuthorized','true',RUNNER],folder/(mode+'.log'))
+            target=folder/(mode+'.json')
+            pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/phone-checkpoint/{action}.json',target],folder/('pull-'+mode+'.log'))
+            data=json.loads(target.read_text('utf8')) if pulled==0 and target.exists() else {}
+            if not(success(code,output) and data.get('runToken')==checkpoint_token and data.get('complete') is True and data.get('passed') is True):
+                raise RuntimeError(mode+' failed; no preservation claim made')
+            return data
         try:
             if args.build:
                 signing = '"-Pandroid.injected.signing.store.file=C:\\Users\\Koletis\\.android\\debug.keystore" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android'
@@ -135,8 +160,14 @@ def main():
             test_apk = ROOT/'app/build/outputs/apk/androidTest/release/app-release-androidTest.apk'
             summary['apkSha256']=digest(apk)
             summary['testApkSha256']=digest(test_apk)
+            if args.phone_checkpoint:
+                code,output=execute([ADB,'-s',args.serial,'install','-r',test_apk],folder/'install-tests-preflight.log')
+                if code or 'Success' not in output:raise RuntimeError('Checkpoint test APK installation failed')
+                checkpoint_started=True
+                summary['phoneCheckpoint']={'capture':checkpoint('capture')}
+                save()
             if args.install:
-                for name,path in [('app',apk),('tests',test_apk)]:
+                for name,path in ([('app',apk)] if args.phone_checkpoint else [('app',apk),('tests',test_apk)]):
                     code,text=execute([ADB,'-s',args.serial,'install','-r',path],folder/f'install-{name}.log')
                     if code or 'Success' not in text: raise RuntimeError('Install failed: '+name)
             for split in args.splits:
@@ -172,7 +203,7 @@ def main():
                     summary['runs'].append({'name':mode,'kind':'regression','status':'SKIPPED','reason':'Requires dedicated emulator for learning/UI interaction'})
                     print('Skipped dedicated-emulator mode '+mode,flush=True);save();continue
                 print('Running '+mode,flush=True)
-                if mode in {'abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order'}:
+                if mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse'}:
                     # The preceding instrumentation can leave its test editor
                     # focused. Close only that fixture before starting a fresh
                     # instrumentation process, so old focus callbacks cannot
@@ -208,7 +239,7 @@ def main():
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
                         if not fresh:record['error']='Stale or incomplete phone smoke report'
                     else:record.update(passed=False,error='No phone UI report')
-                if mode in {'abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','bundled-batch'}:
+                if mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','repair-reuse','bundled-batch'}:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():
@@ -216,9 +247,30 @@ def main():
                         fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
                         record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'])
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
-                        if mode in {'parallel-sentence','repair-order'}:record['reviews']=len(data.get('reviews',[]))
-                        if not fresh:record['error']='Stale or incomplete abbreviation-selection report'
-                    else:record.update(passed=False,error='No abbreviation-selection report')
+                        if mode in {'parallel-sentence','repair-order','repair-reuse'}:record['reviews']=len(data.get('reviews',[]))
+                        if mode in {'composition-boundaries','composition-lifecycle','composition-restart'}:record['failures']=data.get('failures')
+                        if mode=='composition-lifecycle':
+                            record['diagnosticComplete']=data.get('diagnosticComplete')
+                            host_reports=[]
+                            for case in data['cases']:
+                                if case['kind'] not in {'request-focus','touch-focus','restart'}:raise RuntimeError('Unexpected lifecycle host case')
+                                filename='composition-lifecycle-host-'+case['kind']+'.json'
+                                host_target=folder/filename
+                                result,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}.test/files/{filename}',host_target],folder/('pull-'+filename+'.log'))
+                                host_fresh=False
+                                if result==0 and host_target.exists():
+                                    host_data=json.loads(host_target.read_text('utf8'))
+                                    host_fresh=host_data.get('runToken')==token and host_data.get('complete') is True and bool(host_data.get('events'))
+                                host_reports.append({'case':case['kind'],'fresh':host_fresh,'file':filename})
+                            record['hostReports']=host_reports
+                            record['diagnosticComplete'] &= len(host_reports)==3 and all(h['fresh'] for h in host_reports)
+                            record['passed'] &= record['diagnosticComplete']
+                        if mode=='fast-sequence':
+                            record.update(failures=data.get('failures'),motionCases=len(data.get('motionCases',[])),controls=len(data.get('controls',[])))
+                            natural=[c for c in data['cases'] if not c['controlledLateCallback'] and c['gapMs']==0]
+                            record.update(zeroGapNaturalCases=len(natural),zeroGapNaturalFailures=sum(not c['passed'] for c in natural))
+                        if not fresh:record['error']='Stale or incomplete '+mode+' report'
+                    else:record.update(passed=False,error='No '+mode+' report')
                 if mode=='sms-priority':
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
@@ -270,6 +322,14 @@ def main():
         except Exception as error:
             summary.update(status=summary['status'] if summary['status']=='DEVICE_UNAVAILABLE' else 'ERROR',error=str(error))
         finally:
+            if checkpoint_started:
+                try:
+                    restored=checkpoint('restore')
+                    summary.setdefault('phoneCheckpoint',{})['restore']=restored
+                    summary['phoneCheckpoint']['restored']=True
+                except Exception as error:
+                    summary.setdefault('phoneCheckpoint',{}).update(restored=False,error=str(error))
+                    summary['status']='FAILED'
             summary['finished']=datetime.now(TZ).isoformat();save()
             lines=[f"# 空叶键盘每日测试 · {now:%Y-%m-%d}","",f"版本：{summary.get('version','未确认')}；设备：{summary.get('model',args.serial)}；状态：{summary['status']}","",
                    "首批回调和完整查询耗时是引擎指标，不是按键到屏幕显示的端到端延迟。","",

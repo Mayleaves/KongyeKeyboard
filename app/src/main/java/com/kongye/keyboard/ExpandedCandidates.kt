@@ -4,8 +4,10 @@ import android.content.Context
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.TextPaint
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.StyleSpan
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -140,6 +142,45 @@ class ExpandedCandidates(
         }
         super.onMeasure(widthMeasureSpec,heightMeasureSpec)
     }
+    private inner class FitTextView(context: Context) : TextView(context) {
+        private val maxPx = 14f * d
+        private val minPx = 8.5f * d
+        init {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setHorizontallyScrolling(false)
+            includeFontPadding = false
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, maxPx)
+            val pad = (4 * d).toInt()
+            setPadding(pad, 0, pad, 0)
+        }
+        private fun fit(totalWidth: Int) {
+            val avail = totalWidth - paddingLeft - paddingRight
+            val label = text?.toString().orEmpty()
+            if (avail <= 0 || label.isEmpty()) return
+            val measurePaint = TextPaint(paint).apply { textSize = maxPx }
+            val widthPx = measurePaint.measureText(label)
+            var size = if (widthPx > avail) (maxPx * (avail / widthPx) * 0.98f).coerceAtLeast(minPx) else maxPx
+            measurePaint.textSize = size
+            val fittedWidth = measurePaint.measureText(label)
+            if (size > minPx && fittedWidth > avail) {
+                size = (size * (avail / fittedWidth)).coerceAtLeast(minPx)
+            }
+            if (kotlin.math.abs(textSize - size) > 0.25f) {
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+            }
+        }
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val w = MeasureSpec.getSize(widthMeasureSpec)
+            if (w > 0) fit(w)
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            if (w != oldw && w > 0) fit(w)
+        }
+    }
+
     private fun updatePinyin(sounds:List<String>) {
         val visibility=if(sounds.isEmpty())View.GONE else View.VISIBLE
         pinyinStrip.visibility=visibility
@@ -147,11 +188,9 @@ class ExpandedCandidates(
         if(sounds!=pinyinOptions) {
             pinyinOptions=sounds
             pinyinButtons.removeAllViews()
-            for(sound in sounds) pinyinButtons.addView(TextView(context).apply {
+            for(sound in sounds) pinyinButtons.addView(FitTextView(context).apply {
                 val shown=if(style==Style.PINYIN)HanReadings.display(sound)else sound
-                text=shown;gravity=Gravity.CENTER;setSingleLine()
-                setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP)
-                setPadding((3*d).toInt(),0,(3*d).toInt(),0)
+                text=shown
                 contentDescription=if(style==Style.ENGLISH)"输入 $sound" else "选择拼音 $shown"
                 setOnClickListener {
                     if(style==Style.ENGLISH)onLiteral(sound)

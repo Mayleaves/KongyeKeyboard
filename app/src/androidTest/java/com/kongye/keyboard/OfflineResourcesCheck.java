@@ -52,7 +52,17 @@ public final class OfflineResourcesCheck extends Instrumentation {
     @Override public void onStart() {
         JSONObject result = new JSONObject();
         try {
+            if(mode.startsWith("phone-checkpoint-")){DeviceStateCheckpoint.run(this,corpusRunToken,mode.substring("phone-checkpoint-".length()),phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             Context ctx = getTargetContext();
+            if ("composition-restart".equals(mode)) {RestartCompositionRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("composition-lifecycle".equals(mode)) {CompositionLifecycleProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("composition-boundaries".equals(mode)) {CompositionBoundaryRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("fast-sequence".equals(mode)) {FastSequenceRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("fast-spelling-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("fast-spelling-probe".equals(mode)) {FastSpellingProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("slip-coverage-probe".equals(mode)) {SlipCoverageProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("compound-slip-probe".equals(mode)) {CompoundSlipProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("phonetic-prefix".equals(mode)) {PhoneticPrefixRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("pinyin-live-400".equals(mode)) {LiveInteraction240Regression.INSTANCE.run(this,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("learning-400".equals(mode)) {FcitxRegression.INSTANCE.learning(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("lexicon-daily".equals(mode)) {LexiconDailyRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
@@ -114,6 +124,7 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("native-batch-ui-lab".equals(mode)) {NativeBatchLabRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("native-batch-matrix-lab".equals(mode)) {NativeBatchLabRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("bundled-batch".equals(mode)) {BundledBatchRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("repair-reuse".equals(mode)) {RepairReuseRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("repair-order".equals(mode)) {RepairOrderRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-rotation".equals(mode)) {HandwritingRotationRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-resize".equals(mode)) {HandwritingResizeRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}

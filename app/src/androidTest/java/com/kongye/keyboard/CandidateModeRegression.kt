@@ -129,11 +129,21 @@ object CandidateModeRegression {
             check((indices.get(expanded) as List<*>)==(0..15).toList()) {"Expanded grid changed the original candidate order"}
             check((0 until picker.childCount).map {(picker.getChildAt(it) as TextView).text.toString()}==listOf("yi")) {"Unexpected All filter"}
             i.runOnMainSync {
-                val sounds=listOf("yi","ti","yo","yu","ge","le","shi","zhong","chong","chang")
-                expanded.submit(listOf("你","呢","尼","妮","腻","泥","妳","倪","逆","拟","伱","霓","匿","溺","昵","旎","坭","伲","铌","鲵")+(1..10).map {"候选$it"},
-                    spellings=listOf("bi","ji","mi","ni")+sounds+List(16) {"ni"})
+                val sounds=listOf("shu","shuang","su","shuo","chuang","zhuang","yi","ti","yo","yu","ge","le","shi","zhong","chong","chang")
+                expanded.submit(listOf("输","爽","苏","书","创","装","你","呢","尼","妮","腻","泥","妳","倪","逆","拟","伱","霓","匿","溺")+(1..10).map {"候选$it"},
+                    spellings=sounds+List(14) {"shu"})
             }
             i.waitForIdleSync()
+            i.runOnMainSync {
+                for(idx in 0 until picker.childCount) {
+                    val option=picker.getChildAt(idx) as TextView
+                    val avail=option.width-option.paddingLeft-option.paddingRight
+                    val measured=option.paint.measureText(option.text.toString())
+                    check(avail>0 && measured<=avail+0.5f) {
+                        "Pinyin '${option.text}' clipped: measured=$measured avail=$avail size=${option.textSize}"
+                    }
+                }
+            }
             check(picker.height>strip.height)
             i.runOnMainSync {strip.isSmoothScrollingEnabled=false;strip.fullScroll(android.view.View.FOCUS_DOWN)}
             i.waitForIdleSync();check(strip.scrollY>0) {"Pronunciation column cannot scroll vertically"}
