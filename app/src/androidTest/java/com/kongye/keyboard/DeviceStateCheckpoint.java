@@ -20,7 +20,7 @@ import org.json.JSONObject;
  * Full preferences remain in app-private storage; receipts expose safe settings and file hashes only. */
 public final class DeviceStateCheckpoint {
     private static final String[] FILES={"user_lexicon.txt","typing-stats.json"};
-    private static final String[] KEYS={"learn","v3_stats_enabled","assoc","zh","abbr","float_mode","vault_fill","layout","v3_pinyin_position"};
+    private static final String[] KEYS={"learn","v3_stats_enabled","assoc","zh","abbr","float_mode","vault_fill","layout","v3_pinyin_position","fuzzy","v3_fuzzy_enabled","v3_correction_enabled","v3_correct_near","v3_correct_swap","v3_correct_extra","v3_correct_missing"};
     private static String hash(File file)throws Exception {
         if(!file.exists())return "missing";
         MessageDigest md=MessageDigest.getInstance("SHA-256");

@@ -1,0 +1,4066 @@
+{
+  "version": "4.2.28",
+  "versionCode": 112,
+  "date": "2026-12-09",
+  "scope": "Owner-checked, two-second bridge for ordinary handwriting orientation reconstruction; final half/full geometry and exit controls. No pinyin or system-animation performance claim.",
+  "emulator": {
+    "directory": "build/pinyin41/2026-12-09/131340-e0aa31",
+    "summary": {
+      "started": "2026-12-09T13:13:40.626996+08:00",
+      "finished": "2026-12-09T13:16:53.873043+08:00",
+      "serial": "emulator-5554",
+      "status": "PASSED",
+      "phoneUiAuthorized": false,
+      "model": "sdk_gphone64_x86_64",
+      "abi": "x86_64",
+      "version": "4.2.28",
+      "apkSha256": "a58ac392ed573c14f8564c43489d7ccff44e3c8a689d23d929cbb2b0fb887065",
+      "testApkSha256": "0ff277df53d65371562e9a73fb1cd94f277651f68ecd50df2ea087c0951d182d",
+      "runs": [
+        {
+          "name": "handwriting-rotation",
+          "kind": "regression",
+          "passed": true,
+          "cases": 11,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "handwriting-resize",
+          "kind": "regression",
+          "passed": true,
+          "cases": 4,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "handwriting-touch",
+          "kind": "regression",
+          "passed": true
+        },
+        {
+          "name": "composition-restart",
+          "kind": "regression",
+          "passed": true,
+          "cases": 18,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "failures": 0
+        }
+      ]
+    },
+    "rotation": {
+      "runToken": "45db0001df69419c95bde2e9d5ed2516",
+      "complete": true,
+      "appVersion": "4.2.28",
+      "passed": true,
+      "error": "",
+      "cases": [
+        {
+          "stage": "initial-full-with-ink",
+          "fullScreen": true,
+          "width": 1080,
+          "height": 1890,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 1890,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 183856126,
+          "halfActionHeight": null,
+          "reservedTop": 1890,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "撤销笔画",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "重做笔画",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "空格",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "删除",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "回车",
+              "width": 136,
+              "height": 81
+            }
+          ]
+        },
+        {
+          "stage": "rotated-true",
+          "fullScreen": true,
+          "width": 2400,
+          "height": 582,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 582,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 183856126,
+          "halfActionHeight": null,
+          "reservedTop": 582,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 136,
+              "height": 69
+            },
+            {
+              "name": "撤销笔画",
+              "width": 136,
+              "height": 69
+            },
+            {
+              "name": "重做笔画",
+              "width": 136,
+              "height": 69
+            },
+            {
+              "name": "空格",
+              "width": 136,
+              "height": 69
+            },
+            {
+              "name": "删除",
+              "width": 136,
+              "height": 69
+            },
+            {
+              "name": "回车",
+              "width": 136,
+              "height": 69
+            }
+          ]
+        },
+        {
+          "stage": "rotated-false",
+          "fullScreen": true,
+          "width": 1080,
+          "height": 1890,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 1890,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 183856126,
+          "halfActionHeight": null,
+          "reservedTop": 1890,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "撤销笔画",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "重做笔画",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "空格",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "删除",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "回车",
+              "width": 136,
+              "height": 81
+            }
+          ]
+        },
+        {
+          "kind": "rotation-collapse",
+          "passed": true
+        },
+        {
+          "stage": "half-rotated-true",
+          "fullScreen": false,
+          "width": 2400,
+          "height": 440,
+          "x": 0,
+          "y": 402,
+          "strokeCount": 1,
+          "barTop": 312,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 183856126,
+          "halfActionHeight": 69.1,
+          "reservedTop": 312,
+          "controlCount": 0,
+          "buttons": []
+        },
+        {
+          "stage": "half-rotated-false",
+          "fullScreen": false,
+          "width": 1080,
+          "height": 504,
+          "x": 0,
+          "y": 1651,
+          "strokeCount": 1,
+          "barTop": 1548,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 183856126,
+          "halfActionHeight": 81.9,
+          "reservedTop": 1548,
+          "controlCount": 0,
+          "buttons": []
+        },
+        {
+          "kind": "full-controls-match-half-screen-actions",
+          "passed": true
+        },
+        {
+          "kind": "immediate-hide-cancels-rotation-bridge",
+          "passed": true
+        },
+        {
+          "kind": "different-field-does-not-restore-ink",
+          "passed": true
+        },
+        {
+          "kind": "explicit-hide-does-not-restore-handwriting",
+          "passed": true
+        },
+        {
+          "kind": "sensitive-field-does-not-restore-handwriting",
+          "passed": true
+        }
+      ],
+      "events": [
+        {
+          "event": "configuration-entry",
+          "data": [
+            2,
+            1
+          ],
+          "at": 1327804
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1327809
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1327812
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1327822
+        },
+        {
+          "event": "reset",
+          "data": [
+            2,
+            0
+          ],
+          "at": 1327822
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            1
+          ],
+          "at": 1327839
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1327904
+        },
+        {
+          "event": "reset",
+          "data": [
+            3,
+            0
+          ],
+          "at": 1327906
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 1327935
+        },
+        {
+          "event": "reset",
+          "data": [
+            4,
+            0
+          ],
+          "at": 1327935
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1327937
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1327937
+        },
+        {
+          "event": "reset",
+          "data": [
+            5,
+            0
+          ],
+          "at": 1327937
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 1327982
+        },
+        {
+          "event": "reset",
+          "data": [
+            6,
+            0
+          ],
+          "at": 1327984
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 1328015
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1328191
+        },
+        {
+          "event": "reset",
+          "data": [
+            7,
+            0
+          ],
+          "at": 1328193
+        },
+        {
+          "event": "selection",
+          "data": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            1
+          ],
+          "at": 1328657
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            1,
+            1
+          ],
+          "at": 1328945
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1328948
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1328952
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1328956
+        },
+        {
+          "event": "reset",
+          "data": [
+            8,
+            0
+          ],
+          "at": 1329043
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            1
+          ],
+          "at": 1329064
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1329148
+        },
+        {
+          "event": "reset",
+          "data": [
+            9,
+            0
+          ],
+          "at": 1329149
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 1329158
+        },
+        {
+          "event": "reset",
+          "data": [
+            10,
+            0
+          ],
+          "at": 1329159
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1329160
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1329160
+        },
+        {
+          "event": "reset",
+          "data": [
+            11,
+            0
+          ],
+          "at": 1329160
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 1329189
+        },
+        {
+          "event": "reset",
+          "data": [
+            12,
+            0
+          ],
+          "at": 1329192
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 1329202
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1329235
+        },
+        {
+          "event": "reset",
+          "data": [
+            13,
+            0
+          ],
+          "at": 1329236
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            2,
+            1
+          ],
+          "at": 1329881
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1329884
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1329888
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1329902
+        },
+        {
+          "event": "reset",
+          "data": [
+            14,
+            0
+          ],
+          "at": 1329902
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            0
+          ],
+          "at": 1330003
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1330092
+        },
+        {
+          "event": "reset",
+          "data": [
+            15,
+            0
+          ],
+          "at": 1330093
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 1330114
+        },
+        {
+          "event": "reset",
+          "data": [
+            16,
+            0
+          ],
+          "at": 1330114
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1330114
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1330114
+        },
+        {
+          "event": "reset",
+          "data": [
+            17,
+            0
+          ],
+          "at": 1330114
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            1,
+            1
+          ],
+          "at": 1330611
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1330618
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1330623
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1330634
+        },
+        {
+          "event": "reset",
+          "data": [
+            18,
+            0
+          ],
+          "at": 1330634
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            0
+          ],
+          "at": 1330747
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1330831
+        },
+        {
+          "event": "reset",
+          "data": [
+            19,
+            0
+          ],
+          "at": 1330833
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 1330844
+        },
+        {
+          "event": "reset",
+          "data": [
+            20,
+            0
+          ],
+          "at": 1330844
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1330845
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1330845
+        },
+        {
+          "event": "reset",
+          "data": [
+            21,
+            0
+          ],
+          "at": 1330845
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 1330883
+        },
+        {
+          "event": "reset",
+          "data": [
+            22,
+            0
+          ],
+          "at": 1330890
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 1330898
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1330899
+        },
+        {
+          "event": "reset",
+          "data": [
+            23,
+            0
+          ],
+          "at": 1330899
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 1331370
+        },
+        {
+          "event": "reset",
+          "data": [
+            24,
+            0
+          ],
+          "at": 1331374
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 1331380
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1331534
+        },
+        {
+          "event": "reset",
+          "data": [
+            25,
+            0
+          ],
+          "at": 1331534
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            2,
+            1
+          ],
+          "at": 1331848
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1331851
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1331853
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1331858
+        },
+        {
+          "event": "reset",
+          "data": [
+            26,
+            0
+          ],
+          "at": 1331858
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            0
+          ],
+          "at": 1331972
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1332049
+        },
+        {
+          "event": "reset",
+          "data": [
+            27,
+            0
+          ],
+          "at": 1332050
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 1332063
+        },
+        {
+          "event": "reset",
+          "data": [
+            28,
+            0
+          ],
+          "at": 1332063
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1332064
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1332065
+        },
+        {
+          "event": "reset",
+          "data": [
+            29,
+            0
+          ],
+          "at": 1332065
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1332387
+        },
+        {
+          "event": "reset",
+          "data": [
+            30,
+            0
+          ],
+          "at": 1332390
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 1332413
+        },
+        {
+          "event": "reset",
+          "data": [
+            31,
+            0
+          ],
+          "at": 1332413
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            301,
+            0
+          ],
+          "at": 1332416
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            301,
+            0
+          ],
+          "at": 1332416
+        },
+        {
+          "event": "reset",
+          "data": [
+            32,
+            0
+          ],
+          "at": 1332416
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 1332610
+        },
+        {
+          "event": "reset",
+          "data": [
+            33,
+            0
+          ],
+          "at": 1332611
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 1332612
+        },
+        {
+          "event": "reset",
+          "data": [
+            34,
+            0
+          ],
+          "at": 1332612
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1332615
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1332617
+        },
+        {
+          "event": "reset",
+          "data": [
+            35,
+            0
+          ],
+          "at": 1332617
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 1332925
+        },
+        {
+          "event": "reset",
+          "data": [
+            36,
+            0
+          ],
+          "at": 1332928
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 1332941
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 1333055
+        },
+        {
+          "event": "reset",
+          "data": [
+            37,
+            0
+          ],
+          "at": 1333071
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1333291
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1333291
+        },
+        {
+          "event": "reset",
+          "data": [
+            38,
+            0
+          ],
+          "at": 1333291
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1333339
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1333339
+        },
+        {
+          "event": "reset",
+          "data": [
+            39,
+            0
+          ],
+          "at": 1333340
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1333498
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1333499
+        },
+        {
+          "event": "reset",
+          "data": [
+            40,
+            0
+          ],
+          "at": 1333500
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1333516
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 1333516
+        },
+        {
+          "event": "reset",
+          "data": [
+            41,
+            0
+          ],
+          "at": 1333516
+        }
+      ],
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    "compositionRestart": {
+      "runToken": "d4ddbba320a244a9a59c10497de878ad",
+      "appVersion": "4.2.28",
+      "complete": true,
+      "physicalUiAuthorized": false,
+      "passed": true,
+      "error": "",
+      "cases": [
+        {
+          "position": 0,
+          "kind": "unchanged",
+          "rawBefore": "nihao",
+          "rawAfter": "nihao",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁你好",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "partial",
+          "rawBefore": "hao",
+          "rawAfter": "hao",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁你好",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "immediate",
+          "rawBefore": "jintian",
+          "rawAfter": "jintian",
+          "pendingAtRequest": true,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁今天",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "rewrite",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "新甲乙丙",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "move",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "recreate",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "cancel",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "options",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519043,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "unavailable",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "unchanged",
+          "rawBefore": "nihao",
+          "rawAfter": "nihao",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁你好",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "partial",
+          "rawBefore": "hao",
+          "rawAfter": "hao",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁你好",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "immediate",
+          "rawBefore": "jintian",
+          "rawAfter": "jintian",
+          "pendingAtRequest": true,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁今天",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "rewrite",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "新甲乙丙",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "move",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "recreate",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "cancel",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "options",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519043,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "unavailable",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        }
+      ],
+      "failures": 0,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    }
+  },
+  "phone": {
+    "directory": "build/pinyin41/2026-12-09/131716-a4d901",
+    "summary": {
+      "started": "2026-12-09T13:17:16.519926+08:00",
+      "finished": "2026-12-09T13:17:43.051728+08:00",
+      "serial": "77079774",
+      "status": "PASSED",
+      "phoneUiAuthorized": true,
+      "model": "25113PN0EC",
+      "abi": "arm64-v8a",
+      "version": "4.2.28",
+      "apkSha256": "745657d9557c24e0284c243a11df8742f28c3dfd942c6d7e787aa4ab4c1da003",
+      "testApkSha256": "0ff277df53d65371562e9a73fb1cd94f277651f68ecd50df2ea087c0951d182d",
+      "runs": [
+        {
+          "name": "handwriting-rotation",
+          "kind": "regression",
+          "passed": true,
+          "cases": 11,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "handwriting-resize",
+          "kind": "regression",
+          "passed": true,
+          "cases": 4,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "composition-restart",
+          "kind": "regression",
+          "passed": true,
+          "cases": 18,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "failures": 0
+        }
+      ],
+      "checkpointRestored": true
+    },
+    "rotation": {
+      "runToken": "c5a98f5d8d164d468b33f5468621472f",
+      "complete": true,
+      "appVersion": "4.2.28",
+      "passed": true,
+      "error": "",
+      "cases": [
+        {
+          "stage": "initial-full-with-ink",
+          "fullScreen": true,
+          "width": 2506,
+          "height": 655,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 655,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 205477967,
+          "halfActionHeight": null,
+          "reservedTop": 655,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "撤销笔画",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "重做笔画",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "空格",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "删除",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "回车",
+              "width": 169,
+              "height": 116
+            }
+          ]
+        },
+        {
+          "stage": "rotated-true",
+          "fullScreen": true,
+          "width": 2506,
+          "height": 655,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 655,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 205477967,
+          "halfActionHeight": null,
+          "reservedTop": 655,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "撤销笔画",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "重做笔画",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "空格",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "删除",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "回车",
+              "width": 169,
+              "height": 116
+            }
+          ]
+        },
+        {
+          "stage": "rotated-false",
+          "fullScreen": true,
+          "width": 1220,
+          "height": 2085,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 2085,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 205477967,
+          "halfActionHeight": null,
+          "reservedTop": 2085,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "撤销笔画",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "重做笔画",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "空格",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "删除",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "回车",
+              "width": 169,
+              "height": 122
+            }
+          ]
+        },
+        {
+          "kind": "rotation-collapse",
+          "passed": true
+        },
+        {
+          "stage": "half-rotated-true",
+          "fullScreen": false,
+          "width": 2506,
+          "height": 698,
+          "x": 0,
+          "y": 243,
+          "strokeCount": 1,
+          "barTop": 101,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 205477967,
+          "halfActionHeight": 116.2,
+          "reservedTop": 101,
+          "controlCount": 0,
+          "buttons": []
+        },
+        {
+          "stage": "half-rotated-false",
+          "fullScreen": false,
+          "width": 1220,
+          "height": 729,
+          "x": 0,
+          "y": 1642,
+          "strokeCount": 1,
+          "barTop": 1493,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 205477967,
+          "halfActionHeight": 122.4,
+          "reservedTop": 1493,
+          "controlCount": 0,
+          "buttons": []
+        },
+        {
+          "kind": "full-controls-match-half-screen-actions",
+          "passed": true
+        },
+        {
+          "kind": "immediate-hide-cancels-rotation-bridge",
+          "passed": true
+        },
+        {
+          "kind": "different-field-does-not-restore-ink",
+          "passed": true
+        },
+        {
+          "kind": "explicit-hide-does-not-restore-handwriting",
+          "passed": true
+        },
+        {
+          "kind": "sensitive-field-does-not-restore-handwriting",
+          "passed": true
+        }
+      ],
+      "events": [
+        {
+          "event": "selection",
+          "data": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            1
+          ],
+          "at": 894824531
+        },
+        {
+          "event": "selection",
+          "data": [
+            1,
+            1,
+            0,
+            0,
+            -1,
+            -1
+          ],
+          "at": 894824578
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            1,
+            1
+          ],
+          "at": 894824865
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894824866
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894824867
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894824872
+        },
+        {
+          "event": "reset",
+          "data": [
+            2,
+            0
+          ],
+          "at": 894824872
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            1
+          ],
+          "at": 894824893
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894824921
+        },
+        {
+          "event": "reset",
+          "data": [
+            3,
+            0
+          ],
+          "at": 894824922
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 894824925
+        },
+        {
+          "event": "reset",
+          "data": [
+            4,
+            0
+          ],
+          "at": 894824925
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894824925
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894824925
+        },
+        {
+          "event": "reset",
+          "data": [
+            5,
+            0
+          ],
+          "at": 894824925
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 894824946
+        },
+        {
+          "event": "reset",
+          "data": [
+            6,
+            0
+          ],
+          "at": 894824946
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 894824950
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894824958
+        },
+        {
+          "event": "reset",
+          "data": [
+            7,
+            0
+          ],
+          "at": 894824958
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            2,
+            1
+          ],
+          "at": 894825377
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894825378
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894825379
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894825385
+        },
+        {
+          "event": "reset",
+          "data": [
+            8,
+            0
+          ],
+          "at": 894825385
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            0
+          ],
+          "at": 894825403
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894825413
+        },
+        {
+          "event": "reset",
+          "data": [
+            9,
+            0
+          ],
+          "at": 894825414
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 894825420
+        },
+        {
+          "event": "reset",
+          "data": [
+            10,
+            0
+          ],
+          "at": 894825420
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894825420
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894825420
+        },
+        {
+          "event": "reset",
+          "data": [
+            11,
+            0
+          ],
+          "at": 894825420
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            1,
+            1
+          ],
+          "at": 894825884
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894825885
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894825886
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894825889
+        },
+        {
+          "event": "reset",
+          "data": [
+            12,
+            0
+          ],
+          "at": 894825889
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            0
+          ],
+          "at": 894825910
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894825929
+        },
+        {
+          "event": "reset",
+          "data": [
+            13,
+            0
+          ],
+          "at": 894825929
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 894825933
+        },
+        {
+          "event": "reset",
+          "data": [
+            14,
+            0
+          ],
+          "at": 894825933
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894825934
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894825934
+        },
+        {
+          "event": "reset",
+          "data": [
+            15,
+            0
+          ],
+          "at": 894825934
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 894826433
+        },
+        {
+          "event": "reset",
+          "data": [
+            16,
+            0
+          ],
+          "at": 894826433
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 894826437
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894826489
+        },
+        {
+          "event": "reset",
+          "data": [
+            17,
+            0
+          ],
+          "at": 894826489
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            2,
+            1
+          ],
+          "at": 894826585
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894826585
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894826587
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894826594
+        },
+        {
+          "event": "reset",
+          "data": [
+            18,
+            0
+          ],
+          "at": 894826594
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            0
+          ],
+          "at": 894826617
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894826636
+        },
+        {
+          "event": "reset",
+          "data": [
+            19,
+            0
+          ],
+          "at": 894826637
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 894826643
+        },
+        {
+          "event": "reset",
+          "data": [
+            20,
+            0
+          ],
+          "at": 894826643
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894826644
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894826644
+        },
+        {
+          "event": "reset",
+          "data": [
+            21,
+            0
+          ],
+          "at": 894826644
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894826944
+        },
+        {
+          "event": "reset",
+          "data": [
+            22,
+            0
+          ],
+          "at": 894826945
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 894826951
+        },
+        {
+          "event": "reset",
+          "data": [
+            23,
+            0
+          ],
+          "at": 894826951
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            301,
+            0
+          ],
+          "at": 894826951
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            301,
+            0
+          ],
+          "at": 894826952
+        },
+        {
+          "event": "reset",
+          "data": [
+            24,
+            0
+          ],
+          "at": 894826952
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 894827011
+        },
+        {
+          "event": "reset",
+          "data": [
+            25,
+            0
+          ],
+          "at": 894827011
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 894827011
+        },
+        {
+          "event": "reset",
+          "data": [
+            26,
+            0
+          ],
+          "at": 894827011
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894827011
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894827011
+        },
+        {
+          "event": "reset",
+          "data": [
+            27,
+            0
+          ],
+          "at": 894827011
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 894827489
+        },
+        {
+          "event": "reset",
+          "data": [
+            28,
+            0
+          ],
+          "at": 894827490
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 894827497
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 894827549
+        },
+        {
+          "event": "reset",
+          "data": [
+            29,
+            0
+          ],
+          "at": 894827549
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894827625
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894827625
+        },
+        {
+          "event": "reset",
+          "data": [
+            30,
+            0
+          ],
+          "at": 894827625
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894827638
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894827638
+        },
+        {
+          "event": "reset",
+          "data": [
+            31,
+            0
+          ],
+          "at": 894827638
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894827685
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894827685
+        },
+        {
+          "event": "reset",
+          "data": [
+            32,
+            0
+          ],
+          "at": 894827685
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894827689
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 894827689
+        },
+        {
+          "event": "reset",
+          "data": [
+            33,
+            0
+          ],
+          "at": 894827689
+        }
+      ],
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    "compositionRestart": {
+      "runToken": "3705aa32956646d7b25e75f6478fff3d",
+      "appVersion": "4.2.28",
+      "complete": true,
+      "physicalUiAuthorized": true,
+      "passed": true,
+      "error": "",
+      "cases": [
+        {
+          "position": 0,
+          "kind": "unchanged",
+          "rawBefore": "nihao",
+          "rawAfter": "nihao",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁你好",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "partial",
+          "rawBefore": "hao",
+          "rawAfter": "hao",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁你好",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "immediate",
+          "rawBefore": "jintian",
+          "rawAfter": "jintian",
+          "pendingAtRequest": true,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁今天",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "rewrite",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "新甲乙丙",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "move",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "recreate",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "cancel",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "options",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519043,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 0,
+          "kind": "unavailable",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "unchanged",
+          "rawBefore": "nihao",
+          "rawAfter": "nihao",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁你好",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "partial",
+          "rawBefore": "hao",
+          "rawAfter": "hao",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁你好",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "immediate",
+          "rawBefore": "jintian",
+          "rawAfter": "jintian",
+          "pendingAtRequest": true,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "甲乙丙丁今天",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "rewrite",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "新甲乙丙",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "move",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "recreate",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "cancel",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "options",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519043,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        },
+        {
+          "position": 1,
+          "kind": "unavailable",
+          "rawBefore": "nihao",
+          "rawAfter": "",
+          "pendingAtRequest": false,
+          "optionsBefore": 1090519046,
+          "optionsAfter": 1090519046,
+          "hostAfterRestart": "甲乙丙丁",
+          "committed": "",
+          "passed": true
+        }
+      ],
+      "failures": 0,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    }
+  },
+  "phoneVisualFollowup": {
+    "directory": "build/pinyin41/2026-12-09/132000-e4fd8c",
+    "summary": {
+      "started": "2026-12-09T13:20:00.233322+08:00",
+      "finished": "2026-12-09T13:20:30.033005+08:00",
+      "serial": "77079774",
+      "status": "PASSED",
+      "phoneUiAuthorized": true,
+      "model": "25113PN0EC",
+      "abi": "arm64-v8a",
+      "version": "4.2.28",
+      "apkSha256": "745657d9557c24e0284c243a11df8742f28c3dfd942c6d7e787aa4ab4c1da003",
+      "testApkSha256": "a8082e257821daa6d0e2c9039c6163574e6bf51e955226257cbbe2121651f071",
+      "runs": [
+        {
+          "name": "handwriting-rotation",
+          "kind": "regression",
+          "passed": true,
+          "cases": 11,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "checkpointRestored": true
+    },
+    "rotation": {
+      "runToken": "7a3622d09de248c19e21f52d44e8308a",
+      "complete": true,
+      "appVersion": "4.2.28",
+      "passed": true,
+      "error": "",
+      "cases": [
+        {
+          "stage": "initial-full-with-ink",
+          "fullScreen": true,
+          "width": 1220,
+          "height": 2085,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 2085,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 13517979,
+          "halfActionHeight": null,
+          "reservedTop": 2085,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "撤销笔画",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "重做笔画",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "空格",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "删除",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "回车",
+              "width": 169,
+              "height": 122
+            }
+          ]
+        },
+        {
+          "stage": "rotated-true",
+          "fullScreen": true,
+          "width": 2506,
+          "height": 655,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 655,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 13517979,
+          "halfActionHeight": null,
+          "reservedTop": 655,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "撤销笔画",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "重做笔画",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "空格",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "删除",
+              "width": 169,
+              "height": 116
+            },
+            {
+              "name": "回车",
+              "width": 169,
+              "height": 116
+            }
+          ]
+        },
+        {
+          "stage": "rotated-false",
+          "fullScreen": true,
+          "width": 1220,
+          "height": 2085,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 2085,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 13517979,
+          "halfActionHeight": null,
+          "reservedTop": 2085,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "撤销笔画",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "重做笔画",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "空格",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "删除",
+              "width": 169,
+              "height": 122
+            },
+            {
+              "name": "回车",
+              "width": 169,
+              "height": 122
+            }
+          ]
+        },
+        {
+          "kind": "rotation-collapse",
+          "passed": true
+        },
+        {
+          "stage": "half-rotated-true",
+          "fullScreen": false,
+          "width": 2506,
+          "height": 698,
+          "x": 0,
+          "y": 243,
+          "strokeCount": 1,
+          "barTop": 101,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 13517979,
+          "halfActionHeight": 116.2,
+          "reservedTop": 101,
+          "controlCount": 0,
+          "buttons": []
+        },
+        {
+          "stage": "half-rotated-false",
+          "fullScreen": false,
+          "width": 1220,
+          "height": 729,
+          "x": 0,
+          "y": 1642,
+          "strokeCount": 1,
+          "barTop": 1493,
+          "canUndo": true,
+          "canRedo": true,
+          "viewIdentity": 13517979,
+          "halfActionHeight": 122.4,
+          "reservedTop": 1493,
+          "controlCount": 0,
+          "buttons": []
+        },
+        {
+          "kind": "full-controls-match-half-screen-actions",
+          "passed": true
+        },
+        {
+          "kind": "immediate-hide-cancels-rotation-bridge",
+          "passed": true
+        },
+        {
+          "kind": "different-field-does-not-restore-ink",
+          "passed": true
+        },
+        {
+          "kind": "explicit-hide-does-not-restore-handwriting",
+          "passed": true
+        },
+        {
+          "kind": "sensitive-field-does-not-restore-handwriting",
+          "passed": true
+        }
+      ],
+      "events": [
+        {
+          "event": "configuration-entry",
+          "data": [
+            2,
+            1
+          ],
+          "at": 895005925
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895005927
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895005927
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895005930
+        },
+        {
+          "event": "reset",
+          "data": [
+            2,
+            0
+          ],
+          "at": 895005930
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            1
+          ],
+          "at": 895005951
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895005971
+        },
+        {
+          "event": "reset",
+          "data": [
+            3,
+            0
+          ],
+          "at": 895005971
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 895005975
+        },
+        {
+          "event": "reset",
+          "data": [
+            4,
+            0
+          ],
+          "at": 895005975
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895005975
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895005975
+        },
+        {
+          "event": "reset",
+          "data": [
+            5,
+            0
+          ],
+          "at": 895005975
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            1,
+            1
+          ],
+          "at": 895006557
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895006559
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895006560
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895006564
+        },
+        {
+          "event": "reset",
+          "data": [
+            6,
+            0
+          ],
+          "at": 895006564
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            1
+          ],
+          "at": 895006570
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895006576
+        },
+        {
+          "event": "reset",
+          "data": [
+            7,
+            0
+          ],
+          "at": 895006577
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 895006577
+        },
+        {
+          "event": "reset",
+          "data": [
+            8,
+            0
+          ],
+          "at": 895006577
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895006577
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895006577
+        },
+        {
+          "event": "reset",
+          "data": [
+            9,
+            0
+          ],
+          "at": 895006578
+        },
+        {
+          "event": "selection",
+          "data": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            1
+          ],
+          "at": 895006753
+        },
+        {
+          "event": "selection",
+          "data": [
+            1,
+            1,
+            0,
+            0,
+            -1,
+            -1
+          ],
+          "at": 895006924
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            2,
+            1
+          ],
+          "at": 895007067
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895007067
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895007068
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895007071
+        },
+        {
+          "event": "reset",
+          "data": [
+            10,
+            0
+          ],
+          "at": 895007071
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            0
+          ],
+          "at": 895007092
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895007105
+        },
+        {
+          "event": "reset",
+          "data": [
+            11,
+            0
+          ],
+          "at": 895007106
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 895007111
+        },
+        {
+          "event": "reset",
+          "data": [
+            12,
+            0
+          ],
+          "at": 895007111
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895007111
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895007112
+        },
+        {
+          "event": "reset",
+          "data": [
+            13,
+            0
+          ],
+          "at": 895007112
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 895007115
+        },
+        {
+          "event": "reset",
+          "data": [
+            14,
+            0
+          ],
+          "at": 895007115
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 895007120
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895007120
+        },
+        {
+          "event": "reset",
+          "data": [
+            15,
+            0
+          ],
+          "at": 895007120
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            1,
+            1
+          ],
+          "at": 895007571
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895007572
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895007574
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895007576
+        },
+        {
+          "event": "reset",
+          "data": [
+            16,
+            0
+          ],
+          "at": 895007576
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            0
+          ],
+          "at": 895007595
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895007611
+        },
+        {
+          "event": "reset",
+          "data": [
+            17,
+            0
+          ],
+          "at": 895007612
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 895007614
+        },
+        {
+          "event": "reset",
+          "data": [
+            18,
+            0
+          ],
+          "at": 895007614
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895007615
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895007615
+        },
+        {
+          "event": "reset",
+          "data": [
+            19,
+            0
+          ],
+          "at": 895007615
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 895007624
+        },
+        {
+          "event": "reset",
+          "data": [
+            20,
+            0
+          ],
+          "at": 895007625
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 895007628
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895007634
+        },
+        {
+          "event": "reset",
+          "data": [
+            21,
+            0
+          ],
+          "at": 895007634
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 895008121
+        },
+        {
+          "event": "reset",
+          "data": [
+            22,
+            0
+          ],
+          "at": 895008122
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 895008125
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895008177
+        },
+        {
+          "event": "reset",
+          "data": [
+            23,
+            0
+          ],
+          "at": 895008177
+        },
+        {
+          "event": "configuration-entry",
+          "data": [
+            2,
+            1
+          ],
+          "at": 895008280
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895008281
+        },
+        {
+          "event": "create-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895008283
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895008286
+        },
+        {
+          "event": "reset",
+          "data": [
+            24,
+            0
+          ],
+          "at": 895008286
+        },
+        {
+          "event": "configuration-exit",
+          "data": [
+            1,
+            0
+          ],
+          "at": 895008309
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895008323
+        },
+        {
+          "event": "reset",
+          "data": [
+            25,
+            0
+          ],
+          "at": 895008323
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 895008331
+        },
+        {
+          "event": "reset",
+          "data": [
+            26,
+            0
+          ],
+          "at": 895008331
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895008331
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895008331
+        },
+        {
+          "event": "reset",
+          "data": [
+            27,
+            0
+          ],
+          "at": 895008332
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895008644
+        },
+        {
+          "event": "reset",
+          "data": [
+            28,
+            0
+          ],
+          "at": 895008645
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 895008653
+        },
+        {
+          "event": "reset",
+          "data": [
+            29,
+            0
+          ],
+          "at": 895008653
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            301,
+            0
+          ],
+          "at": 895008653
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            301,
+            0
+          ],
+          "at": 895008653
+        },
+        {
+          "event": "reset",
+          "data": [
+            30,
+            0
+          ],
+          "at": 895008653
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            1
+          ],
+          "at": 895008688
+        },
+        {
+          "event": "reset",
+          "data": [
+            31,
+            0
+          ],
+          "at": 895008688
+        },
+        {
+          "event": "finish-input-entry",
+          "data": [],
+          "at": 895008688
+        },
+        {
+          "event": "reset",
+          "data": [
+            32,
+            0
+          ],
+          "at": 895008688
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895008689
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895008689
+        },
+        {
+          "event": "reset",
+          "data": [
+            33,
+            0
+          ],
+          "at": 895008689
+        },
+        {
+          "event": "finish-view-entry",
+          "data": [
+            0
+          ],
+          "at": 895009171
+        },
+        {
+          "event": "reset",
+          "data": [
+            34,
+            0
+          ],
+          "at": 895009172
+        },
+        {
+          "event": "window-hidden",
+          "data": [],
+          "at": 895009185
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            0
+          ],
+          "at": 895009231
+        },
+        {
+          "event": "reset",
+          "data": [
+            35,
+            0
+          ],
+          "at": 895009232
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895009276
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895009276
+        },
+        {
+          "event": "reset",
+          "data": [
+            36,
+            0
+          ],
+          "at": 895009276
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895009286
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895009286
+        },
+        {
+          "event": "reset",
+          "data": [
+            37,
+            0
+          ],
+          "at": 895009286
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895009320
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895009320
+        },
+        {
+          "event": "reset",
+          "data": [
+            38,
+            0
+          ],
+          "at": 895009320
+        },
+        {
+          "event": "start-input-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895009328
+        },
+        {
+          "event": "start-view-entry",
+          "data": [
+            300,
+            1
+          ],
+          "at": 895009328
+        },
+        {
+          "event": "reset",
+          "data": [
+            39,
+            0
+          ],
+          "at": 895009328
+        }
+      ],
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    }
+  },
+  "baseline": {
+    "directory": "build/pinyin41/2026-12-09/125445-0719a6",
+    "summary": {
+      "started": "2026-12-09T12:54:45.213955+08:00",
+      "finished": "2026-12-09T12:55:10.715342+08:00",
+      "serial": "emulator-5554",
+      "status": "FAILED",
+      "phoneUiAuthorized": false,
+      "model": "sdk_gphone64_x86_64",
+      "abi": "x86_64",
+      "version": "4.2.27",
+      "apkSha256": "8184ed32590cd6f1154b76547317f25e604b49a78dc8b7bc012fe09cbe4309e2",
+      "testApkSha256": "6faf224b8e83086b08406b0599f615e8703b382c815d3ea9238b30a2edc1ce97",
+      "runs": [
+        {
+          "name": "handwriting-rotation",
+          "kind": "regression",
+          "passed": false,
+          "cases": 2,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ]
+    },
+    "rotation": {
+      "runToken": "44e17178c1b84c7ca438dc45db79235b",
+      "complete": true,
+      "appVersion": "4.2.27",
+      "passed": false,
+      "error": "IllegalStateException: Timed out: rotated editor true",
+      "cases": [
+        {
+          "stage": "initial-full-with-ink",
+          "fullScreen": true,
+          "width": 1080,
+          "height": 1890,
+          "x": 0,
+          "y": 0,
+          "strokeCount": 1,
+          "barTop": 1890,
+          "reservedTop": 1890,
+          "controlCount": 6,
+          "buttons": [
+            {
+              "name": "收回全屏手写",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "撤销笔画",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "重做笔画",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "空格",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "删除",
+              "width": 136,
+              "height": 81
+            },
+            {
+              "name": "回车",
+              "width": 136,
+              "height": 81
+            }
+          ]
+        },
+        {
+          "stage": "failure",
+          "visibleHandwriting": false,
+          "views": [
+            "KeyboardView"
+          ]
+        }
+      ],
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    }
+  },
+  "exploratoryRuns": [
+    {
+      "directory": "build/pinyin41/2026-12-09/125420-b4e0e0",
+      "summary": {
+        "started": "2026-12-09T12:54:20.752416+08:00",
+        "finished": "2026-12-09T12:54:22.012822+08:00",
+        "serial": "emulator-5554",
+        "status": "ERROR",
+        "phoneUiAuthorized": false,
+        "model": "sdk_gphone64_x86_64",
+        "abi": "x86_64",
+        "version": "4.2.27",
+        "apkSha256": "8184ed32590cd6f1154b76547317f25e604b49a78dc8b7bc012fe09cbe4309e2",
+        "testApkSha256": "6faf224b8e83086b08406b0599f615e8703b382c815d3ea9238b30a2edc1ce97",
+        "runs": [],
+        "error": "Install failed: app"
+      }
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/125604-02b072",
+      "summary": {
+        "started": "2026-12-09T12:56:04.652698+08:00",
+        "finished": "2026-12-09T12:58:49.112398+08:00",
+        "serial": "emulator-5554",
+        "status": "FAILED",
+        "phoneUiAuthorized": false,
+        "model": "sdk_gphone64_x86_64",
+        "abi": "x86_64",
+        "version": "4.2.27",
+        "apkSha256": "0ff71e3fb357cb2f5254f488d1680db98a5737fe2a282533b0be8d07c6d2e17c",
+        "testApkSha256": "48103218d5f5041d5f7e3e9cd37650e363acb68c60c835de2499c8f4874d9098",
+        "runs": [
+          {
+            "name": "handwriting-rotation",
+            "kind": "regression",
+            "passed": false,
+            "cases": 2,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          }
+        ]
+      }
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/130004-f3c2a8",
+      "summary": {
+        "started": "2026-12-09T13:00:04.998954+08:00",
+        "finished": "2026-12-09T13:02:35.616060+08:00",
+        "serial": "emulator-5554",
+        "status": "FAILED",
+        "phoneUiAuthorized": false,
+        "model": "sdk_gphone64_x86_64",
+        "abi": "x86_64",
+        "version": "4.2.27",
+        "apkSha256": "236460f25c44e3d3ecfc262b6f14f1beb979386e28f0d672e7eaf490b11a3e5c",
+        "testApkSha256": "a8965d42f3635887b1625f4575b24c7c4bf4ace1c40abc7c6ab3e7833b7b7ff9",
+        "runs": [
+          {
+            "name": "handwriting-rotation",
+            "kind": "regression",
+            "passed": false,
+            "cases": 2,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          }
+        ]
+      }
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/130338-c938d6",
+      "summary": {
+        "started": "2026-12-09T13:03:38.777876+08:00",
+        "finished": "2026-12-09T13:06:02.425565+08:00",
+        "serial": "emulator-5554",
+        "status": "FAILED",
+        "phoneUiAuthorized": false,
+        "model": "sdk_gphone64_x86_64",
+        "abi": "x86_64",
+        "version": "4.2.27",
+        "apkSha256": "29536a9ae51e5e783c33b2916df8692299c7a89b05a36aba01d63b37a98df573",
+        "testApkSha256": "0bb22b432ecca69160b83ded215423b27a63d55e7ec10d03b6f0009205a4d8d9",
+        "runs": [
+          {
+            "name": "handwriting-rotation",
+            "kind": "regression",
+            "passed": false,
+            "cases": 9,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          }
+        ]
+      }
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/130724-55533f",
+      "summary": {
+        "started": "2026-12-09T13:07:24.533142+08:00",
+        "finished": "2026-12-09T13:07:50.061987+08:00",
+        "serial": "emulator-5554",
+        "status": "PASSED",
+        "phoneUiAuthorized": false,
+        "model": "sdk_gphone64_x86_64",
+        "abi": "x86_64",
+        "version": "4.2.27",
+        "apkSha256": "29536a9ae51e5e783c33b2916df8692299c7a89b05a36aba01d63b37a98df573",
+        "testApkSha256": "295403d5c8746f4e215a01cc990c23f396bbefaaf44208db6d7f4dc29c2903ae",
+        "runs": [
+          {
+            "name": "handwriting-rotation",
+            "kind": "regression",
+            "passed": true,
+            "cases": 9,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          }
+        ]
+      }
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/130840-48f3f7",
+      "summary": {
+        "started": "2026-12-09T13:08:40.405460+08:00",
+        "finished": "2026-12-09T13:11:45.969340+08:00",
+        "serial": "emulator-5554",
+        "status": "PASSED",
+        "phoneUiAuthorized": false,
+        "model": "sdk_gphone64_x86_64",
+        "abi": "x86_64",
+        "version": "4.2.28",
+        "apkSha256": "4f88870a3bff0bc47f5633ce6bee74ad4dd34e6a8648bda61ab73f0654575b07",
+        "testApkSha256": "b5c2fe8a7c556b33f0841c827bf1ff640f7f910ff3f7580ce3fe56d2644eeb55",
+        "runs": [
+          {
+            "name": "handwriting-rotation",
+            "kind": "regression",
+            "passed": true,
+            "cases": 10,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          },
+          {
+            "name": "handwriting-resize",
+            "kind": "regression",
+            "passed": true,
+            "cases": 4,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          },
+          {
+            "name": "handwriting-touch",
+            "kind": "regression",
+            "passed": true
+          },
+          {
+            "name": "composition-restart",
+            "kind": "regression",
+            "passed": true,
+            "cases": 18,
+            "settingsPreserved": true,
+            "personalDataPreserved": true,
+            "failures": 0
+          }
+        ]
+      }
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/131210-af2f0f",
+      "summary": {
+        "started": "2026-12-09T13:12:10.653593+08:00",
+        "finished": "2026-12-09T13:12:37.700148+08:00",
+        "serial": "77079774",
+        "status": "PASSED",
+        "phoneUiAuthorized": true,
+        "model": "25113PN0EC",
+        "abi": "arm64-v8a",
+        "version": "4.2.28",
+        "apkSha256": "85368d7564924b25b827816f06b33bc951687b3cf80f64856c0e5a5d2db4e653",
+        "testApkSha256": "b5c2fe8a7c556b33f0841c827bf1ff640f7f910ff3f7580ce3fe56d2644eeb55",
+        "runs": [
+          {
+            "name": "handwriting-rotation",
+            "kind": "regression",
+            "passed": true,
+            "cases": 10,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          },
+          {
+            "name": "handwriting-resize",
+            "kind": "regression",
+            "passed": true,
+            "cases": 4,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          },
+          {
+            "name": "composition-restart",
+            "kind": "regression",
+            "passed": true,
+            "cases": 18,
+            "settingsPreserved": true,
+            "personalDataPreserved": true,
+            "failures": 0
+          }
+        ],
+        "checkpointRestored": true
+      }
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/131849-c96b32",
+      "summary": {
+        "started": "2026-12-09T13:18:49.304717+08:00",
+        "finished": "2026-12-09T13:19:14.649219+08:00",
+        "serial": "77079774",
+        "status": "FAILED",
+        "phoneUiAuthorized": true,
+        "model": "25113PN0EC",
+        "abi": "arm64-v8a",
+        "version": "4.2.28",
+        "apkSha256": "745657d9557c24e0284c243a11df8742f28c3dfd942c6d7e787aa4ab4c1da003",
+        "testApkSha256": "5de1eeebe9977eb53e2129a79e5acfa9b01f1989d4383206963edcc4be23813e",
+        "runs": [
+          {
+            "name": "handwriting-rotation",
+            "kind": "regression",
+            "passed": false,
+            "cases": 1,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          }
+        ],
+        "checkpointRestored": true
+      }
+    }
+  ],
+  "installedVerification": {
+    "serial": "77079774",
+    "version": "4.2.28",
+    "versionCode": 112,
+    "apkSha256": "745657d9557c24e0284c243a11df8742f28c3dfd942c6d7e787aa4ab4c1da003",
+    "installedHashMatches": true,
+    "defaultInputMethod": "com.kongye.keyboard/.KongyeIME",
+    "testFixtureClosed": true,
+    "checkpointRestoredRuns": [
+      "131716-a4d901",
+      "131849-c96b32",
+      "132000-e4fd8c"
+    ],
+    "finalGeometryRun": "132000-e4fd8c"
+  },
+  "finalSourceSha256": {
+    "app/src/main/java/com/kongye/keyboard/KongyeIME.kt": "1e4ff31057cf018c38006c83e10e350fa54084c6dbaae3648386aee70bacf4e6",
+    "app/src/androidTest/java/com/kongye/keyboard/HandwritingRotationRegression.kt": "12342c7fdd7848352ff7db0d3b66b33934c89f8b9b03843471c0a9b398759fb5",
+    "app/src/androidTest/java/com/kongye/keyboard/TypingFormActivity.java": "d6edb9e5786faff1486d9bf1282d8b13996fd6c5e70b6e8938aee63a4169f519",
+    "app/build.gradle.kts": "1484cffc91b1697d4ad2a86171bb72a79c34276087cc7c3387e5ec2b2f14a3f9"
+  },
+  "limits": [
+    "field ID must be nonzero",
+    "two-second transition window",
+    "same package/field/inputType/IME options/private options/orientation",
+    "ordinary HAND panel only",
+    "no process-death restoration",
+    "no incomplete-stroke preservation claim",
+    "screenshots may contain system rotation transition",
+    "native EditText fixtures, not all host apps"
+  ],
+  "remaining": [
+    "secondary repair ranks 23/17",
+    "kaoshi -> 开水 missing",
+    "kanjie -> 连接 missing",
+    "position-2 residue",
+    "startup/full-candidate latency",
+    "low-frequency index cost",
+    "polyphonic readings",
+    "native/fuzzy candidate tails"
+  ]
+}

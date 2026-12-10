@@ -18,6 +18,92 @@ object FcitxEngine {
     private var correctionFlags=-1
     @Volatile internal var orderRepairQueries=true
     @Volatile internal var reuseRepairQueries=true
+    @Volatile internal var rankRepairCandidates=true
+    @Volatile internal var expandRepairHomophones=true
+    @Volatile internal var prioritizeRepairHomophones=true
+    @Volatile internal var backfillRepairHomophones=true
+    @Volatile internal var lastBackfillRepairCount=0;private set
+    /** Pure candidate-list step, shared with same-snapshot regression checks. */
+    internal fun fillSpareHomophones(raw:String,words:List<Cand>,pool:List<Cand>,slots:Int,current:()->Boolean):List<Cand> {
+        if(slots<=0||pool.isEmpty())return words
+        val count=raw.count{it!='\''};val result=words.toMutableList();var added=0
+        for(c in pool) {
+            if(!current())throw java.util.concurrent.CancellationException()
+            if(added>=slots)break
+            if(c.n!=count||!c.correction||c.fuzzy||!Lexicon.knownWord(c.w)||c.nativeChoice?.source!=raw||
+                c.nativeChoice?.raw!=c.py.orEmpty().replace(" ",""))continue
+            val old=result.indexOfFirst{it.w==c.w}
+            if(old>=0&&result[old].n>=count)continue
+            if(result.count{it.secondaryRepair&&it.nativeChoice?.raw==c.nativeChoice?.raw}>=4)continue
+            if(old>=0)result.removeAt(old)
+            val at=result.indexOfFirst{it.n<count}.let{if(it<0)result.size else it}
+            result.add(at,Cand(c.w,c.n,c.e,c.score,c.abbr,c.py,c.mask,c.sentence,c.fuzzy,c.inputDisplay,c.nativeChoice,c.correction,secondaryRepair=true,repairBackfill=true))
+            added++
+        }
+        return result
+    }
+    /** Move at most two verified homophones into unverified phrase slots.
+     * Keep the leader, every fixed-dictionary word position and all objects.
+     * Displaced phrases remain selectable; no decoder work or personal boost. */
+    internal fun prioritizeHomophones(raw:String,words:List<Cand>):List<Cand> {
+        if(words.none {it.secondaryRepair}||SpellingAssist.correctionFlags==0||raw.any {it !in 'a'..'z'}||words.firstOrNull()?.correction!=true)return words
+        fun priority(c:Cand):Int {
+            val py=c.py.orEmpty().replace(" ","")
+            val freq=Lexicon.spellingWordFrequency(py,c.w)
+            val cost=SpellingAssist.repairDistance(raw,py)
+            return if(freq>0&&cost in 1..2)freq-8*(cost-1) else Int.MIN_VALUE
+        }
+        fun parent(c:Cand)=words.firstOrNull {p->!p.secondaryRepair&&p.correction&&!p.fuzzy&&p.n==raw.length&&
+            Lexicon.knownWord(p.w)&&p.py==c.py&&p.nativeChoice?.raw==c.nativeChoice?.raw&&p.nativeChoice?.source==raw}
+        val extras=words.filter {it.secondaryRepair&&!it.repairBackfill&&it.n==raw.length&&!it.fuzzy&&it.correction&&
+            it.nativeChoice?.source==raw&&it.nativeChoice?.raw==it.py.orEmpty().replace(" ","")&&priority(it)!=Int.MIN_VALUE&&parent(it)!=null}.toMutableList()
+        java.util.Collections.sort(extras,java.util.Comparator {a,b->Integer.compare(priority(b),priority(a))})
+        val chosen=extras.take(2)
+        if(chosen.isEmpty())return words
+        val result=words.toMutableList()
+        for(c in chosen) {
+            val p=parent(c)!!
+            val start=result.indexOfFirst {it===p}+1
+            val old=result.indexOfFirst {it===c}
+            val at=(start until old).firstOrNull {index->
+                val other=result[index]
+                !other.secondaryRepair&&other.n==raw.length&&!other.fuzzy&&other.nativeChoice?.source==raw&&
+                    other.w.codePointCount(0,other.w.length)>1&&!Lexicon.knownWord(other.w)&&
+                    other.py.orEmpty().replace(" ","").let {it.isNotEmpty()&&it.all {ch->ch in 'a'..'z'}}
+            } ?: continue
+            val displaced=result[at];result[at]=c;result[old]=displaced
+        }
+        return result
+    }
+    @Volatile internal var lastSecondaryRepairCount=0;private set
+    /** Reorder only full-input correction slots. Preserve every candidate object,
+     * native selection source, legal reading and original tie order. No queries. */
+    internal fun rankRepairs(raw:String,words:List<Cand>):List<Cand> {
+        val letters=raw.replace("'","")
+        val leader=words.firstOrNull() ?: return words
+        // Legal original readings retain their complete native order, including
+        // useful optional corrections amongst otherwise inferred initials.
+        if(!leader.correction)return words
+        val firstReading=leader.py.orEmpty().replace(" ","")
+        // Preserve a recognized native one-edit leader over a more frequent
+        // but two-edit alternative. Sentence context remains useful evidence.
+        val anchor=leader.n==letters.length&&Lexicon.spellingWordFrequency(firstReading,leader.w)>0&&
+            SpellingAssist.repairDistance(letters,firstReading)==1
+        val slots=words.indices.filter {(!anchor||it!=0)&&words[it].n==letters.length&&words[it].correction&&!words[it].fuzzy&&!words[it].secondaryRepair}
+        if(slots.size<2)return words
+        data class Evidence(val candidate:Cand,val priority:Int)
+        val evidence=slots.map {index->
+            val c=words[index]
+            val reading=c.py.orEmpty().replace(" ","").replace("'","")
+            val frequency=Lexicon.spellingWordFrequency(reading,c.w)
+            val cost=SpellingAssist.repairDistance(letters,reading)
+            Evidence(c,if(frequency>0&&cost in 1..2)frequency-8*(cost-1) else Int.MIN_VALUE)
+        }
+        // Only verified full spellings may trigger a reordering of native corrections.
+        if(evidence.none {it.priority!=Int.MIN_VALUE&&it.candidate.nativeChoice?.raw==it.candidate.py.orEmpty().replace(" ","")})return words
+        val ranked=evidence.sortedByDescending {it.priority}
+        return words.toMutableList().apply {slots.forEachIndexed {i,index->this[index]=ranked[i].candidate}}
+    }
     @Volatile internal var lastReusedRepairQueries=0;private set
     internal data class RepairWork(val variants:Int,val originalEvents:Int,val plannedEvents:Int,val sentEvents:Int)
     @Volatile internal var lastRepairWork=RepairWork(0,0,0,0);private set
@@ -178,6 +264,8 @@ object FcitxEngine {
         check(ready)
         lastRepairWork=RepairWork(0,0,0,0)
         lastReusedRepairQueries=0
+        lastSecondaryRepairCount=0
+        lastBackfillRepairCount=0
         if(!current()) throw java.util.concurrent.CancellationException()
         if(fuzzy!=Lexicon.fuzzyRules || correctionFlags!=SpellingAssist.correctionFlags) configure(Lexicon.fuzzyRules)
         val raw=keys.joinToString("")
@@ -203,8 +291,15 @@ object FcitxEngine {
                 if(c.text.isEmpty() || c.text.all {it.code<128}) null else {
                     val chars=c.text.codePointCount(0,c.text.length)
                     val estimated=ends[minOf(chars,parts.size)].coerceIn(1,queryLength)
-                    val consumed=if(query!=source && estimated==queryLength)length else minOf(estimated,length)
-                    val reading=HanReadings.resolve(c.text,queryLetters.take(estimated),parts)
+                    // Preedit describes the leading path, not every candidate:
+                    // e.g. "fa n" may also offer the complete syllable "fan".
+                    // Prefer a candidate's verified whole spelling before using
+                    // that path's prefix boundary (also protects polyphones).
+                    val fullReading=if(estimated<queryLength)HanReadings.resolve(c.text,queryLetters,parts)else null
+                    val exactWhole=fullReading?.replace(" ","")?.replace("'","")==queryLetters
+                    val reading=if(exactWhole)fullReading!! else HanReadings.resolve(c.text,queryLetters.take(estimated),parts)
+                    val end=if(exactWhole)queryLength else estimated
+                    val consumed=if(query!=source && end==queryLength)length else minOf(end,length)
                     Cand(c.text,consumed,null,0f,py=reading,inputDisplay=display,
                         nativeChoice=RimeChoice("fcitx/pinyin",query,source),correction=!SpellingAssist.matchesTypedReading(sourceLetters.take(consumed),reading))
                 }
@@ -257,6 +352,8 @@ object FcitxEngine {
         val original=merge(sortNative(if(onPrimary!=null) firstBatch+collect(raw,raw,36,12)
             else collect(raw,raw,if(includeShort)512 else 48)))
         val result=original.toMutableList()
+        val secondaryRepairs=ArrayList<Cand>()
+        val backfillRepairs=ArrayList<Cand>()
         // Query-local only: identical spelling, source and first-page limit.
         // Never reuse across keystrokes, settings changes or native selections.
         val decodedRepairs=HashMap<String,List<Cand>>()
@@ -317,7 +414,8 @@ object FcitxEngine {
             val generated=SpellingAssist.repairs(raw,current)
             // Initials can form a native sentence even when a letter is missing.
             // Preserve that sentence, but still offer verified dictionary spellings.
-            val supported=generated.filter {Lexicon.spellingFrequency(it)>0}
+            val supported=generated.filter {Lexicon.spellingFrequency(it)>0||
+                SpellingAssist.lowFrequencyFallback&&Lexicon.lowFrequencySpellingScore(it)>0}
             val variants=(supported+extra+boundary+if(protectedPhrase)emptyList() else generated).distinct().take(12)
             val startInput=input
             fun work(order:List<Int>):Int {
@@ -328,11 +426,26 @@ object FcitxEngine {
             val originalOrder=variants.indices.filter { !reuseRepairQueries || variants[it] !in decodedRepairs }
             val queryOrder=if(orderRepairQueries)repairOrder(startInput,originalOrder.map {variants[it]},raw).map {originalOrder[it]} else originalOrder
             val matches=arrayOfNulls<Cand>(variants.size)
+            val secondary=arrayOfNulls<List<Cand>>(variants.size)
+            val backfill=arrayOfNulls<List<Cand>>(variants.size)
+            fun remember(index:Int,decoded:List<Cand>) {
+                val variant=variants[index]
+                val first=decoded.firstOrNull {it.n==count&&it.py.orEmpty().replace(" ","")==variant}
+                    ?: decoded.firstOrNull {it.n==count}
+                matches[index]=first
+                if(expandRepairHomophones) {
+                    val eligible=decoded.asSequence().filter {c->
+                    c.w!=first?.w&&c.n==count&&c.correction&&!c.fuzzy&&
+                        c.py.orEmpty().replace(" ","")==variant&&Lexicon.knownWord(c.w)
+                    }.distinctBy {it.w}.take(if(backfillRepairHomophones)4 else 2).toList()
+                    secondary[index]=eligible.take(2)
+                    backfill[index]=eligible.drop(2)
+                }
+            }
             for(index in variants.indices)if(index !in originalOrder) {
                 val variant=variants[index]
                 val decoded=decodedRepairs.getValue(variant)
-                matches[index]=decoded.firstOrNull {it.n==count&&it.py.orEmpty().replace(" ","")==variant}
-                    ?: decoded.firstOrNull {it.n==count}
+                remember(index,decoded)
                 lastReusedRepairQueries++
             }
             val at=sentEvents
@@ -341,13 +454,14 @@ object FcitxEngine {
                 val variant=variants[index]
                 prepare(variant,current)
                 val decoded=collect(variant,raw,12)
-                matches[index]=decoded.firstOrNull {it.n==count&&it.py.orEmpty().replace(" ","")==variant}
-                    ?: decoded.firstOrNull {it.n==count}
+                remember(index,decoded)
             }
             prepare(raw,current)
             lastRepairWork=RepairWork(variants.size,work(originalOrder),work(queryOrder),sentEvents-at)
             // Preserve the original variant priority and first-word deduplication.
             for(alternative in matches.filterNotNull())if(repairs.none {it.w==alternative.w})repairs.add(alternative)
+            secondary.filterNotNull().forEach {secondaryRepairs.addAll(it)}
+            backfill.filterNotNull().forEach {backfillRepairs.addAll(it)}
             val additions=ArrayList<Cand>()
             for(c in repairs) {
                 val old=result.indexOfFirst {it.w==c.w}
@@ -358,7 +472,8 @@ object FcitxEngine {
             }
             val fullEnd=result.indexOfFirst {it.n<count}.let {if(it<0)result.size else it}
             val dictionaryRepairs=additions.filter {c->c.correction&&
-                c.nativeChoice?.raw==c.py.orEmpty().replace(" ","")&&Lexicon.knownWord(c.w)}
+                c.nativeChoice?.raw==c.py.orEmpty().replace(" ","")&&Lexicon.knownWord(c.w)&&
+                !(SpellingAssist.lowFrequencyFallback&&Lexicon.lowFrequencySpellingScore(c.nativeChoice?.raw.orEmpty())>0)}
             // Reserve one early alternative, rather than letting a whole batch
             // push existing high-confidence corrections off the first page.
             val early=dictionaryRepairs.take(1)
@@ -412,6 +527,28 @@ object FcitxEngine {
             val at=result.indexOfFirst {it.n<count}.let {if(it<0)result.size else it}
             result.addAll(at,coverage)
         }
+        // Reuse objects from the already-read twelve-item pages. Never re-query
+        // or let optional homophones displace the primary decoder's word order.
+        fun appendHomophone(c:Cand,backfill:Boolean) {
+            if(!current())throw java.util.concurrent.CancellationException()
+            if(lastSecondaryRepairCount>=24)return
+            val old=result.indexOfFirst {it.w==c.w}
+            if(old>=0&&result[old].n>=count)return
+            if(old>=0)result.removeAt(old)
+            val at=result.indexOfFirst {it.n<count}.let {if(it<0)result.size else it}
+            result.add(at,Cand(c.w,c.n,c.e,c.score,c.abbr,c.py,c.mask,c.sentence,c.fuzzy,c.inputDisplay,c.nativeChoice,c.correction,secondaryRepair=true,repairBackfill=backfill))
+            lastSecondaryRepairCount++
+            if(backfill)lastBackfillRepairCount++
+            check(lastSecondaryRepairCount<=24)
+        }
+        // Preserve all legacy slots first. Fill only their unused global budget
+        // from the same twelve-item pages; no extra native query or promotion.
+        for(c in secondaryRepairs)appendHomophone(c,false)
+        val filled=fillSpareHomophones(raw,result,backfillRepairs,24-lastSecondaryRepairCount,current)
+        lastBackfillRepairCount=filled.count{it.repairBackfill}
+        lastSecondaryRepairCount+=lastBackfillRepairCount
+        check(lastSecondaryRepairCount<=24)
+        if(filled!==result){result.clear();result.addAll(filled)}
         HanReadings.complete(withCompletions(result)+literal,keys)
     }
 

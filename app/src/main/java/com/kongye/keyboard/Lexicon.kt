@@ -30,6 +30,10 @@ class Cand(
     val inputDisplay: String? = null,
     val nativeChoice: RimeChoice? = null,
     val correction: Boolean = false,
+    /** Additional same-page homophone; only bounded verified alternatives may move forward. */
+    internal val secondaryRepair: Boolean = false,
+    /** Uses spare homophone slots after legacy choices; never participates in promotion. */
+    internal val repairBackfill: Boolean = false,
 ) {
     val fix get() = mask != null
     val verifiedSentenceRepair get() = correction && nativeChoice?.let {
@@ -71,6 +75,8 @@ object Lexicon {
     private val byHead = HashMap<Char, ArrayList<Entry>>()
     private var nativeOnly = false
     @Volatile private var compoundSpellings:Map<Int,List<String>> = emptyMap()
+    private data class LowSpellings(val scores:Map<String,Int>,val heads:Map<String,List<String>>,val tails:Map<String,List<String>>,val buildNanos:Long)
+    @Volatile private var lowSpellings=LowSpellings(emptyMap(),emptyMap(),emptyMap(),0)
     @Volatile internal var spellingRevision=0
         private set
     private val associationWords = HashMap<Char, List<String>>()
@@ -109,6 +115,16 @@ object Lexicon {
         compoundSpellings=exact.mapNotNull {(spelling,entries)->
             spelling.takeIf {it.length in 3..17&&entries.any{e->!e.user&&e.syl.size>=2&&e.sc>=49}}
         }.groupBy {it.length}
+        // A compact spelling-only backstop for words excluded by compaction.
+        // No Entry objects, personal weights, deletion lattice or lowered cutoff.
+        val lowStart=System.nanoTime()
+        val lower=HashMap<String,Int>()
+        val commonCompound=compoundSpellings.values.flatten().toHashSet()
+        for(entry in sorted)if(!entry.user&&entry.syl.size==2&&entry.p.length in 4..17&&entry.p !in commonCompound)
+            lower[entry.p]=maxOf(lower[entry.p] ?: 0,entry.sc)
+        val lowOrder=lower.keys.sortedWith(compareByDescending<String>{lower.getValue(it)}.thenBy {it})
+        val lowHeads=lowOrder.groupBy {it.take(2)};val lowTails=lowOrder.groupBy {it.takeLast(2)}
+        lowSpellings=LowSpellings(lower,lowHeads,lowTails,System.nanoTime()-lowStart)
         spellingRevision++
         sorted = emptyArray(); rangeEntries = emptyArray(); rangeExtras.clear()
         prefixRanges.clear(); byHead.clear()
@@ -123,9 +139,19 @@ object Lexicon {
     /** Fixed dictionary evidence for bounded spelling alternatives; no personal boost. */
     @Synchronized internal fun spellingFrequency(spelling:String):Int =
         exact[spelling].orEmpty().asSequence().filterNot {it.user}.maxOfOrNull {it.sc} ?: 0
+    @Synchronized internal fun spellingWordFrequency(spelling:String,word:String):Int =
+        exact[spelling].orEmpty().asSequence().filter { !it.user && it.w==word }.maxOfOrNull {it.sc} ?: 0
     internal fun compoundSpellings(length:Int):Sequence<String> {
         val snapshot=compoundSpellings
         return (length-1..length+1).asSequence().flatMap {snapshot[it].orEmpty().asSequence()}
+    }
+    internal fun lowFrequencySpellingScore(spelling:String):Int=lowSpellings.scores[spelling] ?: 0
+    internal fun lowFrequencyIndexStats():LongArray=lowSpellings.let {longArrayOf(it.scores.size.toLong(),it.buildNanos)}
+    internal fun lowFrequencyPool(raw:String):List<String> {
+        if(raw.length !in 4..16)return emptyList()
+        val data=lowSpellings
+        fun matching(values:List<String>)=values.asSequence().take(2048).filter {kotlin.math.abs(it.length-raw.length)<=1}.take(256)
+        return (matching(data.heads[raw.take(2)].orEmpty())+matching(data.tails[raw.takeLast(2)].orEmpty())).distinct().toList()
     }
     private var syllables: List<String> = emptyList()
     private var sylSet: Set<String> = emptySet()

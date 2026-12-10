@@ -14,7 +14,7 @@ import java.security.MessageDigest
  * Draw-start timing does not measure hardware presentation or human accuracy. */
 object FastTypingRegression {
     @JvmOverloads
-    fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false) {
+    fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false,homophoneInputs:Boolean=false) {
         check(android.os.Build.MODEL.startsWith("sdk_") || phoneAuthorized) {"Physical UI testing requires explicit authorization"}
         val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
         fun digest():String? {val f=File(ctx.filesDir,"user_lexicon.txt");return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}else null}
@@ -42,8 +42,13 @@ object FastTypingRegression {
         val frameCallback=object:Choreographer.FrameCallback {
             override fun doFrame(at:Long) {if(!sampling)return;if(lastFrame!=0L)frames.put((at-lastFrame)/1e6);lastFrame=at;choreographer?.postFrameCallback(this)}
         }
-        var passed=false;var failure="";var prewarmMs=0L;var batchBefore=LongArray(7)
+        var passed=false;var failure="";var prewarmMs=0L;var batchBefore=LongArray(7);var testedFlags=-1
         try {
+            if(homophoneInputs)ui {
+                prefs.edit().putBoolean(V3Prefs.CORRECTION_ENABLED,true).putBoolean(V3Prefs.CORRECT_NEAR,true)
+                    .putBoolean(V3Prefs.CORRECT_SWAP,true).putBoolean(V3Prefs.CORRECT_EXTRA,true).putBoolean(V3Prefs.CORRECT_MISSING,true).commit()
+                SpellingAssist.configure(ctx)
+            }
             if(warm) {val start=SystemClock.uptimeMillis();Lexicon.load(ctx);PinyinEngine.initialize(ctx);prewarmMs=SystemClock.uptimeMillis()-start}
             batchBefore=FcitxEngine.batchCounters()
             ui {prefs.edit().putBoolean(Prefs.FLOAT,false).putBoolean(Prefs.ZH,true).putString(Prefs.LAYOUT,"26")
@@ -115,8 +120,10 @@ object FastTypingRegression {
                     if(delay>0)SystemClock.sleep(delay)
                 }
             }
-            for(overlap in listOf(false,true))for((n,text) in listOf("jintiandehuiyiyijingjieshule","mingtianwomenyiqiqugongyuanwan",
-                "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi").withIndex()) {
+            testedFlags=SpellingAssist.correctionFlags
+            val texts=if(homophoneInputs)listOf("bianij","jianjei","shihsi")else listOf("jintiandehuiyiyijingjieshule","mingtianwomenyiqiqugongyuanwan",
+                "woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi")
+            for(overlap in listOf(false,true))for((n,text) in texts.withIndex()) {
                 ui {safeEditor(live);live.onKey(Key(Kind.RESET));expected=text;drawn=0;drawnWord="";firstDraw=0;firstDrawWord="";lastUp=Long.MAX_VALUE}
                 val delay=if(n==1)8L else 0L
                 val readyAtStart=PinyinEngine.ready;val nativeAtStart=FcitxEngine.ready
@@ -138,7 +145,8 @@ object FastTypingRegression {
                     .put("pinyinReadyAtLastUp",readyAtEnd).put("nativeReadyAtLastUp",nativeAtEnd)
                     .put("lastUpToSettledObservedMs",settledAt-lastUp).put("lastUpToCandidateDrawStartMs",drawn-lastUp)
                     .put("lastUpToFirstCandidateDrawStartMs",firstDraw-lastUp).put("firstCandidateAtFirstDraw",firstDrawWord).put("firstCandidateSource",firstDrawSource)
-                    .put("firstCandidate",drawnWord).put("rawPreserved",true).put("stableAfter200ms",true))
+                    .put("firstCandidate",drawnWord).put("rawPreserved",true).put("stableAfter200ms",true)
+                    .put("homophoneExtraWords",FcitxEngine.lastSecondaryRepairCount))
                 ui {safeEditor(live);repeat(text.length){live.onKey(Key(Kind.DEL))};check(raw().isEmpty())}
                 SystemClock.sleep(150);check(ui {raw().isEmpty()}){"Deleted letters reappeared"}
                 report("${if(overlap)"Overlapping" else "Single"} $text preserved; first-draw=${firstDraw-lastUp}ms; final-draw=${drawn-lastUp}ms; continuous delete clean")
@@ -159,6 +167,7 @@ object FastTypingRegression {
                     ime?.takeIf {it.currentInputEditorInfo?.packageName==ctx.packageName+".test"}?.onKey(Key(Kind.RESET))
                 }.onFailure {passed=false;failure+="; cleanup: "+it.javaClass.simpleName+": "+it.message}
                 val e=prefs.edit().clear();saved.forEach {(k,v)->when(v){is String->e.putString(k,v);is Boolean->e.putBoolean(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Float->e.putFloat(k,v);is Set<*> -> @Suppress("UNCHECKED_CAST")e.putStringSet(k,v as Set<String>)}};e.commit()
+                if(homophoneInputs)SpellingAssist.configure(ctx)
             }
             File(ctx.getExternalFilesDir(null),"fast-typing").apply {mkdirs()}.resolve("results.json").writeText(JSONObject()
                 .put("runToken",token).put("complete",true).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
@@ -167,6 +176,8 @@ object FastTypingRegression {
                 .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",digest()==personal)
                 .put("learningEnabledAfter",prefs.getBoolean(Prefs.LEARN,true)).put("typingStatsEnabledAfter",prefs.getBoolean(V3Prefs.STATS_ENABLED,true))
                 .put("enginePrewarmed",warm).put("prewarmMs",prewarmMs)
+                .put("repairHomophonesEnabled",FcitxEngine.expandRepairHomophones)
+                .put("scenarioSet",if(homophoneInputs)"homophone-slips"else "long-sentences").put("correctionFlagsDuringInput",testedFlags)
                 .put("nativeBatchAvailable",FcitxEngine.nativeBatchAvailable).put("nativeBatchEnabled",FcitxEngine.nativeBatchEnabled)
                 .put("nativeBatchCalls",FcitxEngine.batchCounters()[1]-batchBefore[1])
                 .put("measurement","synthetic dispatch to first and final matching candidate draw-start; not display presentation or human touch latency")

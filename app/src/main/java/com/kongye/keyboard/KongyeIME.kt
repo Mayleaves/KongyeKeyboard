@@ -267,6 +267,24 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private var fullHandOverlay:LinearLayout?=null
     private var fullHandBar:CandidateBar?=null
     private var fullHandControls:FullHandwritingControls?=null
+    private data class HandwritingRebuild(val view:HandwriteView,val pkg:String,val field:Int,val kind:Int,
+        val options:Int,val privateOptions:String?,val full:Boolean,val orientation:Int,val until:Long)
+    private var handwritingRebuild:HandwritingRebuild?=null
+    private val expireHandwritingRebuild=Runnable {handwritingRebuild=null}
+    private fun clearHandwritingRebuild() {handwritingRebuild=null;main.removeCallbacks(expireHandwritingRebuild)}
+    private fun restoreHandwritingRebuild(info:EditorInfo) {
+        val saved=handwritingRebuild ?: return
+        if(SystemClock.uptimeMillis()>saved.until||info.packageName!=saved.pkg||info.fieldId!=saved.field||info.inputType!=saved.kind||
+            info.imeOptions!=saved.options||info.privateImeOptions!=saved.privateOptions||VaultFields.sensitive(info)||
+            resources.configuration.orientation!=saved.orientation) {clearHandwritingRebuild();return}
+        if(root==null||!isInputViewShown)return
+        if(handView===saved.view&&panel==Panel.HAND&&(fullHandOverlay!=null)==saved.full)return
+        cancelHandwritingPreview();OpenHandwriting.cancelRecognition();handCands=emptyList()
+        setFullHandwriting(false)
+        (saved.view.parent as? android.view.ViewGroup)?.removeView(saved.view)
+        handView=saved.view;openPanelNow(Panel.HAND)
+        if(saved.full)setFullHandwriting(true)
+    }
 
     private var skin = Skins.KONGYE
     private var zh = true
@@ -531,6 +549,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onDestroy() {
+        clearHandwritingRebuild()
         clipImportGeneration++;clipImporter.shutdown()
         main.removeCallbacks(releaseTools)
         hideInline()
@@ -622,6 +641,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onCreateInputView(): View {
+        traceTestComposition("create-view-entry",if(panel==Panel.HAND)1 else 0)
         finishQuickFloatAdjustment()
         setFullHandwriting(false)
         if (panel == Panel.TOKENS) cancelTokenPreview()
@@ -747,7 +767,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         col.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if(floating)placeFloat(col.translationX,col.translationY)
             positionTab();positionAdjustment()
-            handView?.let {fullHandControls?.updateActionSize(it.actionButtonSize(panelHost.height))}
+            handView?.let {fullHandControls?.updateActionSize(it.actionButtonSize(keyboard.desiredHeight()))}
         }
         tab.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionTab() }
         r.setOnApplyWindowInsetsListener { _, insets ->
@@ -913,6 +933,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if (sameEditor && restarting && !VaultFields.sensitive(info) &&
             panel in listOf(Panel.HAND, Panel.HAND_CANDS)) {
             ic()?.let { handwritingDraft?.rebind(it) }
+            restoreHandwritingRebuild(info)
             renderBar()
             return
         }
@@ -988,6 +1009,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             openPanelNow(Panel.ASSOCIATIONS)
             removeAssociation(removal,allowUnlock=false)
         }
+        restoreHandwritingRebuild(info)
     }
 
     /** 打开键盘时检查系统剪贴板是否有新复制的文字（即使复制发生在键盘收起期间也能识别） */
@@ -1138,6 +1160,8 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
 
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
         traceTestComposition("start-input-entry",info.fieldId,if(restarting)1 else 0)
+        handwritingRebuild?.let {saved->if(info.packageName!=saved.pkg||info.fieldId!=saved.field||
+            info.inputType!=saved.kind||info.imeOptions!=saved.options||info.privateImeOptions!=saved.privateOptions||VaultFields.sensitive(info))clearHandwritingRebuild()}
         if (inlineOwner.isNotEmpty() && inlineOwner != info.packageName) hideInline()
         super.onStartInput(info, restarting)
     }
@@ -1148,11 +1172,25 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onWindowHidden() {
+        traceTestComposition("window-hidden")
+        // Host recreation may briefly hide and immediately show this window.
+        // Explicit keyboard/back hides cancel the bridge before this callback.
+        if(handwritingRebuild?.let {SystemClock.uptimeMillis()>it.until}==true)clearHandwritingRebuild()
         finishQuickFloatAdjustment()
         if (::bottomStrip.isInitialized) bottomStrip.cancelCursorGesture()
         hideInline()
         super.onWindowHidden()
         root?.requestApplyInsets()
+    }
+
+    override fun requestHideSelf(flags:Int) {
+        clearHandwritingRebuild()
+        super.requestHideSelf(flags)
+    }
+
+    override fun onKeyDown(keyCode:Int,event:android.view.KeyEvent):Boolean {
+        if(keyCode==android.view.KeyEvent.KEYCODE_BACK)clearHandwritingRebuild()
+        return super.onKeyDown(keyCode,event)
     }
 
     override fun onFinishInput() {
@@ -1235,12 +1273,27 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         val orientationChanged = lastOrientation != newConfig.orientation
+        traceTestComposition("configuration-entry",newConfig.orientation,if(panel==Panel.HAND)1 else 0)
+        // The IME view and host editor can rebuild in separate callbacks.
+        // Retain a short, owner-checked bridge for this orientation transition.
+        val owner=currentInputEditorInfo
+        val writing=handView?.takeIf {orientationChanged&&isInputViewShown&&panel==Panel.HAND&&
+            owner!=null&&owner.fieldId!=0&&!VaultFields.sensitive(owner)}
+        val wasFull=writing!=null&&fullHandOverlay!=null
+        if(writing!=null&&owner!=null) {
+            clearHandwritingRebuild()
+            handwritingRebuild=HandwritingRebuild(writing,owner.packageName,owner.fieldId,owner.inputType,
+                owner.imeOptions,owner.privateImeOptions,wasFull,newConfig.orientation,SystemClock.uptimeMillis()+2000)
+            main.postDelayed(expireHandwritingRebuild,2000)
+        }
         if(orientationChanged)finishQuickFloatAdjustment()
         lastOrientation = newConfig.orientation
         super.onConfigurationChanged(newConfig)
         if (orientationChanged && panel == Panel.ADJUST) closePanel(render = false, animate = false)
         if (panel != Panel.ADJUST) floating = V3Prefs.keyboardForm(this) == KeyboardForm.FLOATING
         if (root != null) { applyFloat(); applySkin() }
+        currentInputEditorInfo?.let(::restoreHandwritingRebuild)
+        traceTestComposition("configuration-exit",if(panel==Panel.HAND)1 else 0,if(fullHandOverlay!=null)1 else 0)
     }
 
     override fun onSharedPreferenceChanged(p: SharedPreferences?, key: String?) {
@@ -2379,6 +2432,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onKey(key: Key) {
+        clearHandwritingRebuild()
         if(!passwordField && sink==Sink.NONE && android.util.Log.isLoggable("KongyeTouch",android.util.Log.DEBUG))
             android.util.Log.d("KongyeTouch","key=${key.kind} output=${key.out} letters=${key.letters} rawBefore=${seq.joinToString("")}")
         // An immediate space must choose the just-typed word, never the previous
@@ -2908,6 +2962,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onTool(id: String) {
+        clearHandwritingRebuild()
         if(pendingSymbol!=null || deferFollowingActions) {followingActions.addLast {onTool(id)};return}
         if(passwordField && id in setOf("voice","translate","handwrite","undo","redo")) { message("密码框中不使用此工具");return }
         // 再点一下正打开的那个工具：收起面板回到键盘
@@ -2966,6 +3021,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onExpand() {
+        clearHandwritingRebuild()
         if(pendingSymbol!=null || deferFollowingActions)return
         if (panel == Panel.HAND || panel == Panel.HAND_CANDS) {
             openPanel(if (panel == Panel.HAND) Panel.HAND_CANDS else Panel.HAND)
@@ -4348,6 +4404,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     private fun handAction(action:String) {
+        clearHandwritingRebuild()
         when(action) {
             "del" -> if(handView?.empty==false)handView?.clear() else onKey(Key(Kind.DEL))
             "space" -> if(handCands.isNotEmpty())onCandidate(0)else typeChar(" ")
@@ -4361,7 +4418,9 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if(enabled) {
             if(fullHandOverlay!=null || panel!=Panel.HAND)return
             val view=handView ?: return
-            val actionSize=view.actionButtonSize(view.height.takeIf {it>0} ?: panelHost.height.takeIf {it>0} ?: keyboard.desiredHeight())
+            // A retained view can still have its old full-screen height here.
+            // Use the current orientation's half-keyboard height for all six keys.
+            val actionSize=view.actionButtonSize(keyboard.desiredHeight())
             (view.parent as? android.view.ViewGroup)?.removeView(view)
             view.fullScreen=true
             view.setBackgroundColor(withAlpha(android.graphics.Color.BLACK,48))

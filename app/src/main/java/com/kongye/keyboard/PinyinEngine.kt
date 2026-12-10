@@ -131,7 +131,11 @@ object PinyinEngine {
                     SpellingAssist.edits(keys.joinToString(""),first.py.orEmpty()).let {edits->edits.isNotEmpty() && edits.all {it.kind==3}})
             val ranked = if (repairs.isEmpty()) words else
                 ((if (keepFirst) words.take(1) else emptyList()) + repairs + words).distinctBy { it.w }
-            return PinyinExpressions.insert((Lexicon.userCandidates(keys,true)+ranked).distinctBy {it.w}, keys)
+            // Rank after both decoders merge, before personal choices and
+            // expressions. Do not feed ranking back into query generation.
+            val ordered=if(FcitxEngine.rankRepairCandidates)FcitxEngine.rankRepairs(keys.joinToString(""),ranked)else ranked
+            val finalOrder=if(FcitxEngine.prioritizeRepairHomophones)FcitxEngine.prioritizeHomophones(keys.joinToString(""),ordered)else ordered
+            return PinyinExpressions.insert((Lexicon.userCandidates(keys,true)+finalOrder).distinctBy {it.w}, keys)
         }
         val raw=keys.joinToString("")
         // Use the same spelling snapshot for both execution modes and reuse it

@@ -78,11 +78,20 @@ object EnglishInput {
         val word = names[raw] ?: raw
         val candidate = Cand(word, raw.length, null, 0f,inputDisplay=raw)
         val result = base.filterNot { it.w == word && it.n == raw.length }.toMutableList()
-        // An English word that is also full pinyin keeps Chinese as the first choice.
+        // A complete pinyin spelling may also be an English word (fan, man,
+        // can...). Reserve the first three verified whole Chinese choices,
+        // rather than placing the English spelling ahead of the second one.
         val pinyin = Lexicon.decode(raw)
         val completePinyin = pinyin.joinToString("") == raw &&
             pinyin.all { it in Lexicon.pinyinSyllables() }
-        val position = if (raw in names || raw.length >= 3 && !completePinyin) 0 else minOf(1, result.size)
+        val chineseEnd = if(completePinyin) result.indices.asSequence().filter {index->
+            val c=result[index]
+            c.n==raw.length && !c.correction &&
+                c.py.orEmpty().replace(" ","").replace("'","")==raw &&
+                c.w.codePoints().anyMatch {Character.UnicodeScript.of(it)==Character.UnicodeScript.HAN}
+        }.take(3).lastOrNull()?.plus(1) else null
+        val position = if (raw in names || raw.length >= 3 && !completePinyin) 0
+            else maxOf(minOf(1,result.size),chineseEnd ?: 0)
         result.add(position, candidate)
         return result
     }

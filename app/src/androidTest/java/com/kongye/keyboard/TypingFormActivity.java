@@ -66,6 +66,8 @@ public final class TypingFormActivity extends android.app.Activity {
                 if("rewrite-restart".equals(command)){field.setText("新甲乙丙");field.setSelection(4);}
                 if("move-restart".equals(command))field.setSelection(1,1);
                 if("options-restart".equals(command))field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+                if("password-restart".equals(command))field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                if("normal-restart".equals(command))field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
                 if("recreate".equals(command)) {
                     android.view.ViewGroup parent=(android.view.ViewGroup)field.getParent();int at=parent.indexOfChild(field);
                     android.widget.EditText replacement=tracedField();replacement.setId(300);replacement.setContentDescription("独立输入测试框");replacement.setInputType(field.getInputType());replacement.setImeOptions(field.getImeOptions());replacement.setText("甲乙丙丁");replacement.setSelection(4);replacement.setSaveEnabled(false);

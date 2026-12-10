@@ -138,6 +138,7 @@ object SpellingAssist {
     }
 
     @Volatile var correctionFlags=15
+    @Volatile internal var lowFrequencyFallback=true
 
     /** Probe one edit at an unresolved interior syllable. Leave the other
      * syllables intact, including any valid initials in the same sentence. */
@@ -211,14 +212,17 @@ object SpellingAssist {
     fun repairs(raw:String,current:()->Boolean={true}):List<String> {
         if(correctionFlags==0 || raw.length !in 3..32 || raw.any {it !in 'a'..'z'})return emptyList()
         if(!current())throw java.util.concurrent.CancellationException()
-        val key=RepairKey(raw,correctionFlags,Lexicon.spellingRevision)
+        val key=RepairKey(raw,correctionFlags,Lexicon.spellingRevision,lowFrequencyFallback)
         synchronized(repairCache){repairCache[key]?.let{return it}}
         val result=buildRepairs(raw,current)
         if(!current())throw java.util.concurrent.CancellationException()
-        if(key.flags==correctionFlags&&key.revision==Lexicon.spellingRevision)synchronized(repairCache){repairCache[key]=result}
+        if(key.flags==correctionFlags&&key.revision==Lexicon.spellingRevision&&key.low==lowFrequencyFallback)synchronized(repairCache){repairCache[key]=result}
         return result
     }
-    private data class RepairKey(val raw:String,val flags:Int,val revision:Int)
+    private data class RepairKey(val raw:String,val flags:Int,val revision:Int,val low:Boolean)
+    /** Full spelling cost for ranking already-decoded alternatives, never abbreviation expansion. */
+    internal fun repairDistance(raw:String,reading:String):Int =
+        StrictEdits(plain(raw),correctionFlags).distance(plain(reading))
     private val repairCache=object:LinkedHashMap<RepairKey,List<String>>(8,.75f,true){
         override fun removeEldestEntry(eldest:MutableMap.MutableEntry<RepairKey,List<String>>?)=size>4
     }
@@ -256,15 +260,24 @@ object SpellingAssist {
         }.filter {it.second<10000}
             .sortedWith(compareByDescending<Pair<String,Int>> {Lexicon.spellingFrequency(it.first)}.thenBy {it.second})
             .take(12).map {it.first}.toList()
-        if(raw.length !in 4..16 || Lexicon.spellingFrequency(raw)>0)return single
+        if(raw.length !in 4..16)return single
         val matcher=StrictEdits(raw,correctionFlags)
-        val compound=Lexicon.compoundSpellings(raw.length).filter {spelling->
+        val compound=if(Lexicon.spellingFrequency(raw)>0)emptyList()else Lexicon.compoundSpellings(raw.length).filter {spelling->
             if(!current())throw java.util.concurrent.CancellationException()
             matcher.doubleRepair(spelling)
         }.sortedByDescending {Lexicon.spellingFrequency(it)}.take(3).toList()
         // Preserve supported one-edit alternatives before adding a few two-edit
         // words. The native query budget stays at twelve, even for mixed errors.
-        return (single.filter {Lexicon.spellingFrequency(it)>0}+compound+single).distinct().take(12)
+        val ordinary=(single.filter {Lexicon.spellingFrequency(it)>0}+compound+single).distinct().take(12)
+        if(!lowFrequencyFallback)return ordinary
+        val supported=ordinary.filter {Lexicon.spellingFrequency(it)>0}
+        val room=minOf(2,12-supported.size)
+        if(room<=0)return ordinary
+        val lower=Lexicon.lowFrequencyPool(raw).asSequence().filter {spelling->
+            if(!current())throw java.util.concurrent.CancellationException()
+            matcher.doubleRepair(spelling)
+        }.sortedWith(compareByDescending<String>{Lexicon.lowFrequencySpellingScore(it)}.thenBy {it}).take(room).toList()
+        return (supported+lower+ordinary).distinct().take(12)
     }
 
     /** Banded restricted Damerau distance, reusing three small rows per lookup.

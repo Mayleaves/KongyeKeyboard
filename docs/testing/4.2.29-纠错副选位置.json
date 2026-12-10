@@ -1,0 +1,1072 @@
+{
+  "date": "2026-12-09",
+  "version": "4.2.29",
+  "versionCode": 113,
+  "status": "ACCEPTED_LIMITED_PHONE_AND_EMULATOR",
+  "scope": "Bounded secondary repair swaps into unverified native complete-phrase slots. Existing fixed-word slots, first choice and all objects retained; no new query or dictionary weight.",
+  "device": {
+    "serial": "emulator-5554",
+    "model": "sdk_gphone64_x86_64",
+    "api": 37,
+    "apkSha256": "9043479968ce824e53be53e4fd84c96d27162b2585d275be38250e37278e9778",
+    "finalTestApkSha256": "8a0925f2b08b5d168e056b42a8e616cee84b1b9d7612a88d1d96da4036c606a2",
+    "installedVerified": "build/pinyin41/2026-12-09/201927-4989a5/installed-verified.json"
+  },
+  "phone": {
+    "directory": "build/pinyin41/2026-12-09/202724-baf7f9",
+    "verified": {
+      "serial": "77079774",
+      "version": "4.2.29",
+      "versionCode": 113,
+      "apkSha256": "1d31b62d607296fda0d085c4a85e058b90099c194a05ba25f5be6b2d0f0f2508",
+      "matchesTestedApk": true,
+      "defaultIme": "com.kongye.keyboard/.KongyeIME",
+      "fixtureClosed": true,
+      "currentSettingsMapRestored": true,
+      "userLexiconHashRestored": true,
+      "typingStatsHashRestored": true,
+      "allCapturedDataHashesMatch": true,
+      "runDirectory": "build/pinyin41/2026-12-09/202724-baf7f9"
+    },
+    "summary": {
+      "started": "2026-12-09T20:27:24.844793+08:00",
+      "finished": "2026-12-09T20:28:13.503869+08:00",
+      "serial": "77079774",
+      "phoneUiAuthorized": true,
+      "model": "25113PN0EC",
+      "abi": "arm64-v8a",
+      "version": "4.2.29",
+      "apkSha256": "1d31b62d607296fda0d085c4a85e058b90099c194a05ba25f5be6b2d0f0f2508",
+      "testApkSha256": "8a0925f2b08b5d168e056b42a8e616cee84b1b9d7612a88d1d96da4036c606a2",
+      "runs": [
+        {
+          "name": "validation",
+          "kind": "corpus",
+          "passed": true,
+          "cases": 71,
+          "failures": 0,
+          "reviews": 6,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "firstBatchP50Ms": 8,
+          "firstBatchP95Ms": 23,
+          "totalP95Ms": 35
+        },
+        {
+          "name": "repair-homophones",
+          "kind": "regression",
+          "passed": true,
+          "cases": 52,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "reviews": 0
+        },
+        {
+          "name": "repair-ranking",
+          "kind": "regression",
+          "passed": true,
+          "cases": 52,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "reviews": 0,
+          "nativeTailReviews": 4
+        },
+        {
+          "name": "fast-spelling-ui",
+          "kind": "regression",
+          "passed": true,
+          "cases": 41,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "phone-fast-typing-warm",
+          "kind": "regression",
+          "passed": true,
+          "cases": 7,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "nativeBatchCalls": 86,
+          "nativeBatchEnabled": true,
+          "candidateDrawStartP50Ms": 116,
+          "candidateDrawStartP95Ms": 216,
+          "firstCandidateDrawStartP50Ms": 18,
+          "firstCandidateDrawStartP95Ms": 33
+        }
+      ],
+      "status": "PASSED"
+    },
+    "currentSnapshotRestored": {
+      "settingsMap": true,
+      "userLexicon": true,
+      "typingStats": true,
+      "hashesMatch": true
+    },
+    "nativeTailReviews": [
+      {
+        "input": "xuexiso",
+        "round": 0,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[㞽, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㡜, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䤕, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㨹, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㰒, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䩈, 3, hui, 0.0, false, true, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㙾, 3, xi, 0.0, false, true, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㧒, 3, yu, 0.0, false, true, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㔢, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䀗, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䆝, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䆷, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[雤, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[辪, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[辥, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䀜, 3, gu, 0.0, false, true, false, fcitx/pinyin, xuexiso, xuexiso]"
+        ]
+      },
+      {
+        "input": "dianynig",
+        "round": 0,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[槇, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[齻, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[瘨, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[蜔, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[蕇, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[蒧, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[䧃, 4, tian, 0.0, false, true, false, fcitx/pinyin, dianynig, dianynig]",
+          "[顚, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[腍, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[㸃, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[㒹, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[癲, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[㵤, 4, sha, 0.0, false, true, false, fcitx/pinyin, dianynig, dianynig]",
+          "[窴, 4, tian, 0.0, false, true, false, fcitx/pinyin, dianynig, dianynig]"
+        ]
+      },
+      {
+        "input": "diannao",
+        "round": 0,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[猠, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[澱, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[槇, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[椣, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[敟, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[瘨, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[敁, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[攧, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[扂, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[䓦, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[厧, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[䀡, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[㼭, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[㸃, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[墊, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[壂, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[㶘, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[䩚, 4, di, 0.0, false, true, false, fcitx/pinyin, diannao, diannao]"
+        ]
+      },
+      {
+        "input": "tinaqi",
+        "round": 1,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[搷, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[銽, 4, gua, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[賟, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[訮, 4, yan, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[磌, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[䄕, 4, she, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[䏦, 4, gua, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[䐌, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]"
+        ]
+      }
+    ],
+    "actualCandidateRanks": [
+      {
+        "input": "tuoix",
+        "target": "拖鞋",
+        "strategy": "compound-tap",
+        "mask": 15,
+        "targetRank": 6,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      },
+      {
+        "input": "bianij",
+        "target": "边际",
+        "strategy": "compound-tap",
+        "mask": 15,
+        "targetRank": 13,
+        "betweenScenarioQuiescenceMs": 150,
+        "passed": true
+      }
+    ],
+    "scope": "Existing explicitly authorized confined modes only. New 44-pair snapshot probe remains emulator-only; no frozen-label or product-source changes during phone acceptance.",
+    "automationUpdated": {
+      "id": "automation",
+      "status": "ACTIVE",
+      "updatedAt": 1796819428935,
+      "promptSha256": "2a0eaa22bdc3f39f229afbd0eea1c6ffd7dc108b92bec51aa642371bc47e3b1f",
+      "scheduleUnchanged": true,
+      "threadUnchanged": true,
+      "phoneAcceptanceUpdated": true
+    }
+  },
+  "experiments": [
+    {
+      "directory": "build/pinyin41/2026-12-09/200921-492221",
+      "policy": "frequency-based insertion v1",
+      "structuralProbePassed": true,
+      "accepted": false,
+      "reason": "shihsi→实时 rank 7→8 despite other improvements; rejected for ranking regression"
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/201114-27fb56",
+      "policy": "unverified-slot swap v2",
+      "passed": false,
+      "reason": "test assertion incorrectly protected the secondary words that it was meant to move; kept original failed report"
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/201205-14a4ab",
+      "policy": "same v2; explicit primary-only protected-slot assertion",
+      "passed": true,
+      "productChanged": false
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/201330-06d560",
+      "policy": "production integration A/B/BA",
+      "passed": true,
+      "pairs": 44
+    }
+  ],
+  "final": {
+    "directory": "build/pinyin41/2026-12-09/201927-4989a5",
+    "passed": true,
+    "pairs": 44,
+    "nativeSelections": 36,
+    "rankReviews": [],
+    "sameObjects": true,
+    "protectedSlotsPreserved": true,
+    "leaderPreserved": true,
+    "idempotent": true,
+    "integrationMatches": true,
+    "sameNativeWork": true,
+    "rows": [
+      {
+        "round": 0,
+        "split": "exposed-regression",
+        "input": "tuoix",
+        "target": "拖鞋",
+        "beforeRank": 23,
+        "afterRank": 6,
+        "moved": 2,
+        "nativeConsumed": 5
+      },
+      {
+        "round": 0,
+        "split": "exposed-regression",
+        "input": "bianij",
+        "target": "边际",
+        "beforeRank": 17,
+        "afterRank": 13,
+        "moved": 2,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "exposed-regression",
+        "input": "jianjei",
+        "target": "简洁",
+        "beforeRank": 3,
+        "afterRank": 3,
+        "moved": 2,
+        "nativeConsumed": 7
+      },
+      {
+        "round": 0,
+        "split": "exposed-regression",
+        "input": "shihsi",
+        "target": "实时",
+        "beforeRank": 7,
+        "afterRank": 7,
+        "moved": 2,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "exposed-regression",
+        "input": "kianjei",
+        "target": "连接",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 1,
+        "nativeConsumed": 7
+      },
+      {
+        "round": 0,
+        "split": "exposed-regression",
+        "input": "weuren",
+        "target": "确认",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 1,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "new-validation",
+        "input": "shoyui",
+        "target": "手艺",
+        "beforeRank": 0,
+        "afterRank": 0,
+        "moved": 2,
+        "nativeConsumed": null
+      },
+      {
+        "round": 0,
+        "split": "new-validation",
+        "input": "zhida",
+        "target": "指导",
+        "beforeRank": 3,
+        "afterRank": 3,
+        "moved": 0,
+        "nativeConsumed": null
+      },
+      {
+        "round": 0,
+        "split": "new-validation",
+        "input": "zhongi",
+        "target": "中医",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 2,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "new-validation",
+        "input": "julii",
+        "target": "举例",
+        "beforeRank": 4,
+        "afterRank": 4,
+        "moved": 2,
+        "nativeConsumed": 5
+      },
+      {
+        "round": 0,
+        "split": "new-validation",
+        "input": "jignji",
+        "target": "竞技",
+        "beforeRank": 3,
+        "afterRank": 3,
+        "moved": 2,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "new-validation",
+        "input": "yaoipn",
+        "target": "药品",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "new-validation",
+        "input": "menpaio",
+        "target": "门票",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 0,
+        "nativeConsumed": 7
+      },
+      {
+        "round": 0,
+        "split": "new-validation",
+        "input": "jidna",
+        "target": "鸡蛋",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 2,
+        "nativeConsumed": 5
+      },
+      {
+        "round": 0,
+        "split": "legal-control",
+        "input": "tuoxie",
+        "target": "拖鞋",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "legal-control",
+        "input": "bianji",
+        "target": "边际",
+        "beforeRank": 7,
+        "afterRank": 7,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "legal-control",
+        "input": "zhidao",
+        "target": "指导",
+        "beforeRank": 3,
+        "afterRank": 3,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "legal-control",
+        "input": "bj",
+        "target": "北京",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 0,
+        "nativeConsumed": 2
+      },
+      {
+        "round": 0,
+        "split": "legal-control",
+        "input": "kaoshi",
+        "target": "考试",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 0,
+        "split": "legal-control",
+        "input": "cshi",
+        "target": "城市",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 0,
+        "nativeConsumed": 4
+      },
+      {
+        "round": 0,
+        "split": "master-off",
+        "input": "tuoix",
+        "target": "拖鞋",
+        "beforeRank": 0,
+        "afterRank": 0,
+        "moved": 0,
+        "nativeConsumed": null
+      },
+      {
+        "round": 0,
+        "split": "master-off",
+        "input": "bianij",
+        "target": "边际",
+        "beforeRank": 0,
+        "afterRank": 0,
+        "moved": 0,
+        "nativeConsumed": null
+      },
+      {
+        "round": 1,
+        "split": "exposed-regression",
+        "input": "tuoix",
+        "target": "拖鞋",
+        "beforeRank": 23,
+        "afterRank": 6,
+        "moved": 2,
+        "nativeConsumed": 5
+      },
+      {
+        "round": 1,
+        "split": "exposed-regression",
+        "input": "bianij",
+        "target": "边际",
+        "beforeRank": 17,
+        "afterRank": 13,
+        "moved": 2,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "exposed-regression",
+        "input": "jianjei",
+        "target": "简洁",
+        "beforeRank": 3,
+        "afterRank": 3,
+        "moved": 2,
+        "nativeConsumed": 7
+      },
+      {
+        "round": 1,
+        "split": "exposed-regression",
+        "input": "shihsi",
+        "target": "实时",
+        "beforeRank": 7,
+        "afterRank": 7,
+        "moved": 2,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "exposed-regression",
+        "input": "kianjei",
+        "target": "连接",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 1,
+        "nativeConsumed": 7
+      },
+      {
+        "round": 1,
+        "split": "exposed-regression",
+        "input": "weuren",
+        "target": "确认",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 1,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "new-validation",
+        "input": "shoyui",
+        "target": "手艺",
+        "beforeRank": 0,
+        "afterRank": 0,
+        "moved": 2,
+        "nativeConsumed": null
+      },
+      {
+        "round": 1,
+        "split": "new-validation",
+        "input": "zhida",
+        "target": "指导",
+        "beforeRank": 3,
+        "afterRank": 3,
+        "moved": 0,
+        "nativeConsumed": null
+      },
+      {
+        "round": 1,
+        "split": "new-validation",
+        "input": "zhongi",
+        "target": "中医",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 2,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "new-validation",
+        "input": "julii",
+        "target": "举例",
+        "beforeRank": 4,
+        "afterRank": 4,
+        "moved": 2,
+        "nativeConsumed": 5
+      },
+      {
+        "round": 1,
+        "split": "new-validation",
+        "input": "jignji",
+        "target": "竞技",
+        "beforeRank": 3,
+        "afterRank": 3,
+        "moved": 2,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "new-validation",
+        "input": "yaoipn",
+        "target": "药品",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "new-validation",
+        "input": "menpaio",
+        "target": "门票",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 0,
+        "nativeConsumed": 7
+      },
+      {
+        "round": 1,
+        "split": "new-validation",
+        "input": "jidna",
+        "target": "鸡蛋",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 2,
+        "nativeConsumed": 5
+      },
+      {
+        "round": 1,
+        "split": "legal-control",
+        "input": "tuoxie",
+        "target": "拖鞋",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "legal-control",
+        "input": "bianji",
+        "target": "边际",
+        "beforeRank": 7,
+        "afterRank": 7,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "legal-control",
+        "input": "zhidao",
+        "target": "指导",
+        "beforeRank": 3,
+        "afterRank": 3,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "legal-control",
+        "input": "bj",
+        "target": "北京",
+        "beforeRank": 2,
+        "afterRank": 2,
+        "moved": 0,
+        "nativeConsumed": 2
+      },
+      {
+        "round": 1,
+        "split": "legal-control",
+        "input": "kaoshi",
+        "target": "考试",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 0,
+        "nativeConsumed": 6
+      },
+      {
+        "round": 1,
+        "split": "legal-control",
+        "input": "cshi",
+        "target": "城市",
+        "beforeRank": 1,
+        "afterRank": 1,
+        "moved": 0,
+        "nativeConsumed": 4
+      },
+      {
+        "round": 1,
+        "split": "master-off",
+        "input": "tuoix",
+        "target": "拖鞋",
+        "beforeRank": 0,
+        "afterRank": 0,
+        "moved": 0,
+        "nativeConsumed": null
+      },
+      {
+        "round": 1,
+        "split": "master-off",
+        "input": "bianij",
+        "target": "边际",
+        "beforeRank": 0,
+        "afterRank": 0,
+        "moved": 0,
+        "nativeConsumed": null
+      }
+    ],
+    "settingsPreserved": true,
+    "personalDataPreserved": true
+  },
+  "regressions": {
+    "directory": "build/pinyin41/2026-12-09/201703-a800fb",
+    "summary": {
+      "started": "2026-12-09T20:17:03.642237+08:00",
+      "serial": "emulator-5554",
+      "runs": [
+        {
+          "name": "validation",
+          "kind": "corpus",
+          "passed": true,
+          "cases": 71,
+          "failures": 0,
+          "reviews": 6,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "firstBatchP50Ms": 13,
+          "firstBatchP95Ms": 39,
+          "totalP95Ms": 124
+        },
+        {
+          "name": "correction-matrix",
+          "kind": "regression",
+          "passed": true,
+          "cases": 216,
+          "failures": 0,
+          "reviews": 0,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "firstBatchP50Ms": 8,
+          "firstBatchP95Ms": 48,
+          "totalP95Ms": 267
+        },
+        {
+          "name": "fuzzy-switches",
+          "kind": "regression",
+          "passed": true,
+          "cases": 144,
+          "failures": 0,
+          "reviews": 4,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "firstBatchP50Ms": 3,
+          "firstBatchP95Ms": 11,
+          "totalP95Ms": 16
+        },
+        {
+          "name": "fast-spelling-ui",
+          "kind": "regression",
+          "passed": true,
+          "cases": 41,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "phonetic-prefix",
+          "kind": "regression",
+          "passed": true,
+          "cases": 15,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "learning-400",
+          "kind": "regression",
+          "passed": true
+        }
+      ],
+      "status": "PASSED",
+      "phoneUiAuthorized": false,
+      "model": "sdk_gphone64_x86_64",
+      "abi": "x86_64",
+      "version": "4.2.29",
+      "apkSha256": "9043479968ce824e53be53e4fd84c96d27162b2585d275be38250e37278e9778",
+      "testApkSha256": "bfb6ca4a357a84530b92d00fb46ee64d833878d21cdc75e64961fa92657ac0cb",
+      "finished": "2026-12-09T20:18:36.044005+08:00"
+    },
+    "historicalHomophonePairs": 52,
+    "historicalHomophonePassed": true,
+    "historicalWholePrimaryOrderUnchangedPairs": 34,
+    "historicalPrimaryContentPreserved": true,
+    "historicalFixedPrimaryPositionsPreserved": true,
+    "historicalRankingPairs": 52,
+    "historicalRankingPassed": true,
+    "historicalRankingReviews": [],
+    "nativeTailReviews": [
+      {
+        "input": "tinaqi",
+        "round": 0,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[搷, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[銽, 4, gua, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[賟, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[訮, 4, yan, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[磌, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[䄕, 4, she, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[䏦, 4, gua, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[䐌, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]"
+        ]
+      },
+      {
+        "input": "xuexiso",
+        "round": 0,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[㞽, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㡜, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䤕, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㨹, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㰒, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䩈, 3, hui, 0.0, false, true, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㙾, 3, xi, 0.0, false, true, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㧒, 3, yu, 0.0, false, true, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[㔢, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䀗, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䆝, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䆷, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[雤, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[辪, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[辥, 3, xue, 0.0, false, false, false, fcitx/pinyin, xuexiso, xuexiso]",
+          "[䀜, 3, gu, 0.0, false, true, false, fcitx/pinyin, xuexiso, xuexiso]"
+        ]
+      },
+      {
+        "input": "kanjain",
+        "round": 0,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[㸔, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[龕, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[䁍, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[㘛, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[矙, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[磡, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[歁, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[欿, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[㵎, 3, jian, 0.0, false, true, false, fcitx/pinyin, kanjain, kanjain]",
+          "[檻, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[扻, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[㙳, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[墈, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[塪, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[輱, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[崁, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[䫲, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[䘓, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]"
+        ]
+      },
+      {
+        "input": "dianynig",
+        "round": 0,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[顚, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[腍, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[㸃, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[㒹, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[癲, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[磹, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[窴, 4, tian, 0.0, false, true, false, fcitx/pinyin, dianynig, dianynig]",
+          "[䩇, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[猠, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[㚲, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[橝, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[槇, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[椣, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[澱, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]"
+        ]
+      },
+      {
+        "input": "shouji",
+        "round": 0,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[扱, 4, xi, 0.0, false, true, false, fcitx/pinyin, shouji, shouji]",
+          "[揤, 4, ji, 0.0, false, true, false, fcitx/pinyin, shouji, shouji]",
+          "[擑, 4, jie, 0.0, false, true, false, fcitx/pinyin, shouji, shouji]",
+          "[撠, 4, ji, 0.0, false, true, false, fcitx/pinyin, shouji, shouji]"
+        ]
+      },
+      {
+        "input": "diannao",
+        "round": 0,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[猠, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[澱, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[槇, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[椣, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[敟, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[瘨, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[敁, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[攧, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[扂, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[㓠, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[齻, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[顛, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[顚, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[頕, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[嵮, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[電, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[阽, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[婰, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]"
+        ]
+      },
+      {
+        "input": "tinaqi",
+        "round": 1,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[磌, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[䄕, 4, she, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[䏦, 4, gua, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[䐌, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[搷, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[銽, 4, gua, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[賟, 4, tian, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]",
+          "[訮, 4, yan, 0.0, false, true, false, fcitx/pinyin, tinaqi, tinaqi]"
+        ]
+      },
+      {
+        "input": "gongzup",
+        "round": 1,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[鞏, 4, gong, 0.0, false, false, false, fcitx/pinyin, gongzup, gongzup]",
+          "[羾, 4, gong, 0.0, false, false, false, fcitx/pinyin, gongzup, gongzup]",
+          "[渱, 4, gong, 0.0, false, false, false, fcitx/pinyin, gongzup, gongzup]",
+          "[糿, 4, you, 0.0, false, true, false, fcitx/pinyin, gongzup, gongzup]",
+          "[玜, 4, hong, 0.0, false, true, false, fcitx/pinyin, gongzup, gongzup]",
+          "[㭟, 4, gong, 0.0, false, false, false, fcitx/pinyin, gongzup, gongzup]",
+          "[匑, 4, gong, 0.0, false, false, false, fcitx/pinyin, gongzup, gongzup]",
+          "[貢, 4, gong, 0.0, false, false, false, fcitx/pinyin, gongzup, gongzup]",
+          "[躳, 4, gong, 0.0, false, false, false, fcitx/pinyin, gongzup, gongzup]",
+          "[輁, 4, gong, 0.0, false, false, false, fcitx/pinyin, gongzup, gongzup]"
+        ]
+      },
+      {
+        "input": "kanjain",
+        "round": 1,
+        "baselineVaries": false,
+        "allDifferencesObservedOff": false,
+        "differences": [
+          "[檻, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[扻, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[㙳, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[墈, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[塪, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[輱, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[崁, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[䫲, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[䘓, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[㸔, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[龕, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[䁍, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[㘛, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[矙, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[磡, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[歁, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[欿, 3, kan, 0.0, false, false, false, fcitx/pinyin, kanjain, kanjain]",
+          "[㵎, 3, jian, 0.0, false, true, false, fcitx/pinyin, kanjain, kanjain]"
+        ]
+      },
+      {
+        "input": "dianynig",
+        "round": 1,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": false,
+        "differences": [
+          "[䩇, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[猠, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[㚲, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[橝, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[椣, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[澱, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[㵤, 4, sha, 0.0, false, true, false, fcitx/pinyin, dianynig, dianynig]",
+          "[蹎, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[瘨, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[磹, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[蜔, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[蕇, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[蒧, 4, dian, 0.0, false, false, false, fcitx/pinyin, dianynig, dianynig]",
+          "[䧃, 4, tian, 0.0, false, true, false, fcitx/pinyin, dianynig, dianynig]"
+        ]
+      },
+      {
+        "input": "diannao",
+        "round": 1,
+        "baselineVaries": true,
+        "allDifferencesObservedOff": true,
+        "differences": [
+          "[㓠, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[齻, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[顛, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[顚, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[頕, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[嵮, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[電, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[婰, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[鈿, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[蜔, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[蕇, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[蒧, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[腍, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[磹, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[癲, 4, dian, 0.0, false, false, false, fcitx/pinyin, diannao, diannao]",
+          "[窴, 4, tian, 0.0, false, true, false, fcitx/pinyin, diannao, diannao]"
+        ]
+      }
+    ]
+  },
+  "limitations": [
+    "Only two exposed target families gained rank, not new coverage; eight supplemental inputs have no target-rank gain. All have now been exposed during prototype evaluation.",
+    "shoyui→手艺 remains absent. 边际 remains rank 13.",
+    "bianij contains four unknown assembled full phrases without nativeChoice; they remain protected by the conservative source guard. Do not simply remove guard without identifying entry/sentence/personal origin.",
+    "Validation has six unchanged ranking-review ids; fuzzy has four tail reviews; historical primary-ranking comparison has eleven native partial-character tail reviews, not declared resolved or attributed.",
+    "Phone accepted only in documented confined modes; no stable latency improvement claim.",
+    "Other coverage, position-2 composition residue, cold start/long sentence latency, polyphonic reading and handwriting scope exclusions remain open."
+  ],
+  "githubUploaded": false,
+  "frozenCorporaChanged": false,
+  "next": "Do not repeat accepted installation or regressions without source change/new failure. Diagnose bianij unknown assembled phrase origin or shoyui-page truncation with protected controls and new families; retain pending ranking/latency/coverage issues.",
+  "automation": {
+    "verified": {
+      "id": "automation",
+      "status": "ACTIVE",
+      "rrule": "FREQ=DAILY;BYHOUR=20;BYMINUTE=0;BYSECOND=0",
+      "targetThreadId": "01a1befe-d07f-7bd1-a0c5-2caeef3641d9",
+      "updatedAt": 1796819046790,
+      "promptSha256": "51a84c4edbc28a8dd2d8b907b4b370ce788c0b0a3a8bbdd409de8690a4a9dab9"
+    },
+    "scheduleUnchanged": true,
+    "threadUnchanged": true
+  },
+  "sourceSha256": {
+    "app/build.gradle.kts": "8ef21b866e0b0b94b85f5ac9f658749443eaa6d648356ec5391d7aea2b2b2f74",
+    "app/src/main/java/com/kongye/keyboard/FcitxEngine.kt": "0bb1da114c5849d494bfeee71c5d1e6e8b65c71f3e78bf94e8d9a80ba22f3df5",
+    "app/src/main/java/com/kongye/keyboard/PinyinEngine.kt": "9ff44867bf827b8a6fb8ccd7644163367a403a1218bb954f06ab9a34abafd53b",
+    "app/src/main/java/com/kongye/keyboard/Lexicon.kt": "1315f5b4935ae1f38f0fee37f2de8e76fc3ad8f954334f99a11fdcf68d768a50",
+    "app/src/main/java/com/kongye/keyboard/SpellingAssist.kt": "be22d5b197c2a8bbc89ca9a5122fe977295909fcaf7c3654e815dc489cc046e9",
+    "app/src/main/java/com/kongye/keyboard/KongyeIME.kt": "1e4ff31057cf018c38006c83e10e350fa54084c6dbaae3648386aee70bacf4e6",
+    "app/src/androidTest/java/com/kongye/keyboard/SecondaryRepairRankingProbe.kt": "cb5095c19dce11764f4cf592d28af7ea022d75b1f8bb1e64ccbcbc4df7c3faa9",
+    "app/src/androidTest/java/com/kongye/keyboard/RepairHomophoneRegression.kt": "665583c038647f7a6f4ae5b997ec643f7a28c08725c2597a9a7e456c11f5b0e8",
+    "app/src/androidTest/java/com/kongye/keyboard/RepairRankingRegression.kt": "ee96e51a1478d9eab8efa61639a3ab509695d7b47dab91a02a2d9816ff22e36d",
+    "tools/pinyin41/run_daily.py": "8383e32b9422b98fedd7ca655614c3288f3cd596b1faa614320eb628021f042c"
+  },
+  "phoneBeforeAcceptance": {
+    "serial": "77079774",
+    "observedLocked": true,
+    "installedVersion": "4.2.28",
+    "versionCode": 112,
+    "newVersionInstalled": false,
+    "newVersionTested": false
+  }
+}

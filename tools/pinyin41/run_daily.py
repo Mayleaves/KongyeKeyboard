@@ -35,6 +35,22 @@ EXTRA_MODES.add('candidate-latency')
 EXTRA_MODES.add('parallel-sentence')
 EXTRA_MODES.add('repair-order')
 EXTRA_MODES.add('repair-reuse')
+EXTRA_MODES.add('repair-ranking')
+EXTRA_MODES.add('low-frequency-repair')
+EXTRA_MODES.add('repair-homophones')
+EXTRA_MODES.add('secondary-ranking-probe')
+EXTRA_MODES.add('fan-candidates')
+EXTRA_MODES.add('reported-input')
+EXTRA_MODES.add('english-priority')
+EXTRA_MODES.add('repair-coverage-probe')
+EXTRA_MODES.add('spelling-generation-probe')
+EXTRA_MODES.add('repair-backfill')
+EXTRA_MODES.add('repair-backfill-ui')
+EXTRA_MODES.add('english-priority-ui')
+EXTRA_MODES.add('fuzzy-switches-no-homophones')
+HOMOPHONE_UI_MODES={'phone-fast-typing-warm-homophones-off-a','phone-fast-typing-warm-homophones-on-b','phone-fast-typing-warm-homophones-on-c','phone-fast-typing-warm-homophones-off-d'}
+HOMOPHONE_UI_MODES.update({'phone-fast-typing-warm-homophones-short-off-a','phone-fast-typing-warm-homophones-short-on-b','phone-fast-typing-warm-homophones-short-on-c','phone-fast-typing-warm-homophones-short-off-d'})
+EXTRA_MODES.update(HOMOPHONE_UI_MODES)
 EXTRA_MODES.add('handwriting-rotation')
 EXTRA_MODES.add('handwriting-resize')
 EXTRA_MODES.add('native-prefix')
@@ -65,6 +81,15 @@ PHONE_UI.add('bundled-batch')
 PHONE_UI.add('parallel-sentence')
 PHONE_UI.add('repair-order')
 PHONE_UI.add('repair-reuse')
+PHONE_UI.add('repair-ranking')
+PHONE_UI.add('low-frequency-repair')
+PHONE_UI.add('repair-homophones')
+PHONE_UI.add('reported-input')
+PHONE_UI.add('english-priority')
+PHONE_UI.add('repair-backfill')
+PHONE_UI.add('repair-backfill-ui')
+PHONE_UI.add('english-priority-ui')
+PHONE_UI.update(HOMOPHONE_UI_MODES)
 PHONE_UI.add('candidate-latency')
 PHONE_UI.add('handwriting-rotation')
 
@@ -98,11 +123,11 @@ def main():
     p.add_argument('--modes', nargs='*', choices=sorted(EXTRA_MODES), default=['pinyin-adversarial','pinyin-400'])
     p.add_argument('--build', action='store_true')
     p.add_argument('--install', action='store_true')
-    p.add_argument('--phone-checkpoint',action='store_true',help='Durably checkpoint current phone settings before APK installation and restore after the run')
+    p.add_argument('--phone-checkpoint',action='store_true',help='Durably checkpoint current phone settings before testing or APK installation and restore after the run')
     p.add_argument('--phone-ui',action='store_true',help='Use only after explicit user authorization; enables confined phone UI tests')
     p.add_argument('--require-native-batch',action='store_true',help='Require real batch hits in fast-typing profiles')
     args = p.parse_args()
-    if args.phone_checkpoint and (not args.phone_ui or not args.install or args.serial.startswith('emulator-')):p.error('--phone-checkpoint requires --phone-ui --install and a physical device')
+    if args.phone_checkpoint and (not args.phone_ui or args.serial.startswith('emulator-')):p.error('--phone-checkpoint requires --phone-ui and a physical device')
     if not args.splits and not args.modes: p.error('Select at least one corpus or regression mode')
     check_corpora()
     base = ROOT/'build/pinyin41'
@@ -203,7 +228,7 @@ def main():
                     summary['runs'].append({'name':mode,'kind':'regression','status':'SKIPPED','reason':'Requires dedicated emulator for learning/UI interaction'})
                     print('Skipped dedicated-emulator mode '+mode,flush=True);save();continue
                 print('Running '+mode,flush=True)
-                if mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse'}:
+                if mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','reported-input','english-priority','english-priority-ui','repair-backfill','repair-backfill-ui'} or mode in HOMOPHONE_UI_MODES:
                     # The preceding instrumentation can leave its test editor
                     # focused. Close only that fixture before starting a fresh
                     # instrumentation process, so old focus callbacks cannot
@@ -213,7 +238,7 @@ def main():
                 token=uuid.uuid4().hex
                 code,text=execute([ADB,'-s',args.serial,'shell','am','instrument','-w','-e','mode',mode,'-e','runToken',token,'-e','phoneUiAuthorized',str(args.phone_ui).lower(),RUNNER],folder/f'{mode}.log')
                 record={'name':mode,'kind':'regression','passed':success(code,text)}
-                if mode in {'fast-typing','fast-typing-warm','phone-fast-typing','phone-fast-typing-warm'}:
+                if mode in {'fast-typing','fast-typing-warm','phone-fast-typing','phone-fast-typing-warm'} or mode in HOMOPHONE_UI_MODES:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/fast-typing/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():
@@ -239,7 +264,7 @@ def main():
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
                         if not fresh:record['error']='Stale or incomplete phone smoke report'
                     else:record.update(passed=False,error='No phone UI report')
-                if mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','repair-reuse','bundled-batch'}:
+                if mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','secondary-ranking-probe','fan-candidates','reported-input','english-priority','english-priority-ui','repair-coverage-probe','spelling-generation-probe','repair-backfill','repair-backfill-ui','bundled-batch'}:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():
@@ -247,7 +272,9 @@ def main():
                         fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
                         record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'])
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
-                        if mode in {'parallel-sentence','repair-order','repair-reuse'}:record['reviews']=len(data.get('reviews',[]))
+                        if mode in {'parallel-sentence','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','secondary-ranking-probe'}:record['reviews']=len(data.get('reviews',[]))
+                        if mode=='repair-ranking':record['nativeTailReviews']=len(data.get('nativeTailReviews',[]))
+                        if mode=='repair-backfill':record['decoderReviews']=len(data.get('decoderReviews',[]))
                         if mode in {'composition-boundaries','composition-lifecycle','composition-restart'}:record['failures']=data.get('failures')
                         if mode=='composition-lifecycle':
                             record['diagnosticComplete']=data.get('diagnosticComplete')
@@ -302,9 +329,10 @@ def main():
                         record['passed'] &= fresh and not data['failures']
                         if not fresh:record['error']='Stale or incomplete symbol report'
                     else:record.update(passed=False,error='No symbol report')
-                if mode in {'fuzzy-switches','correction-matrix','lexicon-daily'}:
+                if mode in {'fuzzy-switches','fuzzy-switches-no-homophones','correction-matrix','lexicon-daily'}:
                     target=folder/f'{mode}.json'
-                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
+                    remote_mode='fuzzy-switches' if mode=='fuzzy-switches-no-homophones' else mode
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{remote_mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():
                         data=json.loads(target.read_text('utf8'))
                         fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']

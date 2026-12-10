@@ -1,0 +1,1935 @@
+{
+  "date": "2026-12-09",
+  "version": "4.2.32",
+  "versionCode": 116,
+  "status": "ACCEPTED_REPORTED_CASE_ON_PHONE",
+  "userReports": [
+    "OnePlus 4.2.17 fan showed unrelated leading choices and user could not find 饭",
+    "Update the phone",
+    "cheng should offer ×, then extend to all four arithmetic operators"
+  ],
+  "baselineEvidence": [
+    {
+      "directory": "build/pinyin41/2026-12-09/214349-63c392",
+      "status": "PASSED",
+      "version": "4.2.29",
+      "serial": "emulator-5554",
+      "apkSha256": "9043479968ce824e53be53e4fd84c96d27162b2585d275be38250e37278e9778",
+      "testApkSha256": "260f6f0465d27c1637d4a21cd1a3945e2542918c1486e6d3fec236501ea1a5ea",
+      "runs": [
+        {
+          "name": "fan-candidates",
+          "kind": "regression",
+          "passed": true,
+          "cases": 36,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "currentSnapshotRestored": null
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/214857-34cb39",
+      "status": "PASSED",
+      "version": "4.2.29",
+      "serial": "emulator-5554",
+      "apkSha256": "9043479968ce824e53be53e4fd84c96d27162b2585d275be38250e37278e9778",
+      "testApkSha256": "e1effc244d5f0281175dcb4cdb105fa79ad059f34ff112372d9c1bf54da23f34",
+      "runs": [
+        {
+          "name": "fan-candidates",
+          "kind": "regression",
+          "passed": true,
+          "cases": 72,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "currentSnapshotRestored": null
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/215053-d41add",
+      "status": "FAILED",
+      "version": "4.2.30",
+      "serial": "emulator-5554",
+      "apkSha256": "5eec94bebe4b6fa27ffbefd0fc70b8f9c42d5643d0f5c96a9bd888040d3324a0",
+      "testApkSha256": "1debd82b19de0f3d9b55e4ee2a9fd21b0c4636a9421a146c3afaa8a60de7a073",
+      "runs": [
+        {
+          "name": "reported-input",
+          "kind": "regression",
+          "passed": false,
+          "error": "No reported-input report"
+        }
+      ],
+      "currentSnapshotRestored": null
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/215446-14c78d",
+      "status": "PASSED",
+      "version": "4.2.30",
+      "serial": "emulator-5554",
+      "apkSha256": "5eec94bebe4b6fa27ffbefd0fc70b8f9c42d5643d0f5c96a9bd888040d3324a0",
+      "testApkSha256": "2bcfe3aecde35482ee52478a97e42f77cac1878f0acecd97ff967429804449ed",
+      "runs": [
+        {
+          "name": "reported-input",
+          "kind": "regression",
+          "passed": true,
+          "cases": 24,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "currentSnapshotRestored": null,
+      "error": "",
+      "completedStages": 24,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/215521-285538",
+      "status": "FAILED",
+      "version": "4.2.30",
+      "serial": "525114fb",
+      "apkSha256": "b1d00363408d6a49fe2a165bfabfeaf6fcd18fb8786dde1939ccc12cec698386",
+      "testApkSha256": "2bcfe3aecde35482ee52478a97e42f77cac1878f0acecd97ff967429804449ed",
+      "runs": [
+        {
+          "name": "validation",
+          "kind": "corpus",
+          "passed": true,
+          "cases": 71,
+          "failures": 0,
+          "reviews": 6,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "firstBatchP50Ms": 15,
+          "firstBatchP95Ms": 32,
+          "totalP95Ms": 61
+        },
+        {
+          "name": "reported-input",
+          "kind": "regression",
+          "passed": false,
+          "cases": 0,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "fast-spelling-ui",
+          "kind": "regression",
+          "passed": true,
+          "cases": 41,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "phone-fast-typing-warm",
+          "kind": "regression",
+          "passed": true,
+          "cases": 7,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "nativeBatchCalls": 39,
+          "nativeBatchEnabled": true,
+          "candidateDrawStartP50Ms": 230,
+          "candidateDrawStartP95Ms": 427,
+          "firstCandidateDrawStartP50Ms": 31,
+          "firstCandidateDrawStartP95Ms": 56
+        }
+      ],
+      "currentSnapshotRestored": true,
+      "error": "IllegalStateException: Timed out: served independent IME",
+      "completedStages": 0,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/215903-70db66",
+      "status": "FAILED",
+      "version": "4.2.30",
+      "serial": "525114fb",
+      "apkSha256": "b1d00363408d6a49fe2a165bfabfeaf6fcd18fb8786dde1939ccc12cec698386",
+      "testApkSha256": "4b05fb87533163f7c12c696101a229f8801f3606b904c1083aff019b55cfd2dc",
+      "runs": [
+        {
+          "name": "reported-input",
+          "kind": "regression",
+          "passed": false,
+          "cases": 0,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "currentSnapshotRestored": true,
+      "error": "IllegalStateException: Timed out: focused no-learning test editor",
+      "completedStages": 0,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/220127-93b8df",
+      "status": "PASSED",
+      "version": "4.2.31",
+      "serial": "emulator-5554",
+      "apkSha256": "18713d6b8366658d7464b7f77e1b88764dc8ce562ff7a23db1aee39c9758e0f3",
+      "testApkSha256": "3a0b67602d03520db267a1b0804664f1c26e7a771f7262475f0da8b234af9dca",
+      "runs": [
+        {
+          "name": "reported-input",
+          "kind": "regression",
+          "passed": true,
+          "cases": 66,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "currentSnapshotRestored": null,
+      "error": "",
+      "completedStages": 66,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/220529-ad650a",
+      "status": "FAILED",
+      "version": "4.2.31",
+      "serial": "525114fb",
+      "apkSha256": "fbcb7c6fb5674abaf64aa3ac44cbc8b2f8185f9ae6694658b11fe54f2cec9b30",
+      "testApkSha256": "3a0b67602d03520db267a1b0804664f1c26e7a771f7262475f0da8b234af9dca",
+      "runs": [
+        {
+          "name": "validation",
+          "kind": "corpus",
+          "passed": true,
+          "cases": 71,
+          "failures": 0,
+          "reviews": 6,
+          "settingsPreserved": true,
+          "personalDataPreserved": true,
+          "firstBatchP50Ms": 14,
+          "firstBatchP95Ms": 33,
+          "totalP95Ms": 79
+        },
+        {
+          "name": "reported-input",
+          "kind": "regression",
+          "passed": false,
+          "cases": 0,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "currentSnapshotRestored": true,
+      "error": "IllegalStateException: Timed out: served independent IME",
+      "completedStages": 0,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/220941-af1e04",
+      "status": "FAILED",
+      "version": "4.2.31",
+      "serial": "525114fb",
+      "apkSha256": "fbcb7c6fb5674abaf64aa3ac44cbc8b2f8185f9ae6694658b11fe54f2cec9b30",
+      "testApkSha256": "67422e4825be4e41aa9ac4ab60cd4a50d94309780aaf38c46675fae16f661cac",
+      "runs": [
+        {
+          "name": "reported-input",
+          "kind": "regression",
+          "passed": false,
+          "cases": 1,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "currentSnapshotRestored": true,
+      "error": "IllegalStateException: Missing fan → 饭 in current/settled; keyboardViews=shown=true,preview=false,served=true,editor=com.kongye.keyboard.test",
+      "completedStages": 1,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/221308-f5de3f",
+      "status": "FAILED",
+      "version": "4.2.31",
+      "serial": "525114fb",
+      "apkSha256": "fbcb7c6fb5674abaf64aa3ac44cbc8b2f8185f9ae6694658b11fe54f2cec9b30",
+      "testApkSha256": "cc50d137689a5affdda8f03446d5c5c6873d9760a909dfbeef7d2f3b019d1acd",
+      "runs": [
+        {
+          "name": "reported-input",
+          "kind": "regression",
+          "passed": false,
+          "cases": 19,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "currentSnapshotRestored": true,
+      "error": "IllegalStateException: Missing fan → 饭 in current/settled; keyboardViews=shown=true,preview=false,served=true,editor=com.kongye.keyboard.test",
+      "completedStages": 19,
+      "settingsPreserved": true,
+      "personalDataPreserved": true
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/221927-e08e7d",
+      "summary": {
+        "started": "2026-12-09T22:19:27.942958+08:00",
+        "serial": "525114fb",
+        "status": "FAILED",
+        "version": "4.2.32",
+        "model": "PHK110",
+        "abi": "arm64-v8a",
+        "apkSha256": "1c4ac169f59c44d862f437bdd9c5218da6a5ad8426ddf8a04d8a7900716bae61",
+        "testApkSha256": "6417e71247dc330aecf75d1171f559323108d804c40c56116ceaeaf61ec35f48",
+        "runs": [
+          {
+            "name": "reported-input",
+            "kind": "regression",
+            "passed": false,
+            "cases": 0,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          },
+          {
+            "name": "phonetic-prefix",
+            "kind": "regression",
+            "passed": true,
+            "cases": 15,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          },
+          {
+            "name": "fast-spelling-ui",
+            "kind": "regression",
+            "passed": true,
+            "cases": 41,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          }
+        ],
+        "finished": "2026-12-09T22:20:41.461188+08:00"
+      }
+    },
+    {
+      "directory": "build/pinyin41/2026-12-09/222253-8056f9",
+      "summary": {
+        "started": "2026-12-09T22:22:53.634327+08:00",
+        "serial": "525114fb",
+        "status": "PASSED",
+        "version": "4.2.32",
+        "model": "PHK110",
+        "abi": "arm64-v8a",
+        "apkSha256": "1c4ac169f59c44d862f437bdd9c5218da6a5ad8426ddf8a04d8a7900716bae61",
+        "testApkSha256": "c98d7660e06fa79c86e9b87988da6b31cb2b7503425713bd46b137f554e51065",
+        "runs": [
+          {
+            "name": "reported-input",
+            "kind": "regression",
+            "passed": true,
+            "cases": 66,
+            "settingsPreserved": true,
+            "personalDataPreserved": true
+          }
+        ],
+        "finished": "2026-12-09T22:23:11.556823+08:00"
+      }
+    }
+  ],
+  "rootCause": "On the retained OnePlus configuration (correction mask 7, combined fuzzy rules), canonical fan character candidates were marked as consuming only 2 of 3 letters. Native preedit boundaries for the leading segmentation were reused for alternative candidate paths. The same issue was reproduced on installed 4.2.31, so it is not attributed merely to old version or user error.",
+  "proofDirectory": "build/pinyin41/2026-12-09/221308-f5de3f",
+  "newChanges": [
+    "Prefer verified candidate-specific whole spelling when preedit-based estimate is partial, then map full repair consumption back to original input length. Leave genuine partial candidates on existing boundary.",
+    "Explicit whole-input expression aliases: jia/jiahao +; jian/jianhao − and -; cheng/chenghao ×; chu/chuhao ÷. No dictionary frequency override."
+  ],
+  "confirmedBeforeFix": {
+    "phoneArithmeticCompleteCommitDeleteStages": 18,
+    "phoneRiceCandidate": {
+      "word": "饭",
+      "reading": "fan",
+      "consumed": 2,
+      "rawLength": 3
+    },
+    "overallBaselinePassed": false
+  },
+  "limitations": [
+    "Default/config-isolated emulator probes originally passed but did not reproduce the combined phone profile. They were diagnostics, not user-case acceptance.",
+    "Earlier zero-case UI failures and reflection failure are retained. The companion Activity lives in a different process; locate its root using accessibility and tap only its verified synthetic editor before waiting for a served IME.",
+    "No GitHub upload; no personal data clearing; no user fuzzy/correction switches disabled as a product workaround."
+  ],
+  "githubUploaded": false,
+  "emulator": {
+    "started": "2026-12-09T22:14:45.424961+08:00",
+    "serial": "emulator-5554",
+    "status": "PASSED",
+    "version": "4.2.32",
+    "model": "sdk_gphone64_x86_64",
+    "abi": "x86_64",
+    "apkSha256": "5ddeffc7029c5b75631e862cb5faf61820cc54b9a82e7181a9e37cc827172630",
+    "testApkSha256": "6417e71247dc330aecf75d1171f559323108d804c40c56116ceaeaf61ec35f48",
+    "runs": [
+      {
+        "name": "validation",
+        "kind": "corpus",
+        "passed": true,
+        "cases": 71,
+        "failures": 0,
+        "reviews": 6,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "firstBatchP50Ms": 14,
+        "firstBatchP95Ms": 52,
+        "totalP95Ms": 150
+      },
+      {
+        "name": "reported-input",
+        "kind": "regression",
+        "passed": true,
+        "cases": 66,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "phonetic-prefix",
+        "kind": "regression",
+        "passed": true,
+        "cases": 15,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "correction-matrix",
+        "kind": "regression",
+        "passed": true,
+        "cases": 216,
+        "failures": 0,
+        "reviews": 0,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "firstBatchP50Ms": 8,
+        "firstBatchP95Ms": 42,
+        "totalP95Ms": 250
+      },
+      {
+        "name": "fuzzy-switches",
+        "kind": "regression",
+        "passed": true,
+        "cases": 144,
+        "failures": 0,
+        "reviews": 5,
+        "settingsPreserved": true,
+        "personalDataPreserved": true,
+        "firstBatchP50Ms": 3,
+        "firstBatchP95Ms": 14,
+        "totalP95Ms": 19
+      }
+    ],
+    "finished": "2026-12-09T22:19:02.447375+08:00"
+  },
+  "phoneFinal": {
+    "summary": {
+      "started": "2026-12-09T22:22:53.634327+08:00",
+      "serial": "525114fb",
+      "status": "PASSED",
+      "version": "4.2.32",
+      "model": "PHK110",
+      "abi": "arm64-v8a",
+      "apkSha256": "1c4ac169f59c44d862f437bdd9c5218da6a5ad8426ddf8a04d8a7900716bae61",
+      "testApkSha256": "c98d7660e06fa79c86e9b87988da6b31cb2b7503425713bd46b137f554e51065",
+      "runs": [
+        {
+          "name": "reported-input",
+          "kind": "regression",
+          "passed": true,
+          "cases": 66,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        }
+      ],
+      "finished": "2026-12-09T22:23:11.556823+08:00"
+    },
+    "verified": {
+      "serial": "525114fb",
+      "version": "4.2.32",
+      "versionCode": 116,
+      "apkSha256": "1c4ac169f59c44d862f437bdd9c5218da6a5ad8426ddf8a04d8a7900716bae61",
+      "matchesTestedApk": true,
+      "defaultIme": "com.kongye.keyboard/.KongyeIME",
+      "fixtureClosed": true,
+      "currentSettingsMapRestored": true,
+      "userLexiconHashRestored": true,
+      "typingStatsHashRestored": true,
+      "dataHashesMatchOriginal4217Capture": false,
+      "runDirectory": "build/pinyin41/2026-12-09/222253-8056f9",
+      "api": 36
+    },
+    "stages": [
+      {
+        "input": "jia",
+        "target": "+",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "+",
+            "consumed": 3,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jia",
+        "target": "+",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jiahao",
+        "target": "+",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "+",
+            "consumed": 6,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jiahao",
+        "target": "+",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "−",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "−",
+            "consumed": 4,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "−",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jianhao",
+        "target": "−",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "−",
+            "consumed": 7,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jianhao",
+        "target": "−",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "-",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 6,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "-",
+            "consumed": 4,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "-",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "cheng",
+        "target": "×",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "×",
+            "consumed": 5,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "cheng",
+        "target": "×",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chenghao",
+        "target": "×",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "×",
+            "consumed": 8,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chenghao",
+        "target": "×",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chu",
+        "target": "÷",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "÷",
+            "consumed": 3,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chu",
+        "target": "÷",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chuhao",
+        "target": "÷",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "÷",
+            "consumed": 6,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chuhao",
+        "target": "÷",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "current",
+        "stage": "settled",
+        "rank": 3,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "饭",
+            "consumed": 3,
+            "reading": "fan",
+            "correction": false,
+            "schema": "fcitx/pinyin",
+            "raw": "fan",
+            "source": "fan"
+          }
+        ],
+        "rawLiteralRank": 2
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "current",
+        "stage": "expanded",
+        "rank": 2,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "饭",
+            "consumed": 3,
+            "reading": "fan",
+            "correction": false,
+            "schema": "fcitx/pinyin",
+            "raw": "fan",
+            "source": "fan"
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "current",
+        "stage": "selected-fan",
+        "rank": 2,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "饭",
+            "consumed": 3,
+            "reading": "fan",
+            "correction": false,
+            "schema": "fcitx/pinyin",
+            "raw": "fan",
+            "source": "fan"
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "current",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [
+          "z-zh",
+          "c-ch",
+          "s-sh",
+          "n-l",
+          "f-h",
+          "v-u",
+          "en-eng",
+          "in-ing"
+        ],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jia",
+        "target": "+",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "+",
+            "consumed": 3,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jia",
+        "target": "+",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jiahao",
+        "target": "+",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "+",
+            "consumed": 6,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jiahao",
+        "target": "+",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "−",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "−",
+            "consumed": 4,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "−",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jianhao",
+        "target": "−",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "−",
+            "consumed": 7,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jianhao",
+        "target": "−",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "-",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 6,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "-",
+            "consumed": 4,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "-",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "cheng",
+        "target": "×",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "×",
+            "consumed": 5,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "cheng",
+        "target": "×",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chenghao",
+        "target": "×",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "×",
+            "consumed": 8,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chenghao",
+        "target": "×",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chu",
+        "target": "÷",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "÷",
+            "consumed": 3,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chu",
+        "target": "÷",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chuhao",
+        "target": "÷",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "÷",
+            "consumed": 6,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chuhao",
+        "target": "÷",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "settled",
+        "rank": 3,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "饭",
+            "consumed": 3,
+            "reading": "fan",
+            "correction": false,
+            "schema": "fcitx/pinyin",
+            "raw": "fan",
+            "source": "fan"
+          }
+        ],
+        "rawLiteralRank": 2
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "expanded",
+        "rank": 2,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "饭",
+            "consumed": 3,
+            "reading": "fan",
+            "correction": false,
+            "schema": "fcitx/pinyin",
+            "raw": "fan",
+            "source": "fan"
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "selected-fan",
+        "rank": 2,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "饭",
+            "consumed": 3,
+            "reading": "fan",
+            "correction": false,
+            "schema": "fcitx/pinyin",
+            "raw": "fan",
+            "source": "fan"
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "abbr-on-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": true,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jia",
+        "target": "+",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "+",
+            "consumed": 3,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jia",
+        "target": "+",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jiahao",
+        "target": "+",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "+",
+            "consumed": 6,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jiahao",
+        "target": "+",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "−",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "−",
+            "consumed": 4,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "−",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jianhao",
+        "target": "−",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "−",
+            "consumed": 7,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jianhao",
+        "target": "−",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "-",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 6,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "-",
+            "consumed": 4,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "jian",
+        "target": "-",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "cheng",
+        "target": "×",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "×",
+            "consumed": 5,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "cheng",
+        "target": "×",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chenghao",
+        "target": "×",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "×",
+            "consumed": 8,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chenghao",
+        "target": "×",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chu",
+        "target": "÷",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "÷",
+            "consumed": 3,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chu",
+        "target": "÷",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chuhao",
+        "target": "÷",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 5,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "÷",
+            "consumed": 6,
+            "correction": false
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "chuhao",
+        "target": "÷",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "settled",
+        "rank": 4,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "饭",
+            "consumed": 3,
+            "reading": "fan",
+            "correction": false,
+            "schema": "kongye_26_full",
+            "raw": "fan",
+            "source": "fan"
+          }
+        ],
+        "rawLiteralRank": 2
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "expanded",
+        "rank": 4,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "饭",
+            "consumed": 3,
+            "reading": "fan",
+            "correction": false,
+            "schema": "kongye_26_full",
+            "raw": "fan",
+            "source": "fan"
+          }
+        ],
+        "rawLiteralRank": 2
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "selected-fan",
+        "rank": 3,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [
+          {
+            "word": "饭",
+            "consumed": 3,
+            "reading": "fan",
+            "correction": false,
+            "schema": "kongye_26_full",
+            "raw": "fan",
+            "source": "fan"
+          }
+        ],
+        "rawLiteralRank": 0
+      },
+      {
+        "input": "fan",
+        "target": "饭",
+        "phase": "abbr-off-fuzzy-off",
+        "stage": "committed",
+        "rank": 0,
+        "abbreviation": false,
+        "correctionFlags": 7,
+        "fuzzy": [],
+        "passed": true,
+        "targetDetails": [],
+        "rawLiteralRank": 0
+      }
+    ],
+    "restore": {
+      "passed": true,
+      "complete": true,
+      "settingsPreserved": true,
+      "personalDataPreserved": true,
+      "statsDataPreserved": true
+    },
+    "restorationScope": "Each run restores its own current full preference Map and checks user_lexicon/typing-stats hashes. Files changed between some earlier runs, not inside each accepted checkpoint span; no historical snapshot is forcibly restored over newer current data."
+  },
+  "phoneRelatedRegression": {
+    "started": "2026-12-09T22:19:27.942958+08:00",
+    "serial": "525114fb",
+    "status": "FAILED",
+    "version": "4.2.32",
+    "model": "PHK110",
+    "abi": "arm64-v8a",
+    "apkSha256": "1c4ac169f59c44d862f437bdd9c5218da6a5ad8426ddf8a04d8a7900716bae61",
+    "testApkSha256": "6417e71247dc330aecf75d1171f559323108d804c40c56116ceaeaf61ec35f48",
+    "runs": [
+      {
+        "name": "reported-input",
+        "kind": "regression",
+        "passed": false,
+        "cases": 0,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "phonetic-prefix",
+        "kind": "regression",
+        "passed": true,
+        "cases": 15,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      },
+      {
+        "name": "fast-spelling-ui",
+        "kind": "regression",
+        "passed": true,
+        "cases": 41,
+        "settingsPreserved": true,
+        "personalDataPreserved": true
+      }
+    ],
+    "finished": "2026-12-09T22:20:41.461188+08:00"
+  },
+  "currentFanRanks": [
+    {
+      "phase": "current",
+      "stage": "settled",
+      "rank": 3
+    },
+    {
+      "phase": "current",
+      "stage": "expanded",
+      "rank": 2
+    },
+    {
+      "phase": "current",
+      "stage": "selected-fan",
+      "rank": 2
+    },
+    {
+      "phase": "abbr-on-fuzzy-off",
+      "stage": "settled",
+      "rank": 3
+    },
+    {
+      "phase": "abbr-on-fuzzy-off",
+      "stage": "expanded",
+      "rank": 2
+    },
+    {
+      "phase": "abbr-on-fuzzy-off",
+      "stage": "selected-fan",
+      "rank": 2
+    },
+    {
+      "phase": "abbr-off-fuzzy-off",
+      "stage": "settled",
+      "rank": 4
+    },
+    {
+      "phase": "abbr-off-fuzzy-off",
+      "stage": "expanded",
+      "rank": 4
+    },
+    {
+      "phase": "abbr-off-fuzzy-off",
+      "stage": "selected-fan",
+      "rank": 3
+    }
+  ],
+  "next": "Keep reported fan profile and operator choices as exposed regressions. Diagnose raw literal fan still at position 2 in settled bar (expanded has 饭 at 2), without displacing explicit math symbols or changing original input. Remaining coverage/ranking/latency and position-2 residues stay open.",
+  "sourceSha256": {
+    "app/build.gradle.kts": "79f8c23f2f7e4e28f0bf707c944ba6a421482ed5197b5615cde0c229a16d3ad9",
+    "app/src/main/java/com/kongye/keyboard/FcitxEngine.kt": "03c33ad5b80253815819f285af033b45d5c01d62fb1ae85f43cd76aabb8de9e8",
+    "app/src/main/assets/pinyin-expressions.tsv": "48764509f354b677312a2a6f2afa85624df10a390901274e6328de117e8edcd2",
+    "app/src/androidTest/java/com/kongye/keyboard/FastSpellingUiRegression.kt": "58e0ef8e75173d3de86b30b27a3782afec8bb3b5184b05f590952054541520ae",
+    "app/src/androidTest/java/com/kongye/keyboard/ReportedInputRegression.kt": "c843ed3a87a58eed816d555c380fee5d5cdf870be5bc4286efdd4401e8ce708b",
+    "app/src/androidTest/java/com/kongye/keyboard/FanCandidateProbe.kt": "d2a7c995df99ec12ac5b7ba2f11d3d70bf2f77077cbd4fa2b8b11d1105fb891e",
+    "app/src/androidTest/java/com/kongye/keyboard/DeviceStateCheckpoint.java": "5b914e4bf9482f5bbdf567395b43e5943ccdeac1ddc2370372ff3bdcc80f5013",
+    "tools/pinyin41/run_daily.py": "b06c1df5feaea6a11210595bcfcd1f86282afcb07d71071c1cb0590daafb6df0"
+  },
+  "supplementalEmulator": {
+    "directory": "build/pinyin41/2026-12-09/222522-4429b8",
+    "summary": {
+      "started": "2026-12-09T22:25:22.477740+08:00",
+      "serial": "emulator-5554",
+      "runs": [
+        {
+          "name": "fan-candidates",
+          "kind": "regression",
+          "passed": true,
+          "cases": 120,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "fast-spelling-ui",
+          "kind": "regression",
+          "passed": true,
+          "cases": 41,
+          "settingsPreserved": true,
+          "personalDataPreserved": true
+        },
+        {
+          "name": "pinyin-adversarial",
+          "kind": "regression",
+          "passed": true
+        }
+      ],
+      "status": "PASSED",
+      "phoneUiAuthorized": false,
+      "model": "sdk_gphone64_x86_64",
+      "abi": "x86_64",
+      "version": "4.2.32",
+      "apkSha256": "5ddeffc7029c5b75631e862cb5faf61820cc54b9a82e7181a9e37cc827172630",
+      "testApkSha256": "c98d7660e06fa79c86e9b87988da6b31cb2b7503425713bd46b137f554e51065",
+      "finished": "2026-12-09T22:26:19.177229+08:00"
+    },
+    "fanRows": 40,
+    "riceFullConsumptionCoverage": {
+      "primary": 40,
+      "live": 40,
+      "expanded": 40,
+      "filtered": 40
+    }
+  },
+  "automation": {
+    "id": "automation",
+    "status": "ACTIVE",
+    "updatedAt": 1796826629350,
+    "promptSha256": "6d55d829ab65e5408618929fc1e82bb86a8a548a36c22021e856128226218976",
+    "scheduleUnchanged": true,
+    "threadUnchanged": true
+  }
+}

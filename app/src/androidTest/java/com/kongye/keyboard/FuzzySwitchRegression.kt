@@ -10,6 +10,12 @@ import java.security.MessageDigest
 
 /** Independent development probes; frozen candidate corpora are not modified. */
 object FuzzySwitchRegression {
+    fun withoutRepairHomophones(i:Instrumentation,token:String) {
+        check(android.os.Build.MODEL.startsWith("sdk_"))
+        val saved=FcitxEngine.expandRepairHomophones
+        FcitxEngine.expandRepairHomophones=false
+        try {run(i,token)}finally {FcitxEngine.expandRepairHomophones=saved}
+    }
     private data class Rule(val id:String,val left:String,val right:String)
     private data class CandidateSignature(val word:String,val consumed:Int,val reading:String?)
     @JvmOverloads fun run(i:Instrumentation,runToken:String,authorizedLab:Boolean=false) {
