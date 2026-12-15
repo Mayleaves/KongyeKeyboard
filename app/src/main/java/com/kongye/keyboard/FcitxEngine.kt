@@ -22,6 +22,80 @@ object FcitxEngine {
     @Volatile internal var expandRepairHomophones=true
     @Volatile internal var prioritizeRepairHomophones=true
     @Volatile internal var backfillRepairHomophones=true
+    @Volatile internal var guardedSentenceSwaps=true
+    @Volatile internal var guardedCompoundSwap=true
+    @Volatile internal var retainedCompoundBackstop=true
+    @Volatile internal var preferRetainedExact=true
+    @Volatile internal var lastRepairSpellings:List<String> = emptyList();private set
+    @Volatile internal var lastRetainedCompoundWork=longArrayOf(0,0,0);private set
+    internal fun withRetainedCompound(raw:String,spellings:List<String>,words:List<Cand>,current:()->Boolean):List<Cand> {
+        lastRetainedCompoundWork=longArrayOf(0,0,0)
+        if(!retainedCompoundBackstop||raw.length !in 7..24||raw.any{it !in 'a'..'z'}||words.isEmpty())return words
+        val start=System.nanoTime();var lookups=0;var checks=0
+        val swaps=if(SpellingAssist.correctionFlags and 2!=0)SpellingAssist.transpositions(raw).toSet()else emptySet()
+        val eligible=(listOf(raw)+spellings.take(12).filter{it in swaps&&SpellingAssist.repairDistance(raw,it)==1}).distinct()
+        var chosen:Cand?=null
+        for(spelling in eligible) {
+            if(!current())throw java.util.concurrent.CancellationException()
+            lookups++
+            val candidates=Lexicon.retainedCompoundCandidates(spelling,current);checks+=Lexicon.lastRetainedCompoundChecks
+            val hit=candidates.firstOrNull{c->words.none{it.w==c.w}}
+            if(hit!=null) {
+                chosen=Cand(hit.w,raw.length,null,hit.score,py=hit.py,correction=spelling!=raw)
+                break
+            }
+        }
+        lastRetainedCompoundWork=longArrayOf(lookups.toLong(),checks.toLong(),System.nanoTime()-start)
+        check(lookups<=13&&checks<=416)
+        val added=chosen ?: return words
+        // An exact fixed phrase may precede an unknown, identically pronounced
+        // native assembly. Repairs, initials, fuzzy matches and existing known
+        // complete words retain their original precedence.
+        val first=words.first()
+        val exact=preferRetainedExact&&!added.correction&&added.py.orEmpty().replace(" ","")==raw&&
+            first.n==raw.length&&first.e==null&&!first.correction&&!first.abbr&&!first.fuzzy&&
+            first.nativeChoice?.schema=="fcitx/pinyin"&&first.nativeChoice?.raw==raw&&first.nativeChoice?.source==raw&&
+            first.py==added.py&&first.w.all{it in '一'..'鿿'}&&
+            first.w.codePointCount(0,first.w.length)==first.py.orEmpty().split(' ').size&&
+            words.none{it.n==raw.length&&(it.e!=null||Lexicon.knownWord(it.w))}
+        val anchor=words.indices.lastOrNull{words[it].n==raw.length&&Lexicon.knownWord(words[it].w)} ?: 0
+        return words.toMutableList().apply{add(if(exact)0 else (anchor+1).coerceIn(1,size),added)}
+    }
+    /** A native first choice may be a dictionary phrase plus one ordinary
+     * character even when the whole string is absent from the helper lexicon. */
+    internal fun compoundSwapEvidence(c:Cand,raw:String,variant:String):Boolean {
+        if(SpellingAssist.correctionFlags and 2==0||SpellingAssist.repairDistance(raw,variant)!=1||
+            variant !in SpellingAssist.transpositions(raw)||c.n!=raw.length||!c.correction||c.fuzzy||
+            c.nativeChoice?.raw!=variant||c.nativeChoice?.source!=raw||
+            c.py.orEmpty().replace(" ","")!=variant||c.w.length !in 4..7||c.w.any{it !in '一'..'鿿'})return false
+        val pieces=Lexicon.segment(c.w)
+        return pieces.size==2&&pieces[0].length>=3&&pieces[1].length==1&&Lexicon.knownWord(pieces[0])&&
+            Lexicon.pinyinOf(c.w).replace(" ","")==variant
+    }
+    @Volatile internal var prioritizeVerifiedSwap=true
+    /** One verified direct-swap word may exchange an unknown inferred phrase
+     * slot. Keep the leader, all other known word slots and every object. */
+    internal fun prioritizeSingleSwap(raw:String,words:List<Cand>):List<Cand> {
+        if(SpellingAssist.correctionFlags and 2==0||raw.any{it !in 'a'..'z'})return words
+        val leader=words.firstOrNull() ?: return words
+        if(leader.n!=raw.length||Lexicon.knownWord(leader.w)||leader.py.orEmpty().replace(" ","")==raw)return words
+        val swaps=SpellingAssist.transpositions(raw)
+        if(swaps.isEmpty())return words
+        val old=words.indices.drop(1).firstOrNull{index->
+            val c=words[index];val reading=c.py.orEmpty().replace(" ","")
+            c.secondaryRepair&&c.n==raw.length&&c.correction&&!c.fuzzy&&Lexicon.knownWord(c.w)&&
+                reading in swaps&&SpellingAssist.repairDistance(raw,reading)==1&&
+                c.nativeChoice?.raw==reading&&c.nativeChoice?.source==raw
+        } ?: return words
+        val at=(1 until old).firstOrNull {index->
+            val c=words[index]
+            !c.secondaryRepair&&c.n==raw.length&&!c.fuzzy&&!Lexicon.knownWord(c.w)&&
+                c.w.codePointCount(0,c.w.length)>1&&c.nativeChoice?.source==raw&&
+                c.py.orEmpty().replace(" ","").let{it.isNotEmpty()&&it.all{ch->ch in 'a'..'z'}}
+        } ?: return words
+        return words.toMutableList().apply{val displaced=this[at];this[at]=this[old];this[old]=displaced}
+    }
+    @Volatile internal var lastGuardedSwapSpellings:List<String> = emptyList();private set
     @Volatile internal var lastBackfillRepairCount=0;private set
     /** Pure candidate-list step, shared with same-snapshot regression checks. */
     internal fun fillSpareHomophones(raw:String,words:List<Cand>,pool:List<Cand>,slots:Int,current:()->Boolean):List<Cand> {
@@ -266,6 +340,9 @@ object FcitxEngine {
         lastReusedRepairQueries=0
         lastSecondaryRepairCount=0
         lastBackfillRepairCount=0
+        lastGuardedSwapSpellings=emptyList()
+        lastRepairSpellings=emptyList()
+        lastRetainedCompoundWork=longArrayOf(0,0,0)
         if(!current()) throw java.util.concurrent.CancellationException()
         if(fuzzy!=Lexicon.fuzzyRules || correctionFlags!=SpellingAssist.correctionFlags) configure(Lexicon.fuzzyRules)
         val raw=keys.joinToString("")
@@ -416,7 +493,17 @@ object FcitxEngine {
             // Preserve that sentence, but still offer verified dictionary spellings.
             val supported=generated.filter {Lexicon.spellingFrequency(it)>0||
                 SpellingAssist.lowFrequencyFallback&&Lexicon.lowFrequencySpellingScore(it)>0}
-            val variants=(supported+extra+boundary+if(protectedPhrase)emptyList() else generated).distinct().take(12)
+            val baseVariants=(supported+extra+boundary).distinct().take(12)
+            // A fully spelled inferred sentence keeps its original leader, but
+            // may still offer one direct swap. Read only a spare query slot and
+            // accept verified whole dictionary words from that optional page.
+            val guarded=if(guardedSentenceSwaps&&protectedPhrase&&first!=null&&first.n==count&&!first.correction&&
+                !Lexicon.knownWord(first.w)&&SpellingAssist.correctionFlags and 2!=0&&baseVariants.size<12)
+                SpellingAssist.transpositions(raw).filter{it in generated&&it !in baseVariants&&SpellingAssist.repairDistance(raw,it)==1}.take(1)
+                else emptyList()
+            val variants=(baseVariants+guarded+if(protectedPhrase)emptyList() else generated).distinct().take(12)
+            lastRepairSpellings=variants
+            lastGuardedSwapSpellings=guarded.filter{it in variants}
             val startInput=input
             fun work(order:List<Int>):Int {
                 var previous=startInput;var total=0
@@ -430,11 +517,15 @@ object FcitxEngine {
             val backfill=arrayOfNulls<List<Cand>>(variants.size)
             fun remember(index:Int,decoded:List<Cand>) {
                 val variant=variants[index]
-                val first=decoded.firstOrNull {it.n==count&&it.py.orEmpty().replace(" ","")==variant}
-                    ?: decoded.firstOrNull {it.n==count}
+                val page=if(variant in lastGuardedSwapSpellings)decoded.filterIndexed {index,c->c.n==count&&c.correction&&!c.fuzzy&&
+                    c.py.orEmpty().replace(" ","")==variant&&
+                    (Lexicon.knownWord(c.w)||guardedCompoundSwap&&index==0&&compoundSwapEvidence(c,raw,variant))&&
+                    c.nativeChoice?.raw==variant&&c.nativeChoice?.source==raw}else decoded
+                val first=page.firstOrNull {it.n==count&&it.py.orEmpty().replace(" ","")==variant}
+                    ?: page.firstOrNull {it.n==count}
                 matches[index]=first
                 if(expandRepairHomophones) {
-                    val eligible=decoded.asSequence().filter {c->
+                    val eligible=page.asSequence().filter {c->
                     c.w!=first?.w&&c.n==count&&c.correction&&!c.fuzzy&&
                         c.py.orEmpty().replace(" ","")==variant&&Lexicon.knownWord(c.w)
                     }.distinctBy {it.w}.take(if(backfillRepairHomophones)4 else 2).toList()
@@ -549,7 +640,8 @@ object FcitxEngine {
         lastSecondaryRepairCount+=lastBackfillRepairCount
         check(lastSecondaryRepairCount<=24)
         if(filled!==result){result.clear();result.addAll(filled)}
-        HanReadings.complete(withCompletions(result)+literal,keys)
+        val final=if(keys.all{it.length==1}&&"'" !in keys)withRetainedCompound(raw,lastRepairSpellings,result,current)else result
+        HanReadings.complete(withCompletions(final)+literal,keys)
     }
 
     /** Keep alternate dictionary spellings selectable after a gesture. Only

@@ -11,6 +11,6 @@ public final class SmsFormActivity extends android.app.Activity {
         field.setInputType(getIntent().getIntExtra("kind",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD));
         field.setHint("合成登录密码");field.setSaveEnabled(false);field.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
         field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);root.addView(field,new android.widget.LinearLayout.LayoutParams(-1,180));
-        setContentView(root);field.requestFocus();field.postDelayed(()->((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(field,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT),600);
+        setContentView(root);field.requestFocus();field.postDelayed(()->((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(field,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT),getIntent().getIntExtra("keyboard_delay_ms",600));
     }
 }

@@ -133,14 +133,45 @@ object Lexicon {
     /** 单字 → 最常用的读音，手写候选显示拼音用 */
     private val charPy = HashMap<Char, String>()
     private val phrasePy = HashMap<String,String>()
+    // Origin follows cached reading metadata even after personal entries are
+    // cleared; a stale personal reading must never become fixed-word evidence.
+    private val personalReadingMetadata=HashSet<String>()
     /** 所有词，分词用 */
     private val words = HashSet<String>()
     @Synchronized fun knownWord(text: String) = text in words
+    /** Small fixed-word anchor page; personal entries never generate repairs. */
+    @Synchronized internal fun repairAnchors(firstSound:String):List<Entry> =
+        initials.filter{it.key.length==2&&it.key.firstOrNull()==firstSound.firstOrNull()}.values.flatten()
+            .filter{!it.user&&it.sc>=49&&it.syl.size==2&&it.syl[0]==firstSound}
+            .sortedWith(java.util.Comparator{a,b->java.lang.Integer.compare(b.sc,a.sc)})
+            .distinctBy{it.p}.take(64)
     /** Fixed dictionary evidence for bounded spelling alternatives; no personal boost. */
     @Synchronized internal fun spellingFrequency(spelling:String):Int =
         exact[spelling].orEmpty().asSequence().filterNot {it.user}.maxOfOrNull {it.sc} ?: 0
     @Synchronized internal fun spellingWordFrequency(spelling:String,word:String):Int =
         exact[spelling].orEmpty().asSequence().filter { !it.user && it.w==word }.maxOfOrNull {it.sc} ?: 0
+    @Volatile internal var lastRetainedCompoundChecks=0;private set
+    /** Reuse retained fixed fragments only when the whole fixed phrase and its
+     * canonical reading survived in the existing metadata. Never invent text. */
+    @Synchronized internal fun retainedCompoundCandidates(spelling:String,current:()->Boolean):List<Cand> {
+        lastRetainedCompoundChecks=0
+        if(spelling.length !in 7..24||spelling.any{it !in 'a'..'z'})return emptyList()
+        val parts=streamingDisplay(spelling.map(Char::toString)).split('\'')
+        if(parts.size !in 4..6||parts.any{!isCompleteSyllable(it)})return emptyList()
+        val reading=parts.joinToString(" ");val out=ArrayList<Cand>()
+        fun pieces(sounds:List<String>)=exact[sounds.joinToString("")].orEmpty().filter {e->
+            !e.user&&e.syl.toList()==sounds&&e.w.length==sounds.size&&e.w.all{it in '一'..'鿿'}
+        }.take(4)
+        for(cut in listOf(1,parts.size-1))for(a in pieces(parts.take(cut)))for(b in pieces(parts.drop(cut))) {
+            if(!current())throw java.util.concurrent.CancellationException()
+            lastRetainedCompoundChecks++
+            val word=a.w+b.w
+            if(word !in words||word in personalReadingMetadata||phrasePy[word]!=reading||userWords.any{it.w==word})continue
+            out.add(Cand(word,spelling.length,null,minOf(a.sc,b.sc).toFloat(),py=reading))
+        }
+        check(lastRetainedCompoundChecks<=32)
+        return out.sortedByDescending{it.score}.distinctBy{it.w}
+    }
     internal fun compoundSpellings(length:Int):Sequence<String> {
         val snapshot=compoundSpellings
         return (length-1..length+1).asSequence().flatMap {snapshot[it].orEmpty().asSequence()}
@@ -155,6 +186,8 @@ object Lexicon {
     }
     private var syllables: List<String> = emptyList()
     private var sylSet: Set<String> = emptySet()
+    // Publish the complete set and its prefixes together to the UI and decoder.
+    @Volatile private var displayTable = Pair(emptySet<String>(),emptySet<String>())
     internal fun pinyinSyllables():List<String> = syllables
     @Volatile var learningEnabled = true
         set(value) { synchronized(this) { if(field!=value){field=value;candidateCache.clear()} } }
@@ -199,6 +232,9 @@ object Lexicon {
             input.bufferedReader().use { br ->
                 syllables = br.readLine().split(' ').filter { it.isNotEmpty() }
                 sylSet = HashSet(syllables)
+                displayTable = sylSet to buildSet {
+                    for(s in sylSet) for(n in 1..s.length) add(s.take(n))
+                }
                 br.forEachLine { line ->
                     val a = line.indexOf(' ')
                     val b = line.indexOf(' ', a + 1)
@@ -237,7 +273,10 @@ object Lexicon {
             for ((ch, e) in best) charPy[ch] = e.p
             val bestPhrase=HashMap<String,Entry>()
             for(e in list)if(e.w.length>1 && (bestPhrase[e.w]?.sc ?: Int.MIN_VALUE)<e.sc)bestPhrase[e.w]=e
-            for((word,entry) in bestPhrase)phrasePy[word]=entry.syl.joinToString(" ")
+            for((word,entry) in bestPhrase) {
+                phrasePy[word]=entry.syl.joinToString(" ")
+                if(entry.user)personalReadingMetadata.add(word)
+            }
             list.sortWith(compareBy<Entry> { it.p }.thenByDescending { it.sc })
             sorted = list.toTypedArray()
             for (e in sorted) {
@@ -752,7 +791,8 @@ object Lexicon {
     /** Re-evaluate ambiguous boundaries as letters arrive, preserving the literal keys. */
     fun streamingDisplay(keys: List<String>): String {
         if (keys.any { it.length != 1 }) return display(keys,null)
-        return PinyinSegmentation.display(keys.joinToString(""), sylSet)
+        val table=displayTable
+        return PinyinSegmentation.display(keys.joinToString(""),table.first,table.second)
     }
 
     fun display(raw: String, top: Cand?): String = display(raw.map { it.toString() }, top)

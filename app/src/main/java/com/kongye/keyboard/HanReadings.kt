@@ -53,6 +53,17 @@ object HanReadings {
         val first=keys.indexOfFirst {it!="'"}
         val last=keys.indexOfLast {it!="'"}
         if((first+1 until last).any {keys[it]=="'"})return base
+        // Keyboard spelling ue is also used for üe after n/l. Resolve this
+        // exact three-letter alias only; explicit boundaries remain distinct.
+        val raw=letters.joinToString("")
+        val alias=when(raw){"nue"->"nve";"lue"->"lve";else->null}
+        if(alias!=null) {
+            val chars=bySyllable[alias].orEmpty().map {char->
+                base.firstOrNull{it.w==char&&it.n==letters.size&&it.py==alias&&!it.correction}
+                    ?: Cand(char,letters.size,Entry(arrayOf(alias),char,0),-30f,py=alias)
+            }.sortedByDescending{Lexicon.spellingWordFrequency(alias,it.w)}
+            if(chars.isNotEmpty())return chars+base.filterNot{c->chars.any{it.w==c.w}}
+        }
         val seen=base.mapTo(HashSet()) {it.w}
         val extra=ArrayList<Cand>()
         for((sound,chars) in bySyllable) {

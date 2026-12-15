@@ -60,11 +60,13 @@ object PinyinSegmentation {
         return Graph(raw, edges)
     }
 
-    fun display(raw: String, syllables: Set<String>): String {
+    fun display(raw: String, syllables: Set<String>): String = display(raw,syllables,null)
+
+    internal fun display(raw: String, syllables: Set<String>, prefixes: Set<String>?): String {
         // Preserve every explicit separator, including repeated/leading ones. Automatic
         // boundaries belong only to display; they never become input keys.
-        if('\'' in raw)return raw.split('\'').joinToString("'") {displayChunk(it,syllables)}
-        return displayChunk(raw,syllables)
+        if('\'' in raw)return raw.split('\'').joinToString("'") {displayChunk(it,syllables,prefixes)}
+        return displayChunk(raw,syllables,prefixes)
     }
 
     fun boundaryTrace(raw:String,display:String):String {
@@ -74,19 +76,19 @@ object PinyinSegmentation {
         return "raw=$raw display=$display manualBoundaries=$manual automaticDisplayBoundaries=$automatic literalPreserved=${raw.replace("'","")==display.replace("'","")} rule=legal-syllable-lattice-or-selected-reading"
     }
 
-    private fun displayChunk(raw:String,syllables:Set<String>):String {
-        val exact = graph(raw, syllables).longestPreferred()
+    private fun displayChunk(raw:String,syllables:Set<String>,prefixes:Set<String>?):String {
+        val lattice = graph(raw, syllables)
+        val exact = lattice.longestPreferred()
         if (exact != null) return exact.joinToString("'") + if (raw.endsWith("'")) "'" else ""
         // A partial final or an initial abbreviation remains literal. Never lose input.
         val best = arrayOfNulls<List<String>>(raw.length + 1)
         val costs = IntArray(raw.length + 1) { Int.MAX_VALUE / 2 }
         best[raw.length] = emptyList()
         costs[raw.length] = 0
-        val lattice = graph(raw, syllables)
         for (at in raw.lastIndex downTo 0) {
             val options = lattice.edges[at].toMutableList()
             val suffix = raw.substring(at)
-            if ('\'' !in suffix && syllables.any { it.startsWith(suffix) }) {
+            if (prefixes?.contains(suffix) ?: syllables.any { it.startsWith(suffix) }) {
                 options.add(Edge(raw.length, suffix))
             }
             if (raw[at] != '\'') {

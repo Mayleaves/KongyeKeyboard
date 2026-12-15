@@ -58,10 +58,7 @@ object SmsCodeClipboard {
         pending=Triple(value,received,app)
         val receiver=object:BroadcastReceiver() {
             override fun onReceive(c:Context,intent:Intent) {
-                val item=pending ?: return
-                if(intent.action!=Intent.ACTION_USER_PRESENT || c.getSystemService(KeyguardManager::class.java).isDeviceLocked) return
-                clearPending()
-                if(System.currentTimeMillis()<item.second+TTL) copy(item.third,item.first,item.second)
+                if(intent.action==Intent.ACTION_USER_PRESENT) resumeAfterUnlock()
             }
         }
         unlockReceiver=receiver
@@ -69,9 +66,46 @@ object SmsCodeClipboard {
         else app.registerReceiver(receiver,IntentFilter(Intent.ACTION_USER_PRESENT))
         main.postDelayed(discardPending,(received+TTL-System.currentTimeMillis()).coerceAtLeast(0))
     }
+    /** Both entry points run on the main thread. USER_PRESENT may never reach
+     * this process, so the next input view can consume the same pending item. */
+    fun resumeAfterUnlock() {
+        val item=pending ?: return
+        val app=item.third
+        if(app.getSystemService(KeyguardManager::class.java).isDeviceLocked ||
+            !app.getSystemService(UserManager::class.java).isUserUnlocked) return
+        clearPending()
+        if(System.currentTimeMillis()>=item.second+TTL ||
+            !Prefs.of(app).getBoolean(Prefs.SMS_CODE,false) ||
+            app.checkSelfPermission(Manifest.permission.RECEIVE_SMS)!=PackageManager.PERMISSION_GRANTED) return
+        // A deliberate ordinary copy since receipt takes precedence. Only
+        // inspect metadata here, never the user's clipboard text.
+        val desc=runCatching { app.getSystemService(ClipboardManager::class.java).primaryClipDescription }.getOrNull()
+        if(desc!=null && desc.timestamp>item.second && desc.extras?.getString(MARKER)==null) {
+            forget(app)
+            return
+        }
+        copy(app,item.first,item.second)
+    }
     private fun prefs(ctx:Context)=ctx.getSharedPreferences("sms_code_expiry",Context.MODE_PRIVATE)
     fun ephemeral(clip:ClipData?)=clip?.description?.extras?.getString(MARKER)!=null
     data class Code(val value:String,val id:String,val expires:Long)
+    @Volatile private var latest:Code?=null
+    fun isCurrent(ctx:Context,code:Code):Boolean = Prefs.of(ctx).getBoolean(Prefs.SMS_CODE,false)&&
+        ctx.getSystemService(KeyguardManager::class.java)?.isDeviceLocked!=true&&
+        code.expires>System.currentTimeMillis()&&prefs(ctx).getString("id",null)==code.id&&prefs(ctx).getLong("expires",0)==code.expires
+    /** RAM-only delivery for a vendor-rejected clipboard write. No SMS text or
+     * code is persisted. A deliberate later ordinary copy still takes over. */
+    fun current(ctx:Context,clip:ClipData?):Code? {
+        if(ctx.getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return null
+        val remembered=latest?.takeIf{isCurrent(ctx,it)}
+        if(remembered==null)latest=null
+        if(remembered!=null) {
+            if(clip!=null&&!ephemeral(clip)&&clip.description.timestamp>remembered.expires-TTL)return null
+            return remembered
+        }
+        return read(ctx,clip)
+    }
+    fun forget(ctx:Context) {latest=null;prefs(ctx).edit().clear().apply()}
     fun read(ctx:Context,clip:ClipData?):Code? {
         if(!Prefs.of(ctx).getBoolean(Prefs.SMS_CODE,false)||clip==null)return null
         val extras=clip.description.extras ?: return null
@@ -84,6 +118,10 @@ object SmsCodeClipboard {
         return Code(value,id,expires)
     }
     fun copy(ctx:Context,value:String,now:Long=System.currentTimeMillis()):Boolean {
+        return copyWithWriter(ctx,value,now){manager,clip->manager.setPrimaryClip(clip)}
+    }
+    internal fun copyWithWriter(ctx:Context,value:String,now:Long,write:(ClipboardManager,ClipData)->Unit):Boolean {
+        if(!value.matches(Regex("[A-Za-z0-9]{4,8}")))return false
         if(!Prefs.of(ctx).getBoolean(Prefs.SMS_CODE,false)) return false
         if(ctx.getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true) {
             // Keep the lock-screen guard. An unexpired code is copied only after unlock.
@@ -97,13 +135,14 @@ object SmsCodeClipboard {
                 putBoolean("android.content.extra.IS_SENSITIVE",true);putString(MARKER,id);putLong(EXPIRY,expires)
             }
         }
+        if(!prefs(ctx).edit().putString("id",id).putLong("expires",expires).commit())return false
+        latest=Code(value,id,expires)
+        schedule(ctx,expires)
         return runCatching {
-            prefs(ctx).edit().putString("id",id).putLong("expires",expires).commit()
             val clipboard=ctx.getSystemService(ClipboardManager::class.java)
-            clipboard.setPrimaryClip(clip)
+            write(clipboard,clip)
             // Some vendors silently reject background writes without throwing.
             val copied=clipboard.primaryClipDescription?.extras?.getString(MARKER)==id
-            if(copied)schedule(ctx,expires) else prefs(ctx).edit().clear().apply()
             copied
         }.getOrDefault(false)
     }
@@ -119,6 +158,7 @@ object SmsCodeClipboard {
         if(remaining==0L) expire(app)
     }
     fun expire(ctx:Context,now:Long=System.currentTimeMillis()) {
+        if(latest?.let{it.expires<=now}==true)latest=null
         val p=prefs(ctx);val expected=p.getString("id",null) ?: return
         if(now<p.getLong("expires",Long.MAX_VALUE)) {schedule(ctx);return}
         val cm=ctx.getSystemService(ClipboardManager::class.java)
@@ -126,6 +166,7 @@ object SmsCodeClipboard {
             if(cm.primaryClip?.description?.extras?.getString(MARKER)==expected) {
                 if(Build.VERSION.SDK_INT>=28) cm.clearPrimaryClip() else cm.setPrimaryClip(ClipData.newPlainText("",""))
             }
+            if(latest?.id==expected)latest=null
             p.edit().clear().apply()
             expiryTask?.let {main.removeCallbacks(it)};expiryTask=null
         }

@@ -73,6 +73,8 @@
 # Release-device coverage of candidate spans, gesture persistence and one-time SMS clipboard.
 -keep class com.kongye.keyboard.Glide** { *; }
 -keep class com.kongye.keyboard.SpellingAssist** { *; }
+-keep class com.kongye.keyboard.CandidateQuality { *; }
+-keep class com.kongye.keyboard.RepeatedSlipRepair** { *; }
 -keep class com.kongye.keyboard.KeyGestures** { *; }
 -keep class com.kongye.keyboard.SmsCode** { *; }
 -keep class com.kongye.keyboard.ExpandedCandidates { *; }

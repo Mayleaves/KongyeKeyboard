@@ -514,6 +514,15 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private var pendingClipAt = 0L
     private var dismissedClipText = ""
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { captureClip() }
+    private val refreshSmsReceipt=Runnable {
+        if(isInputViewShown) {
+            val clip=runCatching{clipboard?.primaryClip}.getOrNull()
+            captureSmsReceipt(SmsCodeClipboard.current(this,clip))
+        } else pendingSmsCode=null
+    }
+    private val smsReceiptListener=SharedPreferences.OnSharedPreferenceChangeListener {_,_->
+        main.removeCallbacks(refreshSmsReceipt);main.post(refreshSmsReceipt)
+    }
     private val releaseTools = Runnable {
         if (panel != Panel.VOICE && !listening) OfflineVoice.releaseCache()
         if (panel != Panel.HAND && panel != Panel.HAND_CANDS) OpenHandwriting.release()
@@ -544,6 +553,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         clipboard = getSystemService(ClipboardManager::class.java)
         SmsCodeClipboard.schedule(this)
         clipboard?.addPrimaryClipChangedListener(clipListener)
+        getSharedPreferences("sms_code_expiry",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(smsReceiptListener)
         if(android.os.Build.VERSION.SDK_INT>=33) registerReceiver(vaultLock,android.content.IntentFilter(Intent.ACTION_SCREEN_OFF),RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(vaultLock,android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
     }
@@ -562,6 +572,8 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         OpenHandwriting.release()
         Translator.cancel()
         clipboard?.removePrimaryClipChangedListener(clipListener)
+        getSharedPreferences("sms_code_expiry",MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(smsReceiptListener)
+        main.removeCallbacks(refreshSmsReceipt)
         runCatching { unregisterReceiver(vaultLock) }; vault.destroy()
         prefs.unregisterOnSharedPreferenceChangeListener(this)
         speech?.destroy()
@@ -835,11 +847,15 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private fun positionTab() {
         if (!::tab.isInitialized) return
         val r=root ?: return
+        // At the screen's top edge the external bubble has no room above the
+        // keyboard. Reserve space inside its header instead of covering words.
+        val reserved=if(floating&&tab.visibility==View.VISIBLE&&col.y<tab.height)tab.height else 0
+        if(col.paddingTop!=reserved)col.setPadding(col.paddingLeft,reserved,col.paddingRight,col.paddingBottom)
         val density=resources.displayMetrics.density
         val inset=(if(floating) 19f else 8f)*density
         tab.x=(col.x+col.paddingLeft+inset).coerceIn(0f,(r.width-tab.width).toFloat().coerceAtLeast(0f))
         tab.widthLimit=if(floating) (if(tab.expanded) col.width-38*density else col.width/2f-24*density).toInt().coerceAtLeast(1) else 0
-        tab.y = (col.y-tab.height+1).coerceAtLeast(0f)
+        tab.y = (col.y+reserved-tab.height+1).coerceAtLeast(0f)
         positionCandidatePreview()
     }
 
@@ -992,6 +1008,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         shift = if(!zh && englishCapsLocked && V3Prefs.enabled(this,V3Prefs.CAPS_LOCK,false))2 else 0
         lastShiftTap = 0L
         if (panel != Panel.NONE) closePanel(render = false)
+        SmsCodeClipboard.resumeAfterUnlock()
         checkPrimaryClipForSuggestion()
         // Changing the focused form field should not animate the entire keyboard.
         applySkin(animateKeys=false)
@@ -1016,6 +1033,8 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private fun checkPrimaryClipForSuggestion() {
         if(packageName=="com.kongye.keyboard.batchlab") return
         val cm = clipboard ?: return
+        val remembered=SmsCodeClipboard.current(this,runCatching{cm.primaryClip}.getOrNull())
+        if(remembered!=null){captureSmsReceipt(remembered);return}
         val clip = runCatching { cm.primaryClip }.getOrNull() ?: run {pendingSmsCode=null;if(root!=null)renderBar();return}
         if(SmsCodeClipboard.ephemeral(clip)){captureSmsCode(clip);return}
         pendingSmsCode=null
@@ -1593,6 +1612,8 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         val typed = if (mode == 0 && zh && !glideSpelling && Prefs.layout(this) == "26")
             resolvedKeys.joinToString("").filter { it in 'a'..'z' } else ""
         val matches = mutableMapOf<Pair<Int, String>, Boolean>()
+        val feedback = V3Prefs.enabled(this,V3Prefs.FEEDBACK)
+        if(mode==2 && gloss==2) return cands.map { CandItem(it.w,null,if(feedback) it.mask else null) }
         return cands.map {c->
             val reading = c.py?.takeIf { pronunciation ->
                 mode == 1 || mode == 0 && (c.correction ||
@@ -1603,7 +1624,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             val translate=gloss==1 || gloss==0 && c.w.codePointCount(0,c.w.length)<=6
             val translation=if(!translate || !CandidateGloss.available(zh))null else CandidateGloss.get(c.w,zh) ?: "…"
             CandItem(c.w,listOfNotNull(reading?.let {if(zh)HanReadings.display(it)else it},translation).joinToString(" · ").ifEmpty {null},
-                if(translation==null && V3Prefs.enabled(this,V3Prefs.FEEDBACK))c.mask else null)
+                if(translation==null && feedback)c.mask else null)
         }
     }
 
@@ -1619,7 +1640,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             if(params.width!=rowWidth) {params.width=rowWidth;params.gravity=Gravity.CENTER_HORIZONTAL;view.layoutParams=params}
         }
         val vaultActions = if(panel==Panel.NONE && sink==Sink.NONE) vault.actions() else emptyList()
-        val showSms = prefs.getBoolean(Prefs.SMS_CODE,false) && pendingSmsCode?.let {it.expires>System.currentTimeMillis()}==true &&
+        val showSms = pendingSmsCode?.let {SmsCodeClipboard.isCurrent(this,it)}==true &&
             panel==Panel.NONE && sink==Sink.NONE && seq.isEmpty() && liveGlideRaw==null
         val showSave = vaultSaveBar.bind(skin,if(showSms) emptyList() else vaultActions)
         bar.visibility = if (showSave) View.INVISIBLE else View.VISIBLE
@@ -1784,6 +1805,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         val show = zh && position==0 && (seq.isNotEmpty() || picks.isNotEmpty() || liveGlideRaw!=null) && sink==Sink.NONE && !(glideSpelling && !zh)
         if (!show) {
             if (tab.visibility != View.GONE) tab.visibility = View.GONE
+            positionTab()
             pinyinLens.visibility=View.GONE;positionCandidatePreview();return
         }
         if (pyCaret >= seq.size) pyCaret = -1
@@ -1798,7 +1820,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             resolvedKeys==seq.toList() && seq.all {it.length==1}) SpellingAssist.feedback(source,first?.py.orEmpty())
             else SpellingAssist.Feedback(BooleanArray(0),emptyList()))
         if (tab.visibility != View.VISIBLE) tab.visibility = View.VISIBLE
-        positionCandidatePreview()
+        positionTab()
     }
 
     /** 拼音条上第 b 个位置对应 seq 的哪个下标（拼音里每个字母对应一个键，' 是分隔） */
@@ -2042,7 +2064,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         seq.clear();tabPresentationRaw="";tabPresentation=""
         picks.clear()
         pyCaret = -1
-        cands = emptyList()
+        cands = emptyList();resolvedKeys=emptyList()
         if (::sinkStrip.isInitialized) sinkStrip.composing = ""
         if (::tab.isInitialized) tab.reset()
     }
@@ -2087,8 +2109,12 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         while(followingActions.isNotEmpty() && pendingPick==null && pendingSymbol==null && !glidePending && !deferFollowingActions)
             followingActions.removeFirst().invoke()
     }
-    private var candidateFrame: (() -> Unit)? = null
-    private var candidateFrameScheduled = false
+    // Bind to the IME's UI thread. Results are produced serially by candidateWorker.
+    private val candidateClock = android.view.Choreographer.getInstance()
+    private val candidateFrame = java.util.concurrent.atomic.AtomicReference<(() -> Unit)?>(null)
+    private val drawCandidates = android.view.Choreographer.FrameCallback {
+        candidateFrame.getAndSet(null)?.invoke()
+    }
     private fun showCandidateResult(
         revision: Int, keys: List<String>, result: List<Cand>, complete: Boolean,
         fullLookup: Boolean = false, originalOrder: List<Cand> = emptyList(),
@@ -2105,92 +2131,89 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
                 c.verifiedSentenceRepair ||
                 SpellingAssist.allows((c.nativeChoice?.source ?: raw).filter {it!='\''}.take(c.n),c.py.orEmpty())
         } else result
-        main.post {
-            if(revision!=candidateRevision) return@post
-            // Primary and refined results that finish within one display frame
-            // share a single layout/draw, keeping only the newest candidate list.
-            candidateFrame = frame@{
-                if(revision!=candidateRevision || seq.toList()!=keys) return@frame
-                val growing=resolvedKeys.isNotEmpty() && keys.size>=resolvedKeys.size && keys.take(resolvedKeys.size)==resolvedKeys
-                val updated=base.toMutableList()
-                if(zh) {
-                    updated.removeAll {c->
-                        when {
-                            c.w.codePoints().anyMatch {Character.getType(it)==Character.OTHER_SYMBOL.toInt()} -> !V3Prefs.enabled(this,V3Prefs.EMOJI)
-                            c.w.codePoints().noneMatch {Character.UnicodeScript.of(it)==Character.UnicodeScript.HAN} && c.w.any {it in "()￣▽╰╯"} -> !V3Prefs.enabled(this,V3Prefs.KAOMOJI)
-                            c.w.codePoints().noneMatch {Character.isLetterOrDigit(it)} -> !V3Prefs.enabled(this,V3Prefs.SYMBOLS)
-                            else -> false
-                        }
-                    }
-                    if(V3Prefs.enabled(this,V3Prefs.MIXED) && keys.all {it.length==1 && it[0] in 'a'..'z'}) {
-                        updated.addAll(minOf(8,updated.size),english)
+        if(revision!=candidateRevision) return
+        // Post directly to the UI frame clock. A synchronous main.post can sit
+        // behind the spelling layout traversal and cost another display frame.
+        val frame: () -> Unit = frame@{
+            if(revision!=candidateRevision || seq.toList()!=keys) return@frame
+            val growing=resolvedKeys.isNotEmpty() && keys.size>=resolvedKeys.size && keys.take(resolvedKeys.size)==resolvedKeys
+            val updated=base.toMutableList()
+            if(zh) {
+                val emoji=V3Prefs.enabled(this,V3Prefs.EMOJI)
+                val kaomoji=V3Prefs.enabled(this,V3Prefs.KAOMOJI)
+                val symbols=V3Prefs.enabled(this,V3Prefs.SYMBOLS)
+                if(!emoji || !kaomoji || !symbols) updated.removeAll {c->
+                    when {
+                        c.w.codePoints().anyMatch {Character.getType(it)==Character.OTHER_SYMBOL.toInt()} -> !emoji
+                        c.w.codePoints().noneMatch {Character.UnicodeScript.of(it)==Character.UnicodeScript.HAN} && c.w.any {it in "()￣▽╰╯"} -> !kaomoji
+                        c.w.codePoints().noneMatch {Character.isLetterOrDigit(it)} -> !symbols
+                        else -> false
                     }
                 }
-                if(mixed.isNotEmpty())updated.addAll(0,mixed)
-                if(zh && growing && updated.firstOrNull()?.verifiedSentenceRepair != true) {
-                    val previous=cands.firstOrNull { !it.py.isNullOrBlank() && it.w.any {ch->ch in '一'..'鿿'} }
-                    val previousChars=previous?.w?.codePointCount(0,previous.w.length) ?: 0
-                    if(previous!=null && previousChars>=2 && previous.n<keys.count {it!="'"}) {
-                        // Only replace a matched phrase when the new candidate
-                        // covers at least as much text. The suffix stays editable.
-                        val index=updated.indexOfFirst { !it.py.isNullOrBlank() &&
-                            (!it.correction || it.abbr && it.nativeChoice==null) && it.n>=previous.n &&
-                            it.w.codePointCount(0,it.w.length)>=previousChars }
-                        val best=if(index>=0)updated.removeAt(index) else previous
-                        updated.removeAll {it.w==best.w && it.n==best.n}
-                        updated.add(0,best)
-                    }
-                }
-                val next=if(zh) EnglishInput.recognize(applicationContext,raw,updated) else updated
-                val combined=if(panel==Panel.CANDS && originalOrder.isNotEmpty()) {
-                    // Extend the original row in place within each matched-length tier,
-                    // keeping longer matches ahead of shorter prefix candidates.
-                    val seen=HashSet<String>()
-                    val origItems=originalOrder.filter {seen.add(it.w)}
-                    val extras=next.filter {seen.add(it.w)}
-                    val (origTail,origBody)=origItems.partition {it.w==raw && it.py==null}
-                    val (extraTail,extraBody)=extras.partition {it.w==raw && it.py==null}
-                    val lengths=(origBody.asSequence().map {it.n}+extraBody.asSequence().map {it.n})
-                        .distinct().sortedDescending().toList()
-                    buildList(origItems.size+extras.size) {
-                        for(len in lengths) {
-                            origBody.forEach {if(it.n==len) add(it)}
-                            extraBody.forEach {if(it.n==len) add(it)}
-                        }
-                        addAll(origTail)
-                        addAll(extraTail)
-                    }
-                } else next
-                applyCandidatePinyin(combined)
-                resolvedKeys=keys
-                if (!passwordField && sink == Sink.NONE && android.util.Log.isLoggable("KongyePinyin", android.util.Log.DEBUG)) {
-                    android.util.Log.d("KongyePinyin", "resolved=" + keys.joinToString("") +
-                        " selected=" + cands.firstOrNull()?.py + " display=" + tabDisplay())
-                }
-                if(complete) candidatesPending=false
-                renderBar()
-                updateExpandedCandidates()
-                val requested=pendingPick
-                if(complete && requested?.first==revision) {
-                    pendingPick=null
-                    cands.getOrNull(requested.second)?.let {pick(it,explicitChoice=pendingExplicitChoice && requested.second>0)}
-                    pendingExplicitChoice=false
-                    drainFollowingKeys()
-                } else if(complete && pendingSymbol!=null) {
-                    finishPendingSymbol()
-                } else if(complete && !fullLookup && panel==Panel.CANDS && canExpandLookup(keys)) {
-                    // The panel opened before the lookup for the latest keys had produced a row.
-                    refreshComposing(originalOrder=cands)
+                if(V3Prefs.enabled(this,V3Prefs.MIXED) && keys.all {it.length==1 && it[0] in 'a'..'z'}) {
+                    updated.addAll(minOf(8,updated.size),english)
                 }
             }
-            if(!candidateFrameScheduled) {
-                candidateFrameScheduled=true
-                android.view.Choreographer.getInstance().postFrameCallback {
-                    candidateFrameScheduled=false
-                    val frame=candidateFrame;candidateFrame=null;frame?.invoke()
+            if(mixed.isNotEmpty())updated.addAll(0,mixed)
+            if(zh && growing && updated.firstOrNull()?.verifiedSentenceRepair != true) {
+                val previous=cands.firstOrNull { !it.py.isNullOrBlank() && it.w.any {ch->ch in '一'..'鿿'} }
+                val previousChars=previous?.w?.codePointCount(0,previous.w.length) ?: 0
+                if(previous!=null && previousChars>=2 && previous.n<keys.count {it!="'"}) {
+                    // Only replace a matched phrase when the new candidate
+                    // covers at least as much text. The suffix stays editable.
+                    val index=updated.indexOfFirst { !it.py.isNullOrBlank() &&
+                        (!it.correction || it.abbr && it.nativeChoice==null) && it.n>=previous.n &&
+                        it.w.codePointCount(0,it.w.length)>=previousChars }
+                    val best=if(index>=0)updated.removeAt(index) else previous
+                    updated.removeAll {it.w==best.w && it.n==best.n}
+                    updated.add(0,best)
                 }
+            }
+            val next=if(zh) EnglishInput.recognize(applicationContext,raw,updated) else updated
+            val combined=if(panel==Panel.CANDS && originalOrder.isNotEmpty()) {
+                // Extend the original row in place within each matched-length tier,
+                // keeping longer matches ahead of shorter prefix candidates.
+                val seen=HashSet<String>()
+                val origItems=originalOrder.filter {seen.add(it.w)}
+                val extras=next.filter {seen.add(it.w)}
+                val (origTail,origBody)=origItems.partition {it.w==raw && it.py==null}
+                val (extraTail,extraBody)=extras.partition {it.w==raw && it.py==null}
+                val lengths=(origBody.asSequence().map {it.n}+extraBody.asSequence().map {it.n})
+                    .distinct().sortedDescending().toList()
+                buildList(origItems.size+extras.size) {
+                    for(len in lengths) {
+                        origBody.forEach {if(it.n==len) add(it)}
+                        extraBody.forEach {if(it.n==len) add(it)}
+                    }
+                    addAll(origTail)
+                    addAll(extraTail)
+                }
+            } else next
+            applyCandidatePinyin(combined)
+            resolvedKeys=keys
+            if (!passwordField && sink == Sink.NONE && android.util.Log.isLoggable("KongyePinyin", android.util.Log.DEBUG)) {
+                android.util.Log.d("KongyePinyin", "resolved=" + keys.joinToString("") +
+                    " selected=" + cands.firstOrNull()?.py + " display=" + tabDisplay())
+            }
+            if(complete) candidatesPending=false
+            renderBar()
+            updateExpandedCandidates()
+            val requested=pendingPick
+            if(complete && requested?.first==revision) {
+                pendingPick=null
+                cands.getOrNull(requested.second)?.let {pick(it,explicitChoice=pendingExplicitChoice && requested.second>0)}
+                pendingExplicitChoice=false
+                drainFollowingKeys()
+            } else if(complete && pendingSymbol!=null) {
+                finishPendingSymbol()
+            } else if(complete && !fullLookup && panel==Panel.CANDS && canExpandLookup(keys)) {
+                // The panel opened before the lookup for the latest keys had produced a row.
+                refreshComposing(originalOrder=cands)
             }
         }
+        // One scheduled callback per nonempty slot. A refinement that arrives
+        // before the frame replaces the first batch, never the reverse.
+        if(candidateFrame.getAndSet(frame)==null) candidateClock.postFrameCallback(drawCandidates)
     }
     private fun canExpandLookup(keys: List<String>) =
         zh && keys.isNotEmpty() && keys.all {it.length==1} && flag(Prefs.ABBR) && FcitxEngine.ready
@@ -2289,7 +2312,9 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             Lexicon.save()
         }
         picks.clear()
-        cands = emptyList()
+        // Identical keys in a later composition must not look resolved merely
+        // because the previous word used the same spelling.
+        cands = emptyList();resolvedKeys=emptyList()
         tabPresentationRaw="";tabPresentation=""
         if (::tab.isInitialized) tab.reset()
         assoc = if (zh && sink == Sink.NONE && flag(Prefs.ASSOC)) Lexicon.assoc(text) else emptyList()
@@ -2451,7 +2476,13 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             Kind.SPACE -> {
                 if(seq.isEmpty() && assoc.isNotEmpty() && V3Prefs.enabled(this,V3Prefs.ASSOC_SPACE,false)) {onAssoc(0);return}
                 if (seq.isNotEmpty()) {
-                    if(candidatesPending && resolvedKeys!=seq.toList()) {pendingPick=candidateRevision to 0;pendingExplicitChoice=false}
+                    // A first batch can match these keys while covering only a
+                    // prefix. Let automatic confirmation use the finished query;
+                    // explicit candidate taps still select the visible prefix.
+                    if(candidatesPending && (resolvedKeys!=seq.toList() ||
+                        (cands.firstOrNull()?.n ?: 0)<seq.count {it!="'"})) {
+                        pendingPick=candidateRevision to 0;pendingExplicitChoice=false
+                    }
                     else cands.firstOrNull()?.let { pick(it) } ?: commitRaw()
                 }
                 else { assoc = emptyList(); commitOut(" "); renderBar(); updateAutoCaps() }
@@ -2470,9 +2501,9 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             Kind.SHIFT -> tapShift()
             Kind.SEP -> if (seq.isNotEmpty()) { addSeparator(); refreshComposing() } else typeChar("1")
             Kind.RESET -> if (seq.isNotEmpty() || picks.isNotEmpty()) { resetComposing(); composeOut(""); if (sink == Sink.NONE) ic()?.finishComposingText(); renderBar() }
-            Kind.NUM -> NativeMotion.swap(root,col) { layer = Layer.NUM; render() }
+            Kind.NUM -> switchLayer(Layer.NUM)
             Kind.SYM -> openPanel(Panel.SYMBOL)
-            Kind.ABC -> NativeMotion.swap(root,col) { layer = Layer.LETTERS; render(); updateAutoCaps() }
+            Kind.ABC -> switchLayer(Layer.LETTERS)
             Kind.LANG -> toggleLang()
         }
     }
@@ -2687,7 +2718,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if(saved!=null && saved.keys==seq && saved.abbr==flag(Prefs.ABBR) &&
             saved.fuzzy==Lexicon.fuzzyRules && saved.expanded==(panel==Panel.CANDS)) {
             // Cancel suffix work and restore the exact pre-selection frame synchronously.
-            candidateRevision++;candidateTask?.cancel(false);candidateFrame=null;candidatesPending=false
+            candidateRevision++;candidateTask?.cancel(false);candidatesPending=false
             candidatePinyin.restore(saved.keys,saved.selectedPinyin)
             applyCandidatePinyin(saved.candidates);resolvedKeys=saved.keys
             tabPresentationRaw=saved.displayRaw;tabPresentation=saved.display
@@ -2806,9 +2837,17 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         keyboard.invalidate()
     }
 
-    private fun toggleLang() {
+    private fun switchLayer(target:Layer) {
+        finishKeyboardTransition()
+        if(panel==Panel.SYMBOL) closePanel(render=false,animate=false)
+        layer=target
+        render(animateKeys=false)
+        if(target==Layer.LETTERS) updateAutoCaps()
+    }
+
+    private fun toggleLang(animate:Boolean=true) {
         if(passwordField && sink==Sink.NONE) return
-        keyboard.transitionNormalKeys { toggleLangNow() }
+        if(animate) keyboard.transitionNormalKeys { toggleLangNow() } else toggleLangNow()
     }
     private fun toggleLangNow() {
         if (seq.isNotEmpty()) commitRaw()
@@ -2896,7 +2935,10 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     private fun captureSmsCode(clip:ClipData) {
-        val code=SmsCodeClipboard.read(this,clip)?.takeUnless {it.id==dismissedSmsId}
+        captureSmsReceipt(SmsCodeClipboard.current(this,clip))
+    }
+    private fun captureSmsReceipt(receipt:SmsCodeClipboard.Code?) {
+        val code=receipt?.takeUnless {it.id==dismissedSmsId}
         pendingClipText=null;pendingSmsCode=code
         if(code!=null) {
             val id=code.id
@@ -2907,7 +2949,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     override fun onSmsCodePaste() {
         if(panel!=Panel.NONE || sink!=Sink.NONE)return
         val expected=pendingSmsCode ?: return
-        val current=SmsCodeClipboard.read(this,runCatching {clipboard?.primaryClip}.getOrNull())
+        val current=SmsCodeClipboard.current(this,runCatching {clipboard?.primaryClip}.getOrNull())
         if(current?.id!=expected.id){pendingSmsCode=null;renderBar();return}
         dismissedSmsId=expected.id;pendingSmsCode=null
         externalInsertion=true
@@ -2973,12 +3015,11 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private fun newAdjustment(): Adjust = FloatingKeyboard.newAdjustment(this,floating)
 
     private fun runFeature(id: String) {
+        finishKeyboardTransition()
         if(sink==Sink.TRANSLATE) {
-            NativeMotion.swap(root,col) {
-                ic()?.setComposingText("",1)
-                endSink(false)
-                if(id=="translate") render() else runFeatureNow(id)
-            }
+            ic()?.setComposingText("",1)
+            endSink()
+            if(id=="translate") render(animateKeys=false) else runFeatureNow(id)
         } else runFeatureNow(id)
     }
 
@@ -3016,7 +3057,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             "handwrite" -> { handCands = emptyList(); openPanel(Panel.HAND) }
             "translate" -> startSink(Sink.TRANSLATE, "", null)
             "float" -> setFloating(!floating)
-            "lang" -> { if(panel!=Panel.NONE) closePanel();toggleLang() }
+            "lang" -> { if(panel!=Panel.NONE) closePanel();toggleLang(animate=false) }
         }
     }
 
@@ -3775,10 +3816,12 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         val cm = clipboard ?: return
         val clip = runCatching { cm.primaryClip }.getOrNull() ?: run {pendingSmsCode=null;if(refreshUi&&root!=null)renderBar();return}
         if(ClipboardTransfer.own(clip)) {
+            SmsCodeClipboard.forget(this)
             if(pendingSmsCode!=null) {pendingSmsCode=null;if(refreshUi&&root!=null)renderBar()}
             return
         }
         if(SmsCodeClipboard.ephemeral(clip)){captureSmsCode(clip);return}
+        SmsCodeClipboard.forget(this)
         pendingSmsCode=null
         if(passwordField) {if(refreshUi&&root!=null)renderBar();return}
         val desc = clip.description
@@ -3894,7 +3937,10 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     private fun startSink(mode: Sink, initial: String, clip: Clip?) {
-        NativeMotion.swap(root,col) {startSinkNow(mode,initial,clip)}
+        if(mode==Sink.TRANSLATE || mode==Sink.REMOTE_EDIT) {
+            finishKeyboardTransition()
+            startSinkNow(mode,initial,clip)
+        } else NativeMotion.swap(root,col) {startSinkNow(mode,initial,clip)}
     }
     private fun startSinkNow(mode: Sink, initial: String, clip: Clip?) {
         if(sink!=Sink.NONE) {
@@ -3939,11 +3985,11 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         sinkStrip.hint = when (mode) { Sink.REMOTE_EDIT -> "先输入文字，再用编辑工具调整"; Sink.VAULT_SEARCH -> "搜索密码空间（名称或账号）"; Sink.CLIP_ADD -> "添加到分类“$sinkCategory”"; Sink.EDIT -> "修改内容"; Sink.TRANSLATE -> "输入要翻译的中文或外文"; Sink.NEWCAT -> "新分类的名字"; Sink.FAVORITE -> "输入要收藏的表情或颜文字"; else -> "搜索剪贴板" }
         sinkStrip.value = initial
         sinkStrip.composing = ""
-        sinkStrip.showAnimated(true,animate=mode==Sink.TRANSLATE)
+        sinkStrip.showAnimated(true,animate=false)
         sinkStrip.refresh()
         layer = Layer.LETTERS
         assoc = emptyList()
-        render()
+        render(animateKeys=false)
         updateClipSearch()
     }
 
@@ -4038,11 +4084,13 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     private fun finishSink(after:Panel?=null) {
-        NativeMotion.swap(root,col) {
+        fun finish() {
             if(after==null) closePanel(render=false,animate=false)
             endSink(animate=false)
-            if(after==null) render() else openPanelNow(after)
+            if(after==null) render(animateKeys=false) else openPanelNow(after)
         }
+        if(sink==Sink.TRANSLATE || sink==Sink.REMOTE_EDIT) finish()
+        else NativeMotion.swap(root,col) { finish() }
     }
     private fun sinkConfirm() {
         if (seq.isNotEmpty()) finalizeComposing()
@@ -4103,8 +4151,13 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
 
     // —————————— 面板 ——————————
 
-    private fun openClipboard() {
+    private fun finishKeyboardTransition() {
         NativeMotion.finishSwap(root,col)
+        keyboard.finishLanguageTransition()
+    }
+
+    private fun openClipboard() {
+        finishKeyboardTransition()
         clipTab="全部";clipQuery="";clipExpanded=null;clipPicking=null
         openPanelNow(Panel.CLIP)
         // Render the cached first page immediately; re-read the system clip
@@ -4114,8 +4167,11 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
 
     private fun openPanel(p: Panel) {
         if(p==Panel.CLIP) {openClipboard();return}
-        if(p!=Panel.ADJUST && panel!=Panel.ADJUST) NativeMotion.swap(root,col) { openPanelNow(p) }
-        else openPanelNow(p)
+        if(p==Panel.CANDS) NativeMotion.swap(root,col) { openPanelNow(p) }
+        else {
+            finishKeyboardTransition()
+            openPanelNow(p)
+        }
     }
     private fun landscapeEdit()=panel==Panel.EDIT && !floating && resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
     private fun openPanelNow(p:Panel) {
@@ -4137,19 +4193,19 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if (panel == Panel.VOICE && p != Panel.VOICE) { stopListening(); cancelVoiceDraft() }
         panel = p
         assoc = emptyList()
-        buildPanel(animate=p==Panel.ADJUST)
+        buildPanel()
         // 调节高度时键盘还要看得见
         keyboard.visibility = when {p==Panel.ADJUST -> View.VISIBLE;landscapeEdit()->View.GONE;else->View.INVISIBLE}
         panelHost.visibility = View.VISIBLE
         renderBar()
     }
 
-    private fun closePanel(render: Boolean = true, animate: Boolean = true) {
+    private fun closePanel(render: Boolean = true, animate: Boolean = panel==Panel.CANDS) {
         setFullHandwriting(false)
-        if(animate && panel!=Panel.NONE && panel!=Panel.ADJUST) {
+        if(animate && panel==Panel.CANDS) {
             NativeMotion.swap(root,col) {closePanel(render,animate=false)};return
         }
-        val hadPanel = panel != Panel.NONE
+        if(panel!=Panel.NONE) finishKeyboardTransition()
         cancelHandwritingPreview()
         if (panel == Panel.TOKENS) cancelTokenPreview()
         if (panel == Panel.VOICE && !voiceCollapsed) { stopListening(); cancelVoiceDraft() }
@@ -4173,7 +4229,6 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             panelHost.removeAllViews()
             panelHost.visibility = View.GONE
             keyboard.visibility = View.VISIBLE
-            if (animate && hadPanel) NativeMotion.pulse(keyboard)
         }
         if (render) renderBar()
     }
@@ -4278,7 +4333,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             Panel.LAYOUT -> LayoutPicker(this, skin, Prefs.layout(this)) { id ->
                 V3Prefs.saveLayout(this,id)
                 closePanel()
-                if (!zh) toggleLang()
+                if (!zh) toggleLang(animate=false)
             }
             Panel.ADJUST -> {
                 val a = adj ?: newAdjustment().also { adj = it }
@@ -4318,8 +4373,8 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             Panel.SYMBOL -> SymbolBoard(this, skin, ::symCats, symCat,
                 onCat = { symCat = it },
                 onSym = { s -> useSym(s) },
-                onBack = { closePanel(render = false); layer = Layer.LETTERS; render(); updateAutoCaps() },
-                onNum = { closePanel(render = false); layer = Layer.NUM; render() },
+                onBack = { switchLayer(Layer.LETTERS) },
+                onNum = { switchLayer(Layer.NUM) },
                 onDel = { onKey(Key(Kind.DEL)) })
             Panel.HAND -> handView?.also {it.updateSkin(skin)} ?: HandwriteView(this, skin, onRecognize = { v -> recognize(v) }, onAction = ::handAction, onChanged = {
                 OpenHandwriting.cancelRecognition()

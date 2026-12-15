@@ -53,6 +53,7 @@ public final class OfflineResourcesCheck extends Instrumentation {
         JSONObject result = new JSONObject();
         try {
             if(mode.startsWith("phone-checkpoint-")){DeviceStateCheckpoint.run(this,corpusRunToken,mode.substring("phone-checkpoint-".length()),phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if(mode.startsWith("personal-provenance-")){PersonalProvenanceRegression.INSTANCE.run(this,corpusRunToken,mode);finish(Activity.RESULT_OK,new Bundle());return;}
             Context ctx = getTargetContext();
             if ("composition-restart".equals(mode)) {RestartCompositionRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("composition-lifecycle".equals(mode)) {CompositionLifecycleProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
@@ -79,8 +80,12 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("handwriting-punctuation".equals(mode)) {HandwritingPunctuationRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-symbols".equals(mode)) {HandwritingSymbolsRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("touch-recognition".equals(mode)) {TouchRecognitionRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("touch-shadow".equals(mode)) {TouchShadowProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("sms-source".equals(mode) || "sms-source-locked".equals(mode) || "sms-resume-guards".equals(mode)) {SmsSourceRegression.INSTANCE.run(this,corpusRunToken,mode);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("sms-freshness".equals(mode)) {SmsFreshnessRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("sms-priority".equals(mode)) {SmsPriorityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fast-typing".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("keyboard-response".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fast-typing-warm".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if (mode.startsWith("phone-fast-typing-warm-homophones-")) {
                 require(phoneUiAuthorized,"Phone UI test not authorized");
@@ -133,6 +138,38 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("repair-backfill-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runBackfill(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("repair-backfill".equals(mode)) {RepairBackfillRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("repair-coverage-probe".equals(mode)) {RepairCoverageProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("reported-coverage-probe".equals(mode)) {RepairCoverageProbe.INSTANCE.run(this,corpusRunToken,true);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("sentence-coverage-probe".equals(mode)) {RepairCoverageProbe.INSTANCE.run(this,corpusRunToken,false,true,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("candidate-quality-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runCandidateQuality(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("candidate-quality-profile".equals(mode)) {CandidateQualityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("complete-sentence-profile".equals(mode)) {CompleteSentenceRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("complete-sentence-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runCompleteSentence(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("complete-sentence".equals(mode)) {CompleteSentenceRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("retained-compound-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runRetainedCompound(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("retained-exact-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runRetainedExact(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("umlaut-alias-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runUmlautAlias(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("umlaut-alias".equals(mode)) {UmlautCoverageProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("umlaut-coverage-probe".equals(mode)) {UmlautCoverageProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,false);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("retained-exact".equals(mode)) {RetainedExactRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("retained-compound".equals(mode)) {RetainedCompoundRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("retained-compound-probe".equals(mode)) {RetainedCompoundProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("first-batch-probe".equals(mode)) {FastSpellingUiRegression.INSTANCE.runFirstBatchProbe(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("repeated-slip".equals(mode)) {RepeatedSlipRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("repeated-slip-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runRepeatedSlip(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("repeated-slip-probe".equals(mode)) {RepeatedSlipProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("colloquial-probe".equals(mode)) {ColloquialProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("candidate-quality".equals(mode)) {CandidateQualityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("candidate-quality-probe".equals(mode)) {CandidateQualityProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("compound-swap".equals(mode)) {CompoundSwapRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("compound-swap-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runCompoundSwap(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("guarded-swap".equals(mode)) {GuardedSwapRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("sentence-swap-ui".equals(mode)) {ReportedSlipUiRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,false,true);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("verified-swap-priority".equals(mode)) {VerifiedSwapPriorityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("swap-priority-ui".equals(mode)) {ReportedSlipUiRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,false,true,true);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("phone-reported-slips-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runNewSlips(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("reported-slips-ui".equals(mode)) {ReportedSlipUiRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,false);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("single-edit-priority".equals(mode)) {SingleEditPriorityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("floating-spelling-edge".equals(mode)) {ReportedSlipUiRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("spelling-generation-probe".equals(mode)) {SpellingGenerationProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("english-priority".equals(mode)) {EnglishPriorityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("reported-input".equals(mode)) {ReportedInputRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}

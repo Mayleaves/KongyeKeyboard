@@ -22,6 +22,8 @@ object PinyinEngine {
     // Kept internal so the release-device regression can compare identical
     // queries in sequential and parallel execution without changing settings.
     @Volatile internal var parallelSentenceQueries=true
+    @Volatile internal var completeSentenceAlternatives=true
+    @Volatile internal var lastRepeatedQueries=0;private set
     private val cache = object : LinkedHashMap<String, List<Cand>>(96, .75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, List<Cand>>?) = size > 96
     }
@@ -124,8 +126,8 @@ object PinyinEngine {
         fun merge(words: List<Cand>): List<Cand> {
             val first = words.firstOrNull()
             val keepFirst = first != null && first.n == keys.size &&
-                (first.py?.replace(" ", "") == keys.joinToString("") &&
-                    (repairs.firstOrNull()?.correction != false || Lexicon.knownWord(first.w)) ||
+                (repairs.firstOrNull()?.sentence==true || first.py?.replace(" ", "") == keys.joinToString("") &&
+                    (repairs.firstOrNull()?.correction != false || repairs.firstOrNull()?.sentence==true || Lexicon.knownWord(first.w)) ||
                     first.abbr && !first.correction && first.e != null ||
                     first.correction && first.nativeChoice?.raw==first.py?.replace(" ", "") &&
                     SpellingAssist.edits(keys.joinToString(""),first.py.orEmpty()).let {edits->edits.isNotEmpty() && edits.all {it.kind==3}})
@@ -135,7 +137,9 @@ object PinyinEngine {
             // expressions. Do not feed ranking back into query generation.
             val ordered=if(FcitxEngine.rankRepairCandidates)FcitxEngine.rankRepairs(keys.joinToString(""),ranked)else ranked
             val finalOrder=if(FcitxEngine.prioritizeRepairHomophones)FcitxEngine.prioritizeHomophones(keys.joinToString(""),ordered)else ordered
-            return PinyinExpressions.insert((Lexicon.userCandidates(keys,true)+finalOrder).distinctBy {it.w}, keys)
+            val swapOrder=if(FcitxEngine.prioritizeVerifiedSwap)FcitxEngine.prioritizeSingleSwap(keys.joinToString(""),finalOrder)else finalOrder
+            val quality=if(CandidateQuality.enabled)CandidateQuality.filter(keys.joinToString(""),swapOrder)else swapOrder
+            return PinyinExpressions.insert((Lexicon.userCandidates(keys,true)+quality).distinctBy {it.w}, keys)
         }
         val raw=keys.joinToString("")
         // Use the same spelling snapshot for both execution modes and reuse it
@@ -162,7 +166,7 @@ object PinyinEngine {
             }
             // First native batches do not wait for sentence preparation. Only
             // the final merge needs its result; stale queued work is discarded.
-            repairs = if(ready) sentenceRepairs(keys,current,words.firstOrNull(),original,spelling,parts) else emptyList()
+            repairs = if(ready) sentenceRepairs(keys,current,words,original,spelling,parts) else emptyList()
             return merge(words)
         } finally {
             prepared?.cancel(false)
@@ -177,10 +181,12 @@ object PinyinEngine {
         return SentenceQuery(engine,sentenceRevision,raw,words)
     }
 
-    @Synchronized private fun sentenceRepairs(keys:List<String>,current:()->Boolean,nativeFirst:Cand?,prepared:SentenceQuery?,display:String,parts:List<String>):List<Cand> {
+    @Synchronized private fun sentenceRepairs(keys:List<String>,current:()->Boolean,nativeWords:List<Cand>,prepared:SentenceQuery?,display:String,parts:List<String>):List<Cand> {
+        lastRepeatedQueries=0
         val rime = core ?: return emptyList()
         if (keys.size !in 5..32 || "'" in keys) return emptyList()
         val raw = keys.joinToString("")
+        val nativeFirst=nativeWords.firstOrNull()
         if (parts.size < 3) return emptyList()
         val variants = (SpellingAssist.sentenceVariants(raw, parts, current) +
             if((nativeFirst?.n!=keys.size || nativeFirst.correction) && SpellingAssist.correctionFlags and 3==3 && SpellingAssist.transpositions(raw).isNotEmpty())
@@ -192,6 +198,19 @@ object PinyinEngine {
             return rime.query(schema, input).candidates.toList()
         }
         val original = prepared?.takeIf {it.engine===rime && it.revision==sentenceRevision && it.raw==raw}?.words ?: query(raw)
+        if(RepeatedSlipRepair.enabled&&original.none{it.end==raw.length&&it.type in listOf("sentence","phrase")}&&
+            nativeWords.none{it.n==raw.length&&(it.e!=null||Lexicon.knownWord(it.w))}) {
+            val plan=RepeatedSlipRepair.plan(raw,current)
+            if(plan!=null) {
+                lastRepeatedQueries=1
+                val hit=query(plan.spelling).firstOrNull()
+                if(hit!=null&&RepeatedSlipRepair.accepts(plan,hit)) {
+                    val c=convert(hit,schema,plan.spelling,"26",true)
+                    if(c!=null)return listOf(Cand(c.w,keys.size,c.e,c.score,py=c.py,mask=spellingMask(raw,c.py.orEmpty()),
+                        sentence=true,inputDisplay=display,nativeChoice=RimeChoice(schema,plan.spelling,raw),correction=true))
+                }
+            }
+        }
         val initials = parts.takeWhile { it.length==1 && it[0] in "bpmfdtnlgkhjqxrzcsyw" || it in listOf("zh","ch","sh") }
         for (size in minOf(initials.size,6) downTo 2) {
             if(parts.drop(size).count {it.length>=2}<2) continue
@@ -212,6 +231,13 @@ object PinyinEngine {
                 hit.quality >= 0.8 && !Lexicon.knownWord(hit.text) &&
                 original.drop(1).none { it.end == raw.length && it.quality >= hit.quality - 0.00001 })
                 return listOfNotNull(convert(hit,schema,raw,"26",false))
+            val verifiedRepair=nativeWords.any{c->
+                val spelling=c.py.orEmpty().replace(" ","")
+                c.n==raw.length&&c.correction&&!c.fuzzy&&c.nativeChoice?.raw==spelling&&c.nativeChoice?.source==raw&&
+                    SpellingAssist.repairDistance(raw,spelling) in 1..2&&SpellingAssist.allows(raw,c.py.orEmpty())&&
+                    (Lexicon.knownWord(c.w)||FcitxEngine.compoundSwapEvidence(c,raw,spelling))
+            }
+            if(completeSentenceAlternatives&&!verifiedRepair)completeSentenceAlternative(raw,hit,nativeFirst)?.let{return listOf(it)}
             return emptyList()
         }
         if (original.any { it.type == "phrase" && it.end == raw.length && it.quality > 0.5 }) return emptyList()
@@ -239,6 +265,23 @@ object PinyinEngine {
             }
         }
         return found.sortedByDescending { it.score }.distinctBy { it.w }.take(4)
+    }
+
+    /** Reuse an already-decoded full sentence as one optional choice. Zero
+     * sentence quality is metadata, not permission to override the leader. */
+    internal fun completeSentenceAlternative(raw:String,hit:RimeBridge.Candidate,first:Cand?):Cand? {
+        if(raw.any{it !in 'a'..'z'}||first==null||first.n!=raw.length||first.correction||
+            first.nativeChoice?.schema!="fcitx/pinyin"||Lexicon.knownWord(first.w)||
+            hit.text==first.w||hit.type!="sentence"||
+            hit.end!=raw.length||hit.pinyin.replace(" ","")!=raw||hit.text.any{it !in '一'..'鿿'})return null
+        val sounds=hit.pinyin.split(' ')
+        if(sounds.size !in 4..10||hit.text.codePointCount(0,hit.text.length)!=sounds.size||
+            sounds.any{!Lexicon.isCompleteSyllable(it)})return null
+        val nativeSounds=first.py.orEmpty().split(' ')
+        if(first.py.orEmpty().replace(" ","")!=raw&&
+            (nativeSounds.size!=sounds.size||sounds.indices.any{nativeSounds[it] !in Lexicon.syllableVariants(sounds[it],false)}))return null
+        val c=convert(hit,"kongye_26",raw,"26",false) ?: return null
+        return Cand(c.w,c.n,c.e,c.score,c.abbr,c.py,c.mask,true,c.fuzzy,c.inputDisplay,c.nativeChoice,c.correction)
     }
 
     @Synchronized private fun queryReady(keys: List<String>, abbr: Boolean, current: () -> Boolean, onPrimary: (List<Cand>) -> Unit): List<Cand> {
@@ -360,13 +403,24 @@ object PinyinEngine {
         }
         checkCurrent()
         if(layout=="26" && !abbr && FcitxEngine.ready && (SpellingAssist.correctionFlags!=0 || Prefs.FUZZY_V_U in Lexicon.fuzzyRules)) {
-            for(c in FcitxEngine.primaryCandidates(keys,current).filter {
+            val native=FcitxEngine.primaryCandidates(keys,current)
+            for(c in native.filter {
                 (it.correction || !it.abbr && Prefs.FUZZY_V_U in Lexicon.fuzzyRules) && it.n==keys.count {key->key!="'"}
             }) {
                 val old=output.indexOfFirst {it.w==c.w}
                 if(old>=0 && output[old].n<c.n)output[old]=c
                 else if(old<0)output.add(minOf(3,output.size),c)
             }
+            // With abbreviation disabled, a native valid initial (n+hao) can
+            // also be a permitted one-letter typo (ni+hao). Offer at most two
+            // verified one-edit words, only when that edit's switch is enabled.
+            val letters=keys.joinToString("").replace("'","")
+            val direct=native.filter {c->!c.correction&&c.n==letters.length&&Lexicon.knownWord(c.w)&&
+                SpellingAssist.repairDistance(letters,c.py.orEmpty())==1}.take(2)
+            val additions=direct.filter {c->output.none{it.w==c.w&&it.n>=c.n}}.map {c->
+                Cand(c.w,c.n,c.e,c.score,c.abbr,c.py,c.mask,c.sentence,c.fuzzy,c.inputDisplay,c.nativeChoice,correction=true)
+            }
+            output.addAll(minOf(3,output.size),additions)
         }
         val associated = complete(output)
         cache[cacheKey] = associated

@@ -70,6 +70,7 @@ class PinyinTab(context: Context, private val onCaret: (Int) -> Unit) : View(con
         postDelayed(task,500)
     }
     private var offsetX = 0f
+    private var compactCap = 0
     private var offsetY = 0f
     var expanded = false
         private set
@@ -106,14 +107,27 @@ class PinyinTab(context: Context, private val onCaret: (Int) -> Unit) : View(con
         restartCaretBlink()
         contentDescription=(if(glideUnderline) "滑行拼音：" else "拼音：")+text
         if(text.isEmpty()) {expanded=false;stopDrag()}
+        // A long single-line bubble already at its width limit only scrolls.
+        // Keep the usual layout pass for shrinking text and geometry changes.
+        if(!expanded && !isLayoutRequested && width>0 && width==compactCap && textPaint.textSize==size) {
+            val measured=textPaint.measureText(text)
+            if(measured+2*pad+2*d>=width) {
+                offsetX=compactOffset(measured,width)
+                invalidate()
+                return
+            }
+        }
         requestLayout();invalidate()
     }
+    private fun compactOffset(measured:Float,available:Int)=max(0f,measured-max(1f,available-2*pad-2*d))
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val limit=if(MeasureSpec.getMode(widthMeasureSpec)==MeasureSpec.UNSPECIFIED) resources.displayMetrics.widthPixels else MeasureSpec.getSize(widthMeasureSpec)
         textPaint.textSize=size
         val maxWidth=max(1,min(limit-(16*d).toInt(),widthLimit.takeIf {it>0} ?: Int.MAX_VALUE))
         val cap=if(expanded) maxWidth else min(maxWidth,(176*d).toInt())
-        val want=ceil(textPaint.measureText(text)+2*pad+(if(expanded) 15 else 2)*d).toInt().coerceIn(min((if(expanded) 62*d else 32*d).toInt(),cap),cap)
+        compactCap=if(expanded) 0 else cap
+        val measured=textPaint.measureText(text)
+        val want=ceil(measured+2*pad+(if(expanded) 15 else 2)*d).toInt().coerceIn(min((if(expanded) 62*d else 32*d).toInt(),cap),cap)
         if(expanded) {
             val contentWidth=max(1,(want-2*pad-14*d).toInt())
             layout=StaticLayout.Builder.obtain(text,0,text.length,textPaint,contentWidth)
@@ -126,7 +140,7 @@ class PinyinTab(context: Context, private val onCaret: (Int) -> Unit) : View(con
         } else {
             layout=null;offsetY=0f
             setMeasuredDimension(want,(30*d).toInt())
-            offsetX=max(0f,textPaint.measureText(text)-max(1f,want-2*pad-2*d))
+            offsetX=compactOffset(measured,want)
         }
     }
     private fun ensureFocusVisible() {

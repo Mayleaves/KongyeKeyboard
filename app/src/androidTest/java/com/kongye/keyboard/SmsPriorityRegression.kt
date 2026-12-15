@@ -22,15 +22,16 @@ object SmsPriorityRegression {
         fun shell(s:String)=android.os.ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand(s)).use{it.readBytes()}
         fun waitFor(label:String,f:()->Boolean){val end=SystemClock.uptimeMillis()+20000;while(SystemClock.uptimeMillis()<end){if(f())return;SystemClock.sleep(25)};error(label)}
         fun tree(v:View):List<View> = listOf(v)+(if(v is ViewGroup)(0 until v.childCount).flatMap{tree(v.getChildAt(it))}else emptyList())
-        fun liveBar()=WindowInspector.getGlobalWindowViews().flatMap(::tree).filterIsInstance<CandidateBar>().firstOrNull{it.isShown&&it.listener is KongyeIME}
+        fun liveBar()=WindowInspector.getGlobalWindowViews().flatMap(::tree).filterIsInstance<CandidateBar>().firstOrNull{it.isShown&&(it.listener as? KongyeIME)?.let {v->v.isInputViewShown&&v.currentInputEditorInfo?.let {e->e.packageName==ctx.packageName+".test"&&(e.imeOptions and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0&&(e.inputType and android.text.InputType.TYPE_MASK_VARIATION) in listOf(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD)}==true}==true}
         val inlineRow=KongyeIME::class.java.getDeclaredField("inlineRow").apply{isAccessible=true}
         val inlineStrip=KongyeIME::class.java.getDeclaredField("inlineStrip").apply{isAccessible=true}
         val render=KongyeIME::class.java.getDeclaredMethod("renderBar").apply{isAccessible=true}
         val ignore=KongyeIME::class.java.getDeclaredField("ignoreClipUntil").apply{isAccessible=true}
         val mode=CandidateBar::class.java.getDeclaredField("mode").apply{isAccessible=true}
         val prefs=Prefs.of(ctx);val saved=prefs.all.toMap();val smsPrefs=ctx.getSharedPreferences("sms_code_expiry",0);val savedSms=smsPrefs.all.toMap()
+        val latestField=SmsCodeClipboard::class.java.getDeclaredField("latest").apply{isAccessible=true};val savedLatest=latestField.get(SmsCodeClipboard)
         val rows=JSONArray();var failure="";var original:ClipData?=null;var captured=false;var clipboardRestored=false;var ime:KongyeIME?=null;var marker:View?=null
-        var historyBefore="";var personalBefore=""
+        var historyBefore="";var personalBefore="";var diagnostic=JSONObject();val touchTrace=JSONArray()
         fun hash(name:String):String {val f=File(ctx.filesDir,name);return if(!f.exists())"missing"else MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt()and 255)}}
         fun safe(v:KongyeIME){check(v.currentInputEditorInfo?.packageName==ctx.packageName+".test"){"Synthetic editor lost focus; no input sent"}}
         fun restore(p:android.content.SharedPreferences,values:Map<String,*>,keys:Set<String>) {
@@ -39,9 +40,9 @@ object SmsPriorityRegression {
         try {
             // Launch only the test form. Its password field prevents ordinary
             // clipboard import before the preservation snapshot is taken.
-            shell("am start -W -f 0x10008000 -n ${ctx.packageName}.test/com.kongye.keyboard.SmsFormActivity")
+            shell("am start -W -f 0x10008000 -n ${ctx.packageName}.test/com.kongye.keyboard.SmsFormActivity --ei keyboard_delay_ms 0")
             var bar:CandidateBar?=null;waitFor("Test keyboard not visible"){bar=ui{liveBar()};bar!=null}
-            val b=checkNotNull(bar);val v=ui{b.listener as KongyeIME};ime=v
+            i.waitForIdleSync();val b=checkNotNull(bar);val v=ui{b.listener as KongyeIME};ime=v
             ui{safe(v);original=ctx.getSystemService(ClipboardManager::class.java).primaryClip;captured=true
                 prefs.edit().putBoolean(Prefs.SMS_CODE,true).putBoolean(Prefs.VAULT,false).commit()}
             ClipStore.withFiles(ctx,false){}
@@ -53,7 +54,11 @@ object SmsPriorityRegression {
             fun record(label:String){rows.put(JSONObject().put("name",label).put("passed",true))}
             fun copy(value:String){ui{safe(v);check(SmsCodeClipboard.copy(ctx,value))};waitFor("OTP did not take priority"){sms()&&!visibleInline()}}
             fun tap(close:Boolean=false) {
+                waitFor("SMS control layout pending"){ui{safe(v);b.isLaidOut&&!b.isLayoutRequested&&b.width>0&&b.height>0}}
+                i.waitForIdleSync()
                 val point=IntArray(2);val xy=ui{safe(v);b.getLocationOnScreen(point);floatArrayOf(point[0]+if(close)b.width-20*ctx.resources.displayMetrics.density else b.width/2f,point[1]+b.height/2f)}
+                val geometry=ui{val rect=android.graphics.Rect();val visible=b.getGlobalVisibleRect(rect);val point=IntArray(2);b.getLocationOnScreen(point);val item=JSONObject().put("closing",close).put("viewWidth",b.width).put("viewHeight",b.height).put("globalX",xy[0]).put("globalY",xy[1]).put("globalVisible",visible).put("pointInsideVisible",rect.contains(xy[0].toInt(),xy[1].toInt()));touchTrace.put(item);item}
+                check(geometry.getBoolean("pointInsideVisible")){"SMS touch coordinate outside visible control"}
                 val start=SystemClock.uptimeMillis();for(action in intArrayOf(0,1)){val event=android.view.MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,xy[0],xy[1],0);event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN;try{check(auto.injectInputEvent(event,true))}finally{event.recycle()}}
             }
             check(visibleInline());copy("483921");record("password field: new OTP supersedes inline autofill")
@@ -73,12 +78,20 @@ object SmsPriorityRegression {
             ui{prefs.edit().putBoolean(Prefs.SMS_CODE,true).commit();row.removeView(marker);marker=null}
             // Reopening as a numeric password tests the initial-focus clipboard
             // path, rather than only the clipboard-change listener.
-            shell("am start -W -f 0x10008000 -n ${ctx.packageName}.test/com.kongye.keyboard.SmsFormActivity --ei kind 18")
+            shell("am start -W -f 0x10008000 -n ${ctx.packageName}.test/com.kongye.keyboard.SmsFormActivity --ei kind 18 --ei keyboard_delay_ms 0")
             waitFor("Numeric OTP not read on focus"){ui{liveBar()?.let{mode.get(it)==CandidateBar.Mode.SMS_CODE}==true}}
             record("numeric password: existing OTP detected on focus")
             check(hash("clipboard.json")==historyBefore&&hash("user_lexicon.txt")==personalBefore)
             record("no clipboard history or user lexicon writes")
-        }catch(t:Throwable){failure=t.javaClass.simpleName+": "+t.message}
+        }catch(t:Throwable){failure=t.javaClass.simpleName+": "+t.message
+            diagnostic=ui {val v=ime;val b=liveBar();val pending=if(v!=null)KongyeIME::class.java.getDeclaredField("pendingSmsCode").apply{isAccessible=true}.get(v)as? SmsCodeClipboard.Code else null
+                val dismissed=if(v!=null)KongyeIME::class.java.getDeclaredField("dismissedSmsId").apply{isAccessible=true}.get(v)as String else ""
+                JSONObject().put("testEditorOwned",v?.currentInputEditorInfo?.packageName==ctx.packageName+".test").put("barMode",b?.let{mode.get(it).toString()}).put("pendingPresent",pending!=null).put("pendingDismissed",pending!=null&&pending.id==dismissed).put("inlineChildren",if(v!=null)(inlineRow.get(v)as? ViewGroup)?.childCount else null).put("inlineVisible",v?.let{(inlineStrip.get(it)as? View)?.visibility==View.VISIBLE})}
+            ime?.let {v->
+                ui{safe(v);v.onSmsCodeDismiss()}
+                diagnostic.put("directDismissClears",ui{liveBar()?.let{mode.get(it)!=CandidateBar.Mode.SMS_CODE}==true}).put("touchTrace",touchTrace)
+            }
+        }
         finally {
             ui {
                 ime?.let{v->ignore.setLong(v,SystemClock.uptimeMillis()+3000);marker?.let{(it.parent as? ViewGroup)?.removeView(it)}}
@@ -90,7 +103,7 @@ object SmsPriorityRegression {
                     clipboardRestored=identity(cm.primaryClip)==identity(original)
                     check(clipboardRestored)
                 }.onFailure{failure+="; clipboard restore failed"}
-                restore(smsPrefs,savedSms,(smsPrefs.all.keys+savedSms.keys).toSet());SmsCodeClipboard.schedule(ctx)
+                restore(smsPrefs,savedSms,(smsPrefs.all.keys+savedSms.keys).toSet());latestField.set(SmsCodeClipboard,savedLatest);SmsCodeClipboard.schedule(ctx)
                 restore(prefs,saved,setOf(Prefs.SMS_CODE,Prefs.VAULT))
                 ime?.let{runCatching{render.invoke(it)}}
             }
@@ -98,7 +111,7 @@ object SmsPriorityRegression {
             val preserved=prefs.all==saved&&smsPrefs.all==savedSms
             File(ctx.getExternalFilesDir(null),"sms-priority/results.json").apply{parentFile?.mkdirs()}.writeText(JSONObject().put("runToken",token).put("complete",true)
                 .put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
-                .put("passed",failure.isEmpty()&&rows.length()==10&&preserved&&clipboardRestored).put("error",failure).put("cases",rows).put("settingsPreserved",preserved).put("clipboardRestored",clipboardRestored)
+                .put("passed",failure.isEmpty()&&rows.length()==10&&preserved&&clipboardRestored).put("error",failure).put("cases",rows).put("diagnostic",diagnostic).put("settingsPreserved",preserved).put("clipboardRestored",clipboardRestored)
                 .put("historyPreserved",historyBefore.isNotEmpty()&&hash("clipboard.json")==historyBefore).put("personalDataPreserved",personalBefore.isNotEmpty()&&hash("user_lexicon.txt")==personalBefore).toString(2))
         }
         check(failure.isEmpty()&&rows.length()==10&&prefs.all==saved&&smsPrefs.all==savedSms&&clipboardRestored){failure}

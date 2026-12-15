@@ -11,7 +11,7 @@ object SpellingAssist {
         val result=ArrayList<Edit>()
         for(g in align(raw,reading) ?: return emptyList()) {
             val a=g.typed;val b=g.expected
-            if(fuzzyEquivalent(a,b) || a==b.take(1) || (a in listOf("zh","ch","sh") && b.startsWith(a)))continue
+            if(umlautAlias(a,b) || fuzzyEquivalent(a,b) || a==b.take(1) || (a in listOf("zh","ch","sh") && b.startsWith(a)))continue
             val d=Array(a.length+1){IntArray(b.length+1)}
             for(i in 0..a.length)d[i][0]=i
             for(j in 0..b.length)d[0][j]=j
@@ -48,6 +48,7 @@ object SpellingAssist {
             .sortedBy {it.second}.take(2).map {it.first}
     }
     private fun plain(s:String)=s.lowercase().replace("ü","v").filter {it in 'a'..'z'}
+    private fun umlautAlias(input:String,target:String)=target in listOf("nve","lve")&&input==target.replace('v','u')
     /** Minimal Damerau distance through full/initial syllable paths. This is
      * used only to reject a repair that contradicts the native sentence model. */
     fun wordCost(raw:String,reading:String):Int {
@@ -96,6 +97,8 @@ object SpellingAssist {
         val input=plain(raw)
         val syllables=reading.split(' ', '\'').map(::plain).filter {it.isNotEmpty()}
         if(input.isEmpty() || input.length>128 || syllables.isEmpty()) return null
+        // The exact path has zero cost. Every other path costs at least one.
+        if(syllables.joinToString("")==input) return syllables.map { Aligned(it,it) }
         fun distance(a:String,b:String):Int {
             val width=b.length+1
             val dp=IntArray((a.length+1)*width)
@@ -112,7 +115,8 @@ object SpellingAssist {
         val previous=Array(syllables.size+1) {IntArray(input.length+1) {-1}}
         costs[0][0]=0
         for(t in syllables.indices) for(at in input.indices) {
-            if(costs[t][at]>=9999) continue
+            // All costs are non-negative and a final cost >= 300 is rejected.
+            if(costs[t][at]>=300) continue
             val expected=syllables[t]
             for(length in 1..min(expected.length+2,input.length-at)) {
                 val part=input.substring(at,at+length)
@@ -139,6 +143,7 @@ object SpellingAssist {
 
     @Volatile var correctionFlags=15
     @Volatile internal var lowFrequencyFallback=true
+    @Volatile internal var singleOperationPriority=true
 
     /** Probe one edit at an unresolved interior syllable. Leave the other
      * syllables intact, including any valid initials in the same sentence. */
@@ -212,17 +217,19 @@ object SpellingAssist {
     fun repairs(raw:String,current:()->Boolean={true}):List<String> {
         if(correctionFlags==0 || raw.length !in 3..32 || raw.any {it !in 'a'..'z'})return emptyList()
         if(!current())throw java.util.concurrent.CancellationException()
-        val key=RepairKey(raw,correctionFlags,Lexicon.spellingRevision,lowFrequencyFallback)
+        val key=RepairKey(raw,correctionFlags,Lexicon.spellingRevision,lowFrequencyFallback,singleOperationPriority)
         synchronized(repairCache){repairCache[key]?.let{return it}}
         val result=buildRepairs(raw,current)
         if(!current())throw java.util.concurrent.CancellationException()
-        if(key.flags==correctionFlags&&key.revision==Lexicon.spellingRevision&&key.low==lowFrequencyFallback)synchronized(repairCache){repairCache[key]=result}
+        if(key.flags==correctionFlags&&key.revision==Lexicon.spellingRevision&&key.low==lowFrequencyFallback&&key.single==singleOperationPriority)synchronized(repairCache){repairCache[key]=result}
         return result
     }
-    private data class RepairKey(val raw:String,val flags:Int,val revision:Int,val low:Boolean)
+    private data class RepairKey(val raw:String,val flags:Int,val revision:Int,val low:Boolean,val single:Boolean)
     /** Full spelling cost for ranking already-decoded alternatives, never abbreviation expansion. */
     internal fun repairDistance(raw:String,reading:String):Int =
         StrictEdits(plain(raw),correctionFlags).distance(plain(reading))
+    internal fun missingAdjacentSwap(raw:String,reading:String):Boolean =
+        correctionFlags and 10==10&&reading.length==raw.length+1&&StrictEdits(raw,correctionFlags).missingSwap(reading)
     private val repairCache=object:LinkedHashMap<RepairKey,List<String>>(8,.75f,true){
         override fun removeEldestEntry(eldest:MutableMap.MutableEntry<RepairKey,List<String>>?)=size>4
     }
@@ -237,7 +244,9 @@ object SpellingAssist {
             return dp.last()
         }
         val variants=LinkedHashSet<String>()
-        fun neighbors(input: String) {
+        val singleEdits=HashSet<String>()
+        val swaps=if(correctionFlags and 2!=0)transpositions(raw)else emptyList()
+        fun neighbors(input: String,direct:Boolean=false) {
             val positions=buildMap<Char,Pair<Float,Int>> {
                 listOf("qwertyuiop","asdfghjkl","zxcvbnm").forEachIndexed {row,keys->
                     keys.forEachIndexed {col,c->put(c,(col+when(row){1->.5f;2->1.5f;else->0f}) to row)}
@@ -246,19 +255,23 @@ object SpellingAssist {
             for(i in input.indices)for((c,target) in positions) {
                 val source=positions.getValue(input[i])
                 if(c!=input[i] && abs(source.first-target.first)<=1.25f && abs(source.second-target.second)<=1)
-                    variants.add(input.substring(0,i)+c+input.substring(i+1))
+                    (input.substring(0,i)+c+input.substring(i+1)).let{variants.add(it);if(direct)singleEdits.add(it)}
             }
         }
-        if(correctionFlags and 1!=0) neighbors(raw)
-        if(correctionFlags and 3==3) transpositions(raw).forEach(::neighbors)
-        if(correctionFlags and 4!=0)for(i in raw.indices)variants.add(raw.removeRange(i,i+1))
-        if(correctionFlags and 8!=0)for(i in 0..raw.length)for(c in 'a'..'z')variants.add(raw.substring(0,i)+c+raw.substring(i))
-        if(correctionFlags and 2!=0)variants.addAll(transpositions(raw))
+        if(correctionFlags and 1!=0) neighbors(raw,true)
+        if(correctionFlags and 3==3) swaps.forEach{neighbors(it)}
+        if(correctionFlags and 4!=0)for(i in raw.indices)raw.removeRange(i,i+1).let{variants.add(it);singleEdits.add(it)}
+        if(correctionFlags and 8!=0)for(i in 0..raw.length)for(c in 'a'..'z')(raw.substring(0,i)+c+raw.substring(i)).let{variants.add(it);singleEdits.add(it)}
+        variants.addAll(swaps);singleEdits.addAll(swaps)
         val single=variants.asSequence().filter {it!=raw}.map {
             if(!current())throw java.util.concurrent.CancellationException()
             it to score(it)
         }.filter {it.second<10000}
-            .sortedWith(compareByDescending<Pair<String,Int>> {Lexicon.spellingFrequency(it.first)}.thenBy {it.second})
+            // Only at an unretained spelling's existing segmentation tie, don't
+            // spend every slot on two edits while discarding a direct edit.
+            // Retained dictionary alternatives keep their original tie order.
+            .sortedWith(compareByDescending<Pair<String,Int>> {Lexicon.spellingFrequency(it.first)}.thenBy {it.second}
+                .thenBy {if(singleOperationPriority&&Lexicon.spellingFrequency(it.first)==0&&it.first !in singleEdits)1 else 0})
             .take(12).map {it.first}.toList()
         if(raw.length !in 4..16)return single
         val matcher=StrictEdits(raw,correctionFlags)
@@ -316,6 +329,7 @@ object SpellingAssist {
             if(input.length==target.length+1&&flags and 4!=0&&swappedAfterSkipping(input,target))return 2
             return 3
         }
+        fun missingSwap(target:String)=target.length==input.length+1&&swappedAfterSkipping(target,input)
         private fun swappedAfterSkipping(longer:String,shorter:String):Boolean {
             for(skip in longer.indices) {
                 var first=-1;var last=-1;var count=0
@@ -421,6 +435,8 @@ object SpellingAssist {
                 for (start in positions) {
                     if(start>=input.length)continue
                     if (input.startsWith(syllable, start)) add(start + syllable.length)
+                    if(syllable in listOf("nve","lve")&&input.startsWith(syllable.replace('v','u'),start))
+                        add(start+syllable.length)
                     if (input[start] == syllable.first()) add(start + 1)
                     if ((!complete || index==syllables.lastIndex) && syllable.startsWith(input.substring(start))) add(input.length)
                     if (syllable.startsWith("zh") || syllable.startsWith("ch") || syllable.startsWith("sh")) {
@@ -440,6 +456,7 @@ object SpellingAssist {
     }
 
     fun presentation(raw:String,reading:String,fallback:String):String {
+        if('\'' !in raw&&umlautAlias(raw,reading))return reading
         val exact = reading.split(' ', '\'').filter { it.isNotEmpty() }
         if (exact.isNotEmpty() && exact.joinToString("") == raw.replace("'", "")) {
             val boundaries = exact.runningFold(0) { at, syllable -> at + syllable.length }.toSet()
@@ -472,6 +489,7 @@ object SpellingAssist {
         val input=plain(raw);val tokens=reading.split(' ','\'').map(::plain).filter {it.isNotEmpty()}
         val target=tokens.joinToString("")
         val errors=BooleanArray(input.length)
+        if(umlautAlias(input,target))return Feedback(errors,emptyList())
         if(input.isEmpty() || target.isEmpty() || input.length>128) return Feedback(errors,emptyList())
         // Full and mixed-initial spellings are not mistakes.
         var reachable=setOf(0)

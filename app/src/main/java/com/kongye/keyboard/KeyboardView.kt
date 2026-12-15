@@ -56,9 +56,15 @@ class KeyboardView(context: Context) : View(context) {
     private var languageProgress = 1f
     private val transitionPaint = Paint()
 
+    fun finishLanguageTransition() {
+        languageAnimator?.cancel();oldNormalKeys?.recycle();oldNormalKeys=null
+        languageAnimator=null
+        languageProgress=1f
+    }
+
     /** Keep the board, toolbar and modifier keys opaque during language changes. */
     fun transitionNormalKeys(change: () -> Unit) {
-        languageAnimator?.cancel();oldNormalKeys?.recycle();oldNormalKeys=null
+        finishLanguageTransition()
         if(!ValueAnimator.areAnimatorsEnabled() || width<=0 || height<=0 || visibility!=VISIBLE) {change();return}
         val before=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(before)
@@ -1048,7 +1054,7 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     override fun onDetachedFromWindow() {
-        languageAnimator?.cancel();oldNormalKeys?.recycle();oldNormalKeys=null
+        finishLanguageTransition()
         super.onDetachedFromWindow()
         cancelAll()
     }

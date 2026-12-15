@@ -43,6 +43,10 @@ EXTRA_MODES.add('fan-candidates')
 EXTRA_MODES.add('reported-input')
 EXTRA_MODES.add('english-priority')
 EXTRA_MODES.add('repair-coverage-probe')
+EXTRA_MODES.add('reported-coverage-probe')
+EXTRA_MODES.add('sentence-coverage-probe')
+EXTRA_MODES.update({'guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'})
+EXTRA_MODES.update({'reported-slips-ui','floating-spelling-edge','single-edit-priority'})
 EXTRA_MODES.add('spelling-generation-probe')
 EXTRA_MODES.add('repair-backfill')
 EXTRA_MODES.add('repair-backfill-ui')
@@ -56,6 +60,11 @@ EXTRA_MODES.add('handwriting-resize')
 EXTRA_MODES.add('native-prefix')
 EXTRA_MODES.add('startup-commit')
 EXTRA_MODES.add('sms-priority')
+EXTRA_MODES.add('sms-freshness')
+SMS_SOURCE_MODES={'sms-source','sms-source-locked','sms-resume-guards'}
+EXTRA_MODES.update(SMS_SOURCE_MODES)
+EXTRA_MODES.add('touch-shadow')
+EXTRA_MODES.add('keyboard-response')
 EXTRA_MODES.add('bundled-batch')
 EXTRA_MODES.update({'startup-readiness','startup-fallback'})
 EXTRA_MODES.add('abbreviation-selection')
@@ -69,6 +78,8 @@ EXTRA_MODES.add('phone-smoke-landscape')
 EXTRA_MODES.update({'phone-edit','phone-edit-landscape'})
 PHONE_SAFE = {'pinyin-adversarial', 'pinyin-400', 'correction-switches', 'layout-400','floating-edit','landscape-editor','note-delete'}
 PHONE_SAFE.add('handwriting-resize')
+PERSONAL_PROVENANCE_MODES={f'personal-provenance-{action}-{kind}' for action in ['import','clear'] for kind in ['only','fixed','override']}|{'personal-provenance-fixed-reload'}
+EXTRA_MODES.update(PERSONAL_PROVENANCE_MODES)
 PHONE_UI = {'phone-smoke','phone-smoke-landscape','phone-fast-typing','phone-fast-typing-warm','phone-edit','phone-edit-landscape'}
 PHONE_UI.add('abbreviation-selection')
 PHONE_UI.add('fast-spelling-ui')
@@ -88,7 +99,9 @@ PHONE_UI.add('reported-input')
 PHONE_UI.add('english-priority')
 PHONE_UI.add('repair-backfill')
 PHONE_UI.add('repair-backfill-ui')
+PHONE_UI.update({'reported-slips-ui','single-edit-priority','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'})
 PHONE_UI.add('english-priority-ui')
+PHONE_UI.add('sentence-coverage-probe')
 PHONE_UI.update(HOMOPHONE_UI_MODES)
 PHONE_UI.add('candidate-latency')
 PHONE_UI.add('handwriting-rotation')
@@ -127,6 +140,8 @@ def main():
     p.add_argument('--phone-ui',action='store_true',help='Use only after explicit user authorization; enables confined phone UI tests')
     p.add_argument('--require-native-batch',action='store_true',help='Require real batch hits in fast-typing profiles')
     args = p.parse_args()
+    if (SMS_SOURCE_MODES|{'touch-shadow','keyboard-response'}).intersection(args.modes) and (not re.fullmatch(r'emulator-\d+',args.serial) or args.phone_ui):
+        p.error('Synthetic SMS and touch shadow are restricted to the dedicated emulator')
     if args.phone_checkpoint and (not args.phone_ui or args.serial.startswith('emulator-')):p.error('--phone-checkpoint requires --phone-ui and a physical device')
     if not args.splits and not args.modes: p.error('Select at least one corpus or regression mode')
     check_corpora()
@@ -144,6 +159,8 @@ def main():
             (folder/'summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
         save()
         print('Report directory: '+str(folder), flush=True)
+        provenance_started=False
+        provenance_ime=None
         checkpoint_token=uuid.uuid4().hex
         checkpoint_started=False
         def checkpoint(action):
@@ -195,6 +212,16 @@ def main():
                 for name,path in ([('app',apk)] if args.phone_checkpoint else [('app',apk),('tests',test_apk)]):
                     code,text=execute([ADB,'-s',args.serial,'install','-r',path],folder/f'install-{name}.log')
                     if code or 'Success' not in text: raise RuntimeError('Install failed: '+name)
+            if any(mode in PERSONAL_PROVENANCE_MODES for mode in args.modes):
+                if not args.serial.startswith('emulator-'):raise RuntimeError('Personal provenance is emulator-only')
+                code,ime=execute([ADB,'-s',args.serial,'shell','settings','get','secure','default_input_method'],folder/'provenance-ime-before.log')
+                if code or '/' not in ime.strip():raise RuntimeError('Cannot capture emulator IME')
+                provenance_ime=ime.strip()
+                code,available=execute([ADB,'-s',args.serial,'shell','ime','list','-s'],folder/'provenance-ime-list.log')
+                latin=next((v.strip() for v in available.splitlines() if v.strip().endswith('.LatinIME')),None)
+                if code or not latin:raise RuntimeError('No isolated alternative IME available')
+                code,_=execute([ADB,'-s',args.serial,'shell','ime','set',latin],folder/'provenance-ime-isolate.log')
+                if code:raise RuntimeError('Cannot isolate emulator IME')
             for split in args.splits:
                 token=uuid.uuid4().hex
                 print('Running '+split,flush=True)
@@ -228,16 +255,39 @@ def main():
                     summary['runs'].append({'name':mode,'kind':'regression','status':'SKIPPED','reason':'Requires dedicated emulator for learning/UI interaction'})
                     print('Skipped dedicated-emulator mode '+mode,flush=True);save();continue
                 print('Running '+mode,flush=True)
-                if mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','reported-input','english-priority','english-priority-ui','repair-backfill','repair-backfill-ui'} or mode in HOMOPHONE_UI_MODES:
+                if mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','reported-input','english-priority','english-priority-ui','repair-backfill','repair-backfill-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'} or mode in HOMOPHONE_UI_MODES:
                     # The preceding instrumentation can leave its test editor
                     # focused. Close only that fixture before starting a fresh
                     # instrumentation process, so old focus callbacks cannot
                     # clear newly injected composition.
                     closed,_=execute([ADB,'-s',args.serial,'shell','am','force-stop',PACKAGE+'.test'],folder/f'close-fixture-{mode}.log')
                     if closed: raise RuntimeError('Cannot close previous independent test editor')
+                if mode in PERSONAL_PROVENANCE_MODES:
+                    if not args.serial.startswith('emulator-'):raise RuntimeError('Personal lifecycle fixture is emulator-only')
+                    provenance_started=True
+                    for package in (PACKAGE+'.test',PACKAGE):
+                        closed,_=execute([ADB,'-s',args.serial,'shell','am','force-stop',package],folder/f'close-provenance-{mode}-{package}.log')
+                        if closed:raise RuntimeError('Cannot enter fresh provenance process')
                 token=uuid.uuid4().hex
-                code,text=execute([ADB,'-s',args.serial,'shell','am','instrument','-w','-e','mode',mode,'-e','runToken',token,'-e','phoneUiAuthorized',str(args.phone_ui).lower(),RUNNER],folder/f'{mode}.log')
+                command=[ADB,'-s',args.serial,'shell','am','instrument','-w','-e','mode',mode,'-e','runToken',token,'-e','phoneUiAuthorized',str(args.phone_ui).lower(),RUNNER]
+                if mode in SMS_SOURCE_MODES:
+                    from sms_source import run_source
+                    code,text=run_source(command,folder/f'{mode}.log',token,mode,summary)
+                else:
+                    code,text=execute(command,folder/f'{mode}.log')
                 record={'name':mode,'kind':'regression','passed':success(code,text)}
+                if mode in {'touch-shadow','keyboard-response'}:
+                    target=folder/f'{mode}.json'
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
+                    data=json.loads(target.read_text('utf8')) if pulled==0 and target.exists() else {}
+                    record.update(cases=len(data.get('cases',[])),settingsPreserved=data.get('settingsPreserved'),
+                                  personalDataPreserved=data.get('personalDataPreserved'),statsDataPreserved=data.get('statsDataPreserved'))
+                    record['passed'] &= (data.get('runToken')==token and data.get('appVersion')==summary['version']
+                        and all(data.get(k) is True for k in ('complete','passed','settingsPreserved','personalDataPreserved')))
+                    if mode=='touch-shadow':record['passed'] &= data.get('statsDataPreserved') is True
+                    else:
+                        record.pop('statsDataPreserved')
+                        record['response']=data.get('response',{})
                 if mode in {'fast-typing','fast-typing-warm','phone-fast-typing','phone-fast-typing-warm'} or mode in HOMOPHONE_UI_MODES:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/fast-typing/results.json',target],folder/f'pull-{mode}.log')
@@ -245,6 +295,7 @@ def main():
                         data=json.loads(target.read_text('utf8'))
                         fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
                         record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'])
+
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
                         times=[c['lastUpToCandidateDrawStartMs'] for c in data['cases'] if 'lastUpToCandidateDrawStartMs' in c]
                         record.update(nativeBatchCalls=data.get('nativeBatchCalls',0),nativeBatchEnabled=data.get('nativeBatchEnabled',False))
@@ -264,14 +315,20 @@ def main():
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
                         if not fresh:record['error']='Stale or incomplete phone smoke report'
                     else:record.update(passed=False,error='No phone UI report')
-                if mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','secondary-ranking-probe','fan-candidates','reported-input','english-priority','english-priority-ui','repair-coverage-probe','spelling-generation-probe','repair-backfill','repair-backfill-ui','bundled-batch'}:
+                if mode in PERSONAL_PROVENANCE_MODES or mode in {'phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','secondary-ranking-probe','fan-candidates','reported-input','english-priority','english-priority-ui','repair-coverage-probe','reported-coverage-probe','sentence-coverage-probe','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','spelling-generation-probe','repair-backfill','repair-backfill-ui','bundled-batch'}:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():
                         data=json.loads(target.read_text('utf8'))
                         fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
                         record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'])
-                        record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
+                        if mode in PERSONAL_PROVENANCE_MODES:
+                            staged=mode.startswith('personal-provenance-import-')
+                            phase_state=(data.get('stagedImport') is True and data.get('snapshotStored') is True) if staged else data.get('restorationVerified') is True and data['personalDataPreserved']
+                            record.update(stagedImport=data.get('stagedImport'),restorationVerified=data.get('restorationVerified'),statsDataPreserved=data.get('statsDataPreserved'))
+                            record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data.get('statsDataPreserved') is True and phase_state
+                        else:
+                            record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
                         if mode in {'parallel-sentence','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','secondary-ranking-probe'}:record['reviews']=len(data.get('reviews',[]))
                         if mode=='repair-ranking':record['nativeTailReviews']=len(data.get('nativeTailReviews',[]))
                         if mode=='repair-backfill':record['decoderReviews']=len(data.get('decoderReviews',[]))
@@ -298,7 +355,7 @@ def main():
                             record.update(zeroGapNaturalCases=len(natural),zeroGapNaturalFailures=sum(not c['passed'] for c in natural))
                         if not fresh:record['error']='Stale or incomplete '+mode+' report'
                     else:record.update(passed=False,error='No '+mode+' report')
-                if mode=='sms-priority':
+                if mode in SMS_SOURCE_MODES or mode in {'sms-priority','sms-freshness'}:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():
@@ -306,6 +363,9 @@ def main():
                         fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
                         record.update(cases=len(data['cases']),settingsPreserved=data['settingsPreserved'],personalDataPreserved=data['personalDataPreserved'],historyPreserved=data['historyPreserved'],clipboardRestored=data.get('clipboardRestored',False))
                         record['passed'] &= fresh and data.get('passed') is True and all(data[k] for k in ('settingsPreserved','personalDataPreserved','historyPreserved','clipboardRestored'))
+                        if mode in SMS_SOURCE_MODES:
+                            record['statsDataPreserved']=data.get('statsDataPreserved')
+                            record['passed'] &= record['statsDataPreserved'] is True
                         if not fresh:record['error']='Stale or incomplete SMS priority report'
                     else:record.update(passed=False,error='No SMS priority report')
                 if mode=='engine-startup':
@@ -350,6 +410,31 @@ def main():
         except Exception as error:
             summary.update(status=summary['status'] if summary['status']=='DEVICE_UNAVAILABLE' else 'ERROR',error=str(error))
         finally:
+            if provenance_started:
+                try:
+                    for package in (PACKAGE+'.test',PACKAGE):
+                        code,_=execute([ADB,'-s',args.serial,'shell','am','force-stop',package],folder/('provenance-final-stop-'+package+'.log'))
+                        if code:raise RuntimeError('Cannot enter provenance recovery process')
+                    recovery_token=uuid.uuid4().hex
+                    code,output=execute([ADB,'-s',args.serial,'shell','am','instrument','-w','-e','mode','personal-provenance-restore','-e','runToken',recovery_token,RUNNER],folder/'provenance-recovery.log')
+                    target=folder/'provenance-recovery.json'
+                    pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/personal-provenance-restore/results.json',target],folder/'pull-provenance-recovery.log')
+                    recovered=json.loads(target.read_text('utf8')) if pulled==0 and target.exists() else {}
+                    ok=success(code,output) and recovered.get('runToken')==recovery_token and recovered.get('complete') is True and recovered.get('passed') is True and recovered.get('restorationVerified') is True
+                    summary['provenanceRecovery']={'passed':ok}
+                    if not ok:raise RuntimeError('Personal provenance recovery not verified')
+                except Exception as error:
+                    summary['provenanceRecovery']={'passed':False,'error':str(error)};summary['status']='FAILED'
+            if provenance_ime is not None:
+                try:
+                    for package in (PACKAGE+'.test',PACKAGE):execute([ADB,'-s',args.serial,'shell','am','force-stop',package],folder/('provenance-close-'+package+'.log'))
+                    code,_=execute([ADB,'-s',args.serial,'shell','ime','set',provenance_ime],folder/'provenance-ime-restore.log')
+                    checked,ime=execute([ADB,'-s',args.serial,'shell','settings','get','secure','default_input_method'],folder/'provenance-ime-readback.log')
+                    ok=code==0 and checked==0 and ime.strip()==provenance_ime
+                    summary['provenanceImeRestored']=ok
+                    if not ok:raise RuntimeError('Original emulator IME not restored')
+                except Exception as error:
+                    summary['provenanceImeRestored']=False;summary['status']='FAILED';summary['provenanceImeError']=str(error)
             if checkpoint_started:
                 try:
                     restored=checkpoint('restore')
