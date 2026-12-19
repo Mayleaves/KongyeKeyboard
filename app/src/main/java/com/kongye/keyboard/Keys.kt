@@ -40,6 +40,31 @@ class Key(
 class Row(val keys: List<Key>, val indent: Boolean = false)
 
 object Layouts {
+    /** Keep physical key instances separate, including gesture and held-key state. */
+    fun splitRows(rows:List<Row>):List<Row> {
+        if(rows.size!=4 || rows.last().keys.map {it.kind}!=listOf(
+                Kind.NUM,Kind.LANG,Kind.CHAR,Kind.SPACE,Kind.CHAR,Kind.ENTER))return rows
+        val result=rows.toMutableList()
+        if(rows[0].keys.size==10) {
+            for((row,letter) in listOf(1 to "g",2 to "v")) {
+                val keys=rows[row].keys.toMutableList()
+                val k=keys[4]
+                if(k.letters!=letter)return rows
+                keys.add(5,Key(k.kind,k.label,k.out,k.hint,k.hint2,k.w,k.look,k.icon,letters=k.letters).apply {
+                    gestureId=k.gestureId;reversedSwipe=k.reversedSwipe
+                    hintIcon=k.hintIcon;hint2Icon=k.hint2Icon;downAction=k.downAction;upAction=k.upAction
+                })
+                result[row]=Row(keys)
+            }
+        }
+        val bottom=rows.last().keys
+        fun space()=Key(Kind.SPACE,w=2f,icon=R.drawable.ic_space)
+        result[3]=Row(listOf(
+            Key(Kind.SYM,"!?#",w=1.5f,look=Look.MOD),Key(Kind.NUM,"123",look=Look.MOD),
+            bottom[2],space(),space(),bottom[4],bottom[1],Key(Kind.ENTER,w=1.5f,look=Look.MOD)))
+        return result
+    }
+
     private val DIGITS = "1234567890".map { it.toString() }
     private val ROW1_UP = List(10) {""}
 

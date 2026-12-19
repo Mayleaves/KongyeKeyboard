@@ -96,10 +96,20 @@ class SettingExampleView(private val ctx:Context):View(ctx) {
         val split=when(key) {
             Prefs.LAYOUT,V3Prefs.LAYOUT_LANDSCAPE->V3Prefs.keyboardForm(p,key==V3Prefs.LAYOUT_LANDSCAPE)==KeyboardForm.SPLIT
             Prefs.SPLIT_LAYOUT->value==true
+            V3Prefs.FILL_GAPS->true
             else->if(layoutLandscape!=null)V3Prefs.keyboardForm(p,selectedLandscape)==KeyboardForm.SPLIT else V3Prefs.dockedSplit(ctx)
         }
         val hand=if(key==V3Prefs.ONE_HAND)(value as Number).toInt() else 0
-        val filled=key!=V3Prefs.FILL_GAPS || value==true
+        val filled=if(key==V3Prefs.FILL_GAPS)value==true else !split || V3Prefs.enabled(ctx,V3Prefs.FILL_GAPS)
+        if(key==V3Prefs.FILL_GAPS) {
+            val top=if(choiceOnly)5*d else 27*d
+            val scene=RectF(x+5*d,top,x+w-5*d,height-6*d)
+            rounded(c,scene,0xff92a5b9.toInt(),7f)
+            for(j in 1..5) {
+                val y=top+j*scene.height()/6
+                rounded(c,RectF(scene.left+6*d,y-d,scene.right-6*d,y+d),0xffc5d2e1.toInt(),1f)
+            }
+        }
         val scale=if(key==Prefs.HEIGHT_SCALE)(value as Number).toFloat() else Prefs.heightScale(ctx)
         silhouette.draw(c,RectF(x+5*d,if(choiceOnly)5*d else 27*d,x+w-5*d,height-6*d),layout,0xffe6e8ed.toInt(),0xffffffff.toInt(),0xffcdd0d8.toInt(),split,hand,landscape,filled,scale,sourceWidthOverride=if(layoutLandscape!=null)(if(landscape)maxOf(resources.displayMetrics.widthPixels,resources.displayMetrics.heightPixels)else minOf(resources.displayMetrics.widthPixels,resources.displayMetrics.heightPixels)).toFloat() else null)
     }
@@ -130,6 +140,7 @@ class SettingExampleView(private val ctx:Context):View(ctx) {
         }
         val p = Prefs.of(ctx)
         silhouette.draw(c, board, layout, background, keyColor, modifierColor, split = drawSplit, landscape = landscape,
+            filled=floating || !drawSplit || V3Prefs.enabled(ctx,V3Prefs.FILL_GAPS),
             scale = if (floating) FloatingKeyboard.height(ctx) else Prefs.heightScale(ctx),
             gapOverride = FloatingKeyboard.intValue(ctx,if (floating) FloatingKeyboard.GAP else V3Prefs.SPLIT_GAP,72).toFloat(),
             sizeOverride = FloatingKeyboard.floatValue(ctx,if (floating) FloatingKeyboard.SIZE else V3Prefs.SPLIT_SIZE,1f),

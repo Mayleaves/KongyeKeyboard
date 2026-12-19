@@ -5,7 +5,7 @@ import android.graphics.Canvas
 import android.graphics.RectF
 import android.view.View
 
-/** Uses live layout measurements; intentionally never draws labels or icons. */
+/** Uses live layout measurements, including both copies of split keys. */
 class KeyboardSilhouette(private val ctx:Context) {
     private val board by lazy {KeyboardView(ctx).apply {preview=true;zh=true}}
     private var signature=""
@@ -29,6 +29,7 @@ class KeyboardSilhouette(private val ctx:Context) {
         val height=width*ratio
         val left=when(oneHand){1->box.left;2->box.right-width;else->box.centerX()-width/2}
         val target=RectF(left,box.centerY()-height/2,left+width,box.centerY()+height/2)
-        board.drawSilhouette(c,target,if(filled)background else 0,normal,modifier)
+        board.fillGaps=filled
+        board.drawSilhouette(c,target,background,normal,modifier)
     }
 }

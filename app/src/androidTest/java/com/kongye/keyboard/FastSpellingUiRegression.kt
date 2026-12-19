@@ -26,8 +26,13 @@ object FastSpellingUiRegression {
     fun runFirstBatchProbe(i:Instrumentation,token:String,authorized:Boolean)=execute(i,token,authorized,false,false,false,false,false,false,false,false,true)
     fun runRetainedCompound(i:Instrumentation,token:String,authorized:Boolean)=execute(i,token,authorized,false,false,false,false,false,false,false,false,false,true)
     fun runRetainedExact(i:Instrumentation,token:String,authorized:Boolean)=execute(i,token,authorized,false,false,false,false,false,false,false,false,false,true,true)
+    fun runSyllableFirst(i:Instrumentation,token:String)=execute(i,token,false,false,syllableOnly=true)
+    fun runNumberSymbols(i:Instrumentation,token:String)=execute(i,token,false,false,numberOnly=true)
+    fun runDailyPhrases(i:Instrumentation,token:String)=execute(i,token,false,false,dailyOnly=true)
+    fun runPhraseCoverage(i:Instrumentation,token:String)=execute(i,token,false,false,phraseOnly=true)
+    fun runShortExact(i:Instrumentation,token:String)=execute(i,token,false,false,shortOnly=true)
     fun runUmlautAlias(i:Instrumentation,token:String,authorized:Boolean)=execute(i,token,authorized,false,umlautOnly=true)
-    private fun execute(i:Instrumentation,token:String,authorized:Boolean,reportedOnly:Boolean,englishOnly:Boolean=false,backfillOnly:Boolean=false,newSlipsOnly:Boolean=false,compoundOnly:Boolean=false,qualityOnly:Boolean=false,completeOnly:Boolean=false,repeatedOnly:Boolean=false,firstBatchOnly:Boolean=false,retainedOnly:Boolean=false,exactUiOnly:Boolean=false,umlautOnly:Boolean=false) {
+    private fun execute(i:Instrumentation,token:String,authorized:Boolean,reportedOnly:Boolean,englishOnly:Boolean=false,backfillOnly:Boolean=false,newSlipsOnly:Boolean=false,compoundOnly:Boolean=false,qualityOnly:Boolean=false,completeOnly:Boolean=false,repeatedOnly:Boolean=false,firstBatchOnly:Boolean=false,retainedOnly:Boolean=false,exactUiOnly:Boolean=false,umlautOnly:Boolean=false,shortOnly:Boolean=false,numberOnly:Boolean=false,syllableOnly:Boolean=false,phraseOnly:Boolean=false,dailyOnly:Boolean=false) {
         check(android.os.Build.MODEL.startsWith("sdk_") || authorized)
         val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
         fun hash():String {val f=File(ctx.filesDir,"user_lexicon.txt");return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)} else "missing"}
@@ -65,7 +70,147 @@ object FastSpellingUiRegression {
             i.waitForIdleSync()
             live=ui {views().filterIsInstance<KeyboardView>().first {it.isShown&&!it.preview}.listener as KongyeIME}
             SpellingAssist.configure(ctx)
-            if(umlautOnly) {
+            if(syllableOnly) {
+                check(android.os.Build.MODEL.startsWith("sdk_"))
+                for(raw in listOf("ying","chen"))for(fuzzy in listOf(false,true))for(abbr in listOf(true,false))
+                for(path in listOf("incremental","burst","immediate","expanded","seeded-prefix")) {
+                    val keys=raw.map(Char::toString)
+                    val row=JSONObject().put("input",raw).put("fuzzy",fuzzy).put("abbr",abbr).put("path",path)
+                    rows.put(row)
+                    ui {
+                        safe()
+                        prefs.edit().putBoolean(Prefs.ABBR,abbr).putBoolean(V3Prefs.FUZZY_ENABLED,fuzzy)
+                            .putString(Prefs.FUZZY,Prefs.FUZZY_RULES.joinToString(","){it.first})
+                            .putBoolean(V3Prefs.CORRECT_EXTRA,true).putBoolean(V3Prefs.CORRECT_MISSING,true).commit()
+                        Lexicon.fuzzyRules=Prefs.fuzzy(ctx)
+                        SpellingAssist.configure(ctx)
+                        live!!.onKey(Key(Kind.RESET))
+                    }
+                    if(path=="incremental" || path=="expanded" || path=="seeded-prefix") {
+                        val prefix=JSONArray()
+                        row.put("prefix",prefix)
+                        for(n in 1..keys.size) {
+                            ui {
+                                safe()
+                                if(path=="seeded-prefix" && n==keys.size) {
+                                    // Isolate phrase retention from native ranking and personal history.
+                                    val previous=if(raw=="ying")Cand("应该",n-1,null,0f,py="ying gai")
+                                        else Cand("抽风",n-1,null,0f,py="chou feng")
+                                    candidates.set(live,listOf(previous)+words())
+                                }
+                                live!!.onKey(Key(Kind.LETTER,keys[n-1]))
+                            }
+                            waitFor("prefix"){safe();resolved.get(live)==keys.take(n) && !pending.getBoolean(live)}
+                            ui {safe();prefix.put(words().first().w)}
+                        }
+                    } else ui {
+                        safe()
+                        keys.forEach {live!!.onKey(Key(Kind.LETTER,it))}
+                        check(seq.get(live)==keys)
+                        if(path=="immediate")live!!.onKey(Key(Kind.SPACE))
+                    }
+                    var ok=true
+                    var target=""
+                    if(path!="immediate") {
+                        waitFor("settled syllable"){safe();resolved.get(live)==keys && !pending.getBoolean(live)}
+                        if(path=="expanded") {
+                            ui {safe();live!!.onExpand()}
+                            waitFor("expanded"){safe();views().any{it is ExpandedCandidates && it.isShown} && !pending.getBoolean(live)}
+                        }
+                        ui {
+                            safe()
+                            check(seq.get(live)==keys)
+                            val head=words().take(4)
+                            target=head.first().w
+                            val label=views().filterIsInstance<PinyinTab>().first{it.isShown}.contentDescription.toString()
+                            val feedback=SpellingAssist.feedback(raw,head.first().py.orEmpty())
+                            row.put("head",JSONArray(head.map{it.w})).put("label",label).put("red",feedback.errors.any{it})
+                            ok=label=="拼音："+raw && feedback.errors.none{it} && feedback.swaps.isEmpty() &&
+                                head.size==4 && head.all {it.py==raw && it.n==keys.size && !it.correction && !it.abbr && it.w.length==1 && it.w[0] in '一'..'鿿'}
+                            if(path=="expanded")live!!.onCandidate(0) else live!!.onKey(Key(Kind.SPACE))
+                        }
+                    }
+                    waitFor("single commit"){safe();(seq.get(live) as List<*>).isEmpty() && !live!!.currentInputConnection!!.getTextBeforeCursor(20,0).isNullOrEmpty()}
+                    ui {
+                        safe()
+                        val text=live!!.currentInputConnection!!.getTextBeforeCursor(20,0).toString()
+                        ok=ok && text.length==1 && (if(target.isNotEmpty())text==target else text in (if(raw=="ying")"应影英营赢硬" else "陈趁称沉臣晨"))
+                        row.put("committed",text).put("passed",ok).put("completeCommit",ok).put("rawPreserved",true)
+                        repeat(text.length){live!!.onKey(Key(Kind.DEL))}
+                    }
+                    waitFor("single delete"){safe();live!!.currentInputConnection!!.getTextBeforeCursor(20,0).isNullOrEmpty()}
+                }
+                check((0 until rows.length()).all {rows.getJSONObject(it).getBoolean("passed")}){"Single syllable ranking"}
+            } else if(numberOnly) {
+                prefs.edit().putBoolean(V3Prefs.RECOGNIZE_ENGLISH,true).putInt(V3Prefs.READINGS,2)
+                    .putInt(V3Prefs.GLOSS,2).commit()
+                fun enter(raw:String,symbols:Boolean,emoji:Boolean) {
+                    val keys=raw.map(Char::toString)
+                    ui {
+                        safe()
+                        prefs.edit().putBoolean(V3Prefs.SYMBOLS,symbols).putBoolean(V3Prefs.EMOJI,emoji).commit()
+                        live!!.onKey(Key(Kind.RESET))
+                        keys.forEach{live!!.onKey(Key(Kind.LETTER,it))}
+                    }
+                    waitFor("number settled"){safe();resolved.get(live)==keys && !pending.getBoolean(live)}
+                    ui {safe();check(seq.get(live)==keys)}
+                }
+                fun touch(v:View,x:Float,y:Float) {
+                    val now=SystemClock.uptimeMillis()
+                    for(action in intArrayOf(0,1)) {
+                        val event=android.view.MotionEvent.obtain(now,now,action,x,y,0)
+                        try {check(v.dispatchTouchEvent(event))}finally{event.recycle()}
+                    }
+                }
+                for((index,raw) in NumberSymbolRegression.codes.withIndex()) {
+                    val pair=NumberSymbolRegression.pair(index)
+                    enter(raw,false,true)
+                    val normal=ui{safe();words().take(4).map{it.w}.also{check(words().none{c->c.w in pair})}}
+                    rows.put(JSONObject().put("input",raw).put("symbolsEnabled",false).put("passed",true))
+                    for(expand in listOf(false,true))for(j in 0..1) {
+                        val target=pair[j]
+                        val at=4+j
+                        diagnostic=JSONObject().put("currentSyntheticCase",JSONArray(listOf(raw,target,expand.toString())))
+                        enter(raw,true,!expand)
+                        if(expand) {
+                            ui {safe();live!!.onExpand()}
+                            waitFor("expanded number"){safe();views().any{it is ExpandedCandidates && it.isShown} && !pending.getBoolean(live)}
+                        }
+                        i.waitForIdleSync()
+                        val row=JSONObject().put("input",raw).put("symbol",target).put("expanded",expand)
+                            .put("rank",at+1).put("emojiEnabled",!expand).put("symbolsEnabled",true)
+                        rows.put(row)
+                        ui {
+                            safe()
+                            val page=words()
+                            row.put("head",JSONArray(page.take(8).map{it.w}))
+                            check(page.subList(4,6).map{it.w}==pair && page.count{it.w==target}==1)
+                            if(!expand)check(page.take(4).map{it.w}==normal)
+                            check(page[at].n==raw.length && seq.get(live)==raw.map(Char::toString))
+                            if(expand) {
+                                val grid=views().filterIsInstance<CandFlowView>().first{it.isShown}
+                                @Suppress("UNCHECKED_CAST") val items=CandFlowView::class.java.getDeclaredField("items").apply{isAccessible=true}.get(grid) as List<String>
+                                @Suppress("UNCHECKED_CAST") val boxes=CandFlowView::class.java.getDeclaredField("boxes").apply{isAccessible=true}.get(grid) as List<android.graphics.RectF>
+                                check(items[at]==target)
+                                val box=boxes[at]
+                                val visible=android.graphics.Rect()
+                                check(grid.getLocalVisibleRect(visible)&&visible.contains(box.centerX().toInt(),box.centerY().toInt()))
+                                touch(grid,box.centerX(),box.centerY())
+                            } else {
+                                val bar=views().filterIsInstance<CandidateBar>().first{it.isShown&&it.listener===live}
+                                fun field(name:String)=CandidateBar::class.java.getDeclaredField(name).apply{isAccessible=true}.get(bar)
+                                val x=(field("starts") as FloatArray)[at]+(field("widths") as FloatArray)[at]/2-(field("scrollPos") as Float)
+                                check(x>0 && x<bar.width-44*ctx.resources.displayMetrics.density*bar.uiScale)
+                                touch(bar,x,bar.height/2f)
+                            }
+                        }
+                        waitFor("number committed"){safe();(seq.get(live) as List<*>).isEmpty() && live!!.currentInputConnection!!.getTextBeforeCursor(20,0)?.toString()==target}
+                        ui{safe();live!!.onKey(Key(Kind.DEL))}
+                        waitFor("number delete"){safe();live!!.currentInputConnection!!.getTextBeforeCursor(20,0).isNullOrEmpty()}
+                        row.put("passed",true)
+                    }
+                }
+            } else if(umlautOnly) {
                 for(fuzzyVU in listOf(false,true))for(entry in listOf(listOf("nue","虐","nve"),listOf("nve","虐","nve"),listOf("lue","略","lve"),listOf("lve","略","lve")))for(mask in listOf(0,15))for(expanded in listOf(false,true)) {
                     val raw=entry[0];val target=entry[1];val reading=entry[2];val keys=raw.map(Char::toString)
                     diagnostic=JSONObject().put("currentSyntheticCase",JSONArray(listOf(raw,target,mask.toString(),expanded.toString())))
@@ -81,19 +226,63 @@ object FastSpellingUiRegression {
                     ui{safe();live!!.onKey(Key(Kind.DEL))};waitFor("umlaut alias delete"){safe();live!!.currentInputConnection!!.getTextBeforeCursor(20,0).isNullOrEmpty()}
                     rows.put(JSONObject().put("input",raw).put("target",target).put("reading",reading).put("fuzzyVU",fuzzyVU).put("mask",mask).put("expanded",expanded).put("rank",1).put("visibleBarTouch",!expanded).put("expandedSelectionRequest",expanded).put("rawPreserved",true).put("fullCommit",true).put("passed",true));i.waitForIdleSync();SystemClock.sleep(150)
                 }
-            } else if(retainedOnly) {
-                for(fuzzyProfile in listOf(false,true))for(config in listOf("tingbuchulai" to 0,"tingbuchulai" to 15,"tingbuchuali" to 2,"tingbuchuali" to 3,"tingbuchuali" to 15))for(expanded in listOf(false,true))for(confirm in if(exactUiOnly&&!expanded&&config.first=="tingbuchulai")listOf("touch","space","immediate")else listOf("touch")) {
-                    val raw=config.first;val mask=config.second;val target="听不出来";val keys=raw.map(Char::toString)
+            } else if(retainedOnly || shortOnly || phraseOnly || dailyOnly) {
+                val daily=mapOf("qjm" to ("取件码" to "qu jian ma"),"kelejc" to ("可乐鸡翅" to "ke le ji chi"),
+                    "dwyixia" to ("等我一下" to "deng wo yi xia"),"xblm" to ("下班了吗" to "xia ban le ma"),
+                    "shdz" to ("收货地址" to "shou huo di zhi"),"shdizhi" to ("收货地址" to "shou huo di zhi"),
+                    "wutangxb" to ("无糖雪碧" to "wu tang xue bi"),"smsh" to ("什么时候" to "shen me shi hou"),
+                    "shyp" to ("生活用品" to "sheng huo yong pin"),"richangsh" to ("日常生活" to "ri chang sheng huo"),
+                    "bms" to ("冰美式" to "bing mei shi"),"s'f'z'h" to ("身份证号" to "shen fen zheng hao"))
+                val configs=if(dailyOnly)daily.keys.map {it to 15}
+                    else if(phraseOnly)listOf("wtkl","wutangkl","wu'tang'k'l","wutangkele").flatMap {listOf(it to 0,it to 15)}
+                    else if(shortOnly) listOf("nani" to 0,"nani" to 15,"na'ni" to 0,"na'ni" to 15)
+                    else listOf("tingbuchulai" to 0,"tingbuchulai" to 15,"tingbuchuali" to 2,"tingbuchuali" to 3,"tingbuchuali" to 15)
+                for(fuzzyProfile in listOf(false,true))for(config in configs)for(expanded in listOf(false,true))for(confirm in if(!expanded&&(phraseOnly||shortOnly||exactUiOnly&&config.first=="tingbuchulai"))listOf("touch","space","immediate")else listOf("touch")) {
+                    val raw=config.first;val mask=config.second;val target=if(dailyOnly)daily.getValue(raw).first else if(phraseOnly)"无糖可乐" else if(shortOnly)"那你" else "听不出来";val keys=raw.map(Char::toString)
+                    val count=keys.count{it!="'"}
+                    if(shortOnly)prefs.edit().putString(Prefs.FUZZY,"n-l").commit()
+                    if(phraseOnly||dailyOnly)prefs.edit().putString(Prefs.FUZZY,Prefs.FUZZY_RULES.joinToString(","){it.first}).commit()
                     diagnostic=JSONObject().put("currentSyntheticCase",JSONArray(listOf(raw,mask.toString(),fuzzyProfile.toString(),expanded.toString(),confirm)))
                     ui{safe();prefs.edit().putBoolean(V3Prefs.FUZZY_ENABLED,fuzzyProfile).putBoolean(V3Prefs.CORRECT_NEAR,mask and 1!=0).putBoolean(V3Prefs.CORRECT_SWAP,mask and 2!=0).putBoolean(V3Prefs.CORRECT_EXTRA,mask and 4!=0).putBoolean(V3Prefs.CORRECT_MISSING,mask and 8!=0).commit()
-                        Lexicon.fuzzyRules=if(fuzzyProfile)completeRules else emptySet();SpellingAssist.configure(ctx);live!!.onKey(Key(Kind.RESET));raw.forEach{live!!.onKey(Key(Kind.LETTER,it.toString()))};if(confirm=="immediate")live!!.onKey(Key(Kind.SPACE))}
+                        Lexicon.fuzzyRules=if(shortOnly||phraseOnly||dailyOnly)Prefs.fuzzy(ctx) else if(fuzzyProfile)completeRules else emptySet()
+                        SpellingAssist.configure(ctx)
+                        live!!.onKey(Key(Kind.RESET))
+                    }
+                    fun key(ch:Char)=if(ch.toString()=="'")Key(Kind.SEP) else Key(Kind.LETTER,ch.toString())
+                    if((phraseOnly||dailyOnly) && confirm=="touch") {
+                        raw.forEachIndexed {index,ch->
+                            ui{safe();live!!.onKey(key(ch))}
+                            waitFor("phrase prefix"){safe();resolved.get(live)==keys.take(index+1)&&!pending.getBoolean(live)}
+                        }
+                    } else ui {
+                        safe()
+                        raw.forEach{live!!.onKey(key(it))}
+                        check(seq.get(live)==keys)
+                        if(confirm=="immediate")live!!.onKey(Key(Kind.SPACE))
+                    }
                     var ordinary:Int?=null;var rank:Int?=null
                     if(confirm!="immediate") {
                     waitFor("retained ordinary settled"){safe();resolved.get(live)==keys&&!pending.getBoolean(live)}
-                    ordinary=ui{safe();check(seq.get(live)==keys);words().indexOfFirst{it.w==target&&it.n==raw.length}+1};check(ordinary!!>0)
+                    ordinary=ui{safe();check(seq.get(live)==keys);words().indexOfFirst{it.w==target&&it.n==count}+1};check(ordinary!!>0);if(shortOnly||phraseOnly)check(ordinary==1);if(dailyOnly)check(ordinary in 1..3)
                     if(expanded) {ui{safe();live!!.onExpand()};waitFor("retained expanded settled"){safe();views().any{it is ExpandedCandidates&&it.isShown}&&resolved.get(live)==keys&&!pending.getBoolean(live)}}
-                    rank=ui{safe();check(seq.get(live)==keys);val at=words().indexOfFirst{it.w==target&&it.n==raw.length};check(at>=0);if(exactUiOnly)check(at==if(raw=="tingbuchulai")0 else 1)
-                        val c=words()[at];check(c.py=="ting bu chu lai"&&c.correction==(raw!="tingbuchulai"));if(!fuzzyProfile)check(c.nativeChoice==null);at+1}
+                    rank=ui{safe();check(seq.get(live)==keys);val at=words().indexOfFirst{it.w==target&&it.n==count};check(at>=0);if(exactUiOnly)check(at==if(raw=="tingbuchulai")0 else 1)
+                        val c=words()[at]
+                        if(dailyOnly) {
+                            check(at in 0..2 && c.py==daily.getValue(raw).second && !c.correction && !c.fuzzy)
+                            check(words().count {it.w==target}==1)
+                        } else if(phraseOnly) {
+                            check(at==0 && c.py=="wu tang ke le" && !c.correction && c.abbr==(count<10))
+                            check(words().count {it.w==target}==1)
+                            val feedback=SpellingAssist.feedback(raw,c.py.orEmpty())
+                            check(feedback.errors.none{it} && feedback.swaps.isEmpty())
+                        } else if(shortOnly) {
+                            check(("n-l" in Lexicon.fuzzyRules)==fuzzyProfile)
+                            check(at==0 && c.py=="na ni" && !c.correction && !c.abbr)
+                            val feedback=SpellingAssist.feedback(raw,c.py.orEmpty())
+                            check(feedback.errors.none{it} && feedback.swaps.isEmpty())
+                        }
+                        else {check(c.py=="ting bu chu lai"&&c.correction==(raw!="tingbuchulai"));if(!fuzzyProfile)check(c.nativeChoice==null)}
+                        at+1}
                     if(confirm=="space")ui{safe();live!!.onKey(Key(Kind.SPACE))}else if(expanded) {
                         val itemsField=CandFlowView::class.java.getDeclaredField("items").apply{isAccessible=true};val boxesField=CandFlowView::class.java.getDeclaredField("boxes").apply{isAccessible=true}
                         val grid=ui{views().filterIsInstance<CandFlowView>().first{it.isShown}}
@@ -293,7 +482,8 @@ object FastSpellingUiRegression {
             } else if(englishOnly) {
                 ui{safe();prefs.edit().putBoolean(V3Prefs.RECOGNIZE_ENGLISH,true).putBoolean(V3Prefs.MIXED,false).putBoolean(V3Prefs.SYMBOLS,true).commit()}
                 val choices=listOf("fan" to "饭","fan" to "fan","man" to "慢","man" to "man","can" to "餐","can" to "can","pan" to "盘","pan" to "pan",
-                    "hello" to "hello","github" to "GitHub","jia" to "+","jian" to "−","jian" to "-","cheng" to "×","chu" to "÷")
+                    "hello" to "hello","github" to "GitHub","jia" to "+","jian" to "−","jian" to "-","cheng" to "×","chu" to "÷")+
+                    (if(android.os.Build.MODEL.startsWith("sdk_"))listOf("laos" to "老师","laos" to "laos") else emptyList())
                 for((raw,target)in choices) {
                     val keys=raw.map(Char::toString)
                     ui{safe();live!!.onKey(Key(Kind.RESET));raw.forEach{live!!.onKey(Key(Kind.LETTER,it.toString()))}}
@@ -304,14 +494,90 @@ object FastSpellingUiRegression {
                         val overlap=raw in setOf("fan","man","can","pan")
                         check(!overlap||chinese.size==3&&englishAt>=0&&chinese.all{cs.indexOf(it)<englishAt}){"Recognized English displaced top Chinese: $raw"}
                         check(raw !in setOf("hello","github")||index==0){"Real English lost first position"}
+                        if(raw=="laos")check(cs.first().w=="老师" && cs.first().n==4 && englishAt==1)
                         val row=JSONObject().put("input",raw).put("target",target).put("targetRank",index+1).put("englishRank",englishAt+1).put("first",JSONArray(cs.take(12).map{it.w})).put("passed",true)
-                        if(raw in setOf("hello","github"))live!!.onKey(Key(Kind.SPACE))else live!!.onCandidate(index)
+                        if(raw in setOf("hello","github") || target=="老师")live!!.onKey(Key(Kind.SPACE))else live!!.onCandidate(index)
                         row
                     }
                     waitFor("$raw recognition commit"){safe();(seq.get(live)as List<*>).isEmpty()&&live!!.currentInputConnection?.getTextBeforeCursor(30,0)?.toString()==target}
                     ui{safe();repeat(target.codePointCount(0,target.length)){live!!.onKey(Key(Kind.DEL))}}
                     waitFor("$raw recognition delete"){safe();live!!.currentInputConnection?.getTextBeforeCursor(30,0).isNullOrEmpty()}
                     rows.put(snapshot);i.waitForIdleSync();SystemClock.sleep(150);i.waitForIdleSync()
+                }
+                if(android.os.Build.MODEL.startsWith("sdk_")) {
+                    val bar=ui {safe();views().filterIsInstance<CandidateBar>().first{it.listener===live && it.isShown}}
+                    val canvas=android.graphics.Canvas(android.graphics.Bitmap.createBitmap(bar.width,bar.height,android.graphics.Bitmap.Config.ARGB_8888))
+                    fun send(action:Int,now:Long=SystemClock.uptimeMillis()) {
+                        safe()
+                        val event=android.view.MotionEvent.obtain(now,now,action,22f*ctx.resources.displayMetrics.density,bar.height*.5f,0)
+                        try{check(bar.onTouchEvent(event))}finally{event.recycle()}
+                    }
+                    for(kind in listOf("swap-held","swap-before-draw","new-key","first-repair",
+                        "missing-held","missing-before-draw","changed-length",
+                        "swap-queued","missing-queued","swap-after-draw")) {
+                        val raw=if(kind=="first-repair")"jignshen" else "laos"
+                        val expected=if(kind=="first-repair")"精神" else "老师"
+                        val target=if(kind=="swap-after-draw")"laos" else expected
+                        val keys=raw.map(Char::toString)
+                        val gate=java.util.concurrent.CountDownLatch(1)
+                        val row=JSONObject().put("input",raw).put("gesture",kind)
+                        rows.put(row)
+                        try {
+                            ui {
+                                safe()
+                                live!!.onKey(Key(Kind.RESET))
+                                if(kind=="first-repair") {
+                                    prefs.edit().putBoolean(V3Prefs.CORRECT_MISSING,true).putBoolean(V3Prefs.CORRECT_EXTRA,true).commit()
+                                    SpellingAssist.configure(ctx)
+                                    live!!.testQueryObserver={_,stage->
+                                        if(stage=="finalReady")gate.await(5,java.util.concurrent.TimeUnit.SECONDS)
+                                    }
+                                }
+                                for(key in keys)live!!.onKey(Key(Kind.LETTER,key))
+                            }
+                            waitFor("current page"){safe();resolved.get(live)==keys && pending.getBoolean(live)==(kind=="first-repair")}
+                            ui {
+                                safe()
+                                val page=words()
+                                row.put("initial",page.first().w).put("pending",pending.getBoolean(live))
+                                check(page.first().w==expected && page.first().n==keys.size)
+                                bar.draw(canvas)
+                                val timestamp=SystemClock.uptimeMillis()
+                                val queued=kind.endsWith("-queued")
+                                val after=kind.endsWith("after-draw")
+                                if(queued)SystemClock.sleep(4)
+                                if(!queued && !after && !kind.endsWith("before-draw"))send(0)
+                                if(kind.startsWith("swap") || kind.startsWith("missing") || kind=="changed-length") {
+                                    val changed=when {
+                                        kind.startsWith("missing")->page.filterNot {it.w==expected}
+                                        kind=="changed-length"->listOf(Cand(expected,2,null,0f,py="lao shi"))+page.drop(1)
+                                        else->page.toMutableList().apply {java.util.Collections.swap(this,0,1)}
+                                    }
+                                    check(changed.isNotEmpty())
+                                    candidates.set(live,changed)
+                                    bar.showCandidates(changed.map{CandItem(it.w,consumed=it.n)},false)
+                                    if(kind.endsWith("before-draw"))send(0)else bar.draw(canvas)
+                                    if(queued)send(0,timestamp)
+                                    if(after)send(0)
+                                    row.put("replacedBy",changed.first().w)
+                                }else if(kind=="new-key")live!!.onKey(Key(Kind.LETTER,"h"))
+                                send(1)
+                                if(kind=="new-key")check(seq.get(live)==keys+"h")
+                            }
+                        } finally {
+                            gate.countDown()
+                            ui{live!!.testQueryObserver=null}
+                        }
+                        if(kind=="new-key") {
+                            waitFor("changed keys"){safe();resolved.get(live)==keys+"h" && !pending.getBoolean(live)}
+                            ui {safe();check(seq.get(live)==keys+"h");live!!.onKey(Key(Kind.RESET))}
+                        } else {
+                            waitFor("word at touch down"){safe();(seq.get(live)as List<*>).isEmpty() && live!!.currentInputConnection?.getTextBeforeCursor(30,0)?.toString()==target}
+                            ui {safe();row.put("committed",target);repeat(target.length){live!!.onKey(Key(Kind.DEL))}}
+                        }
+                        waitFor("empty after tap"){safe();live!!.currentInputConnection?.getTextBeforeCursor(30,0).isNullOrEmpty()}
+                        row.put("passed",true)
+                    }
                 }
             } else if(reportedOnly) {
                 fun snapshot(raw:String,target:String,phase:String,stage:String) {ui{safe();check(live!!.isInputViewShown){"IME hidden during reported choice"};val cs=words();val rank=cs.indexOfFirst{it.w==target&&it.n==raw.length}+1
@@ -434,13 +700,13 @@ object FastSpellingUiRegression {
                 live?.takeIf {it.currentInputEditorInfo?.packageName==ctx.packageName+".test"}?.let {it.onKey(Key(Kind.RESET));it.requestHideSelf(0)}
                 val e=prefs.edit().clear();saved.forEach {(k,v)->when(v){is String->e.putString(k,v);is Boolean->e.putBoolean(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Float->e.putFloat(k,v);is Set<*> -> @Suppress("UNCHECKED_CAST")e.putStringSet(k,v as Set<String>)}};e.commit()
             }
-            File(ctx.getExternalFilesDir(null),if(umlautOnly)"umlaut-alias-ui/results.json"else if(exactUiOnly)"retained-exact-ui/results.json"else if(retainedOnly)"retained-compound-ui/results.json"else if(firstBatchOnly)"first-batch-probe/results.json"else if(repeatedOnly)"repeated-slip-ui/results.json"else if(completeOnly)"complete-sentence-ui/results.json"else if(qualityOnly)"candidate-quality-ui/results.json"else if(compoundOnly)"compound-swap-ui/results.json"else if(newSlipsOnly)"phone-reported-slips-ui/results.json"else if(backfillOnly)"repair-backfill-ui/results.json"else if(englishOnly)"english-priority-ui/results.json"else if(reportedOnly)"reported-input/results.json"else "fast-spelling-ui/results.json").apply {parentFile?.mkdirs()}.writeText(JSONObject()
+            File(ctx.getExternalFilesDir(null),if(dailyOnly)"daily-phrases-ui/results.json"else if(phraseOnly)"phrase-coverage-ui/results.json"else if(syllableOnly)"syllable-first-ui/results.json"else if(numberOnly)"number-symbols-ui/results.json"else if(shortOnly)"short-exact-ui/results.json"else if(umlautOnly)"umlaut-alias-ui/results.json"else if(exactUiOnly)"retained-exact-ui/results.json"else if(retainedOnly)"retained-compound-ui/results.json"else if(firstBatchOnly)"first-batch-probe/results.json"else if(repeatedOnly)"repeated-slip-ui/results.json"else if(completeOnly)"complete-sentence-ui/results.json"else if(qualityOnly)"candidate-quality-ui/results.json"else if(compoundOnly)"compound-swap-ui/results.json"else if(newSlipsOnly)"phone-reported-slips-ui/results.json"else if(backfillOnly)"repair-backfill-ui/results.json"else if(englishOnly)"english-priority-ui/results.json"else if(reportedOnly)"reported-input/results.json"else "fast-spelling-ui/results.json").apply {parentFile?.mkdirs()}.writeText(JSONObject()
                 .put("runToken",token).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName).put("complete",true)
-                .put("passed",error.isEmpty()&&windowPassed()&&rows.length()==(if(umlautOnly)32 else if(exactUiOnly)28 else if(retainedOnly)20 else if(firstBatchOnly)12 else if(repeatedOnly)20 else if(completeOnly)12 else if(qualityOnly)6 else if(compoundOnly)4 else if(newSlipsOnly)8 else if(backfillOnly)5 else if(englishOnly)15 else if(reportedOnly)66 else 41)).put("error",error).put("cases",rows)
+                .put("passed",error.isEmpty()&&windowPassed()&&rows.length()==(if(dailyOnly)48 else if(phraseOnly)64 else if(syllableOnly)40 else if(numberOnly)50 else if(shortOnly)32 else if(umlautOnly)32 else if(exactUiOnly)28 else if(retainedOnly)20 else if(firstBatchOnly)12 else if(repeatedOnly)20 else if(completeOnly)12 else if(qualityOnly)6 else if(compoundOnly)4 else if(newSlipsOnly)8 else if(backfillOnly)5 else if(englishOnly)(if(android.os.Build.MODEL.startsWith("sdk_"))27 else 15) else if(reportedOnly)66 else 41)).put("error",error).put("cases",rows)
                 .put("diagnostic",diagnostic)
                 .put("settingsPreserved",prefs.all==saved).put("personalDataPreserved",hash()==personal).toString(2))
         }
-        check(error.isEmpty()&&windowPassed()&&rows.length()==(if(umlautOnly)32 else if(exactUiOnly)28 else if(retainedOnly)20 else if(firstBatchOnly)12 else if(repeatedOnly)20 else if(completeOnly)12 else if(qualityOnly)6 else if(compoundOnly)4 else if(newSlipsOnly)8 else if(backfillOnly)5 else if(englishOnly)15 else if(reportedOnly)66 else 41)&&prefs.all==saved&&hash()==personal){error}
-        i.sendStatus(0,Bundle().apply {putString("stream",if(umlautOnly)"UMLAUT ALIAS UI PASSED: 32 complete choices and deletion\n"else if(exactUiOnly)"RETAINED EXACT UI PASSED: 20 visible choices, 4 settled spaces, 4 immediate spaces\n"else if(retainedOnly)"RETAINED COMPOUND UI PASSED: 20 ordinary/expanded touches, full consumption and deletion\n"else if(firstBatchOnly)"FIRST BATCH PROBE PASSED: natural confirmation windows recorded; diagnostic only\n"else if(repeatedOnly)"REPEATED SLIP UI PASSED: tap/space/immediate commits and deletion\n"else if(completeOnly)"COMPLETE SENTENCE UI PASSED: 12 visible selections and full commits\n"else if(qualityOnly)"CANDIDATE QUALITY UI PASSED: ordinary/expanded/backspace/exact commits\n"else if(compoundOnly)"COMPOUND SWAP UI PASSED: 4 full commits and deletions\n"else if(newSlipsOnly)"NEW REPORTED SLIPS UI PASSED: 8 complete commits and deletions\n"else if(backfillOnly)"REPAIR BACKFILL UI PASSED: 5 actual visible grid selections, complete consumption, deletion and restoration\n"else if(englishOnly)"ENGLISH PRIORITY UI PASSED: 15 complete Chinese/English/symbol commits and deletion\n"else if(reportedOnly)"REPORTED INPUT PASSED: 66 arithmetic/fan stages, full consumption and restoration\n"else "FAST SPELLING UI PASSED: 41 tap/space/immediate/compound commits, full consumption, raw spelling, backspace and data restoration\n")})
+        check(error.isEmpty()&&windowPassed()&&rows.length()==(if(dailyOnly)48 else if(phraseOnly)64 else if(syllableOnly)40 else if(numberOnly)50 else if(shortOnly)32 else if(umlautOnly)32 else if(exactUiOnly)28 else if(retainedOnly)20 else if(firstBatchOnly)12 else if(repeatedOnly)20 else if(completeOnly)12 else if(qualityOnly)6 else if(compoundOnly)4 else if(newSlipsOnly)8 else if(backfillOnly)5 else if(englishOnly)(if(android.os.Build.MODEL.startsWith("sdk_"))27 else 15) else if(reportedOnly)66 else 41)&&prefs.all==saved&&hash()==personal){error}
+        i.sendStatus(0,Bundle().apply {putString("stream",if(dailyOnly)"DAILY PHRASES UI PASSED"else if(phraseOnly)"PHRASE COVERAGE UI PASSED"else if(syllableOnly)"SYLLABLE FIRST UI PASSED"else if(numberOnly)"NUMBER SYMBOLS UI PASSED: 40 taps and 10 off controls"else if(shortOnly)"SHORT EXACT UI PASSED: 32 full commits and deletions"else if(umlautOnly)"UMLAUT ALIAS UI PASSED: 32 complete choices and deletion\n"else if(exactUiOnly)"RETAINED EXACT UI PASSED: 20 visible choices, 4 settled spaces, 4 immediate spaces\n"else if(retainedOnly)"RETAINED COMPOUND UI PASSED: 20 ordinary/expanded touches, full consumption and deletion\n"else if(firstBatchOnly)"FIRST BATCH PROBE PASSED: natural confirmation windows recorded; diagnostic only\n"else if(repeatedOnly)"REPEATED SLIP UI PASSED: tap/space/immediate commits and deletion\n"else if(completeOnly)"COMPLETE SENTENCE UI PASSED: 12 visible selections and full commits\n"else if(qualityOnly)"CANDIDATE QUALITY UI PASSED: ordinary/expanded/backspace/exact commits\n"else if(compoundOnly)"COMPOUND SWAP UI PASSED: 4 full commits and deletions\n"else if(newSlipsOnly)"NEW REPORTED SLIPS UI PASSED: 8 complete commits and deletions\n"else if(backfillOnly)"REPAIR BACKFILL UI PASSED: 5 actual visible grid selections, complete consumption, deletion and restoration\n"else if(englishOnly)"ENGLISH PRIORITY UI PASSED: verified complete Chinese/English/symbol commits and deletion\n"else if(reportedOnly)"REPORTED INPUT PASSED: 66 arithmetic/fan stages, full consumption and restoration\n"else "FAST SPELLING UI PASSED: 41 tap/space/immediate/compound commits, full consumption, raw spelling, backspace and data restoration\n")})
     }
 }

@@ -185,6 +185,7 @@ object FcitxEngine {
     // The bundled bridge is optional and must match pinned runtime fingerprints.
     internal var nativeBatchAddon:File?=null
     @Volatile internal var nativeBatchEnabled=false
+    @Volatile internal var batchPrimaryPrefix=true
     private var nativeBatchAppend:com.sun.jna.Function?=null
     private var nativeBatchStats:com.sun.jna.Function?=null
     internal val nativeBatchAvailable:Boolean get()=nativeBatchAppend!=null
@@ -231,6 +232,7 @@ object FcitxEngine {
     fun initialize(ctx:Context) {
         if(ready) return
         HanReadings.load(ctx)
+        PhraseAbbreviations.load(ctx)
         try { native {
             if(ready) return@native
             val root=File(ctx.filesDir,"fcitx-0.1.3-model-r1")
@@ -296,7 +298,17 @@ object FcitxEngine {
         Fcitx.setFcitxAddonConfig("pinyin",RawConfig("","","",settings));fuzzy=rules.toSet();correctionFlags=SpellingAssist.correctionFlags
         input="";Fcitx.resetInputContext();Fcitx.flush()
     }
-    private fun prepare(raw:String,current:()->Boolean = {true}) {
+    // A burst can end just after a complete spelling. Batch only the part
+    // a query for the prefix itself could already send. The separator and
+    // any unfinished tail still go through the ordinary key path.
+    private fun primaryPrefix(raw:String):String? {
+        if(raw.length>128 || raw.length-input.length<3 || raw.first() in "iuv")return null
+        val separator=raw.indexOf('\'')
+        val end=if(separator<0)raw.lastIndex else separator
+        if(end-input.length<2)return null
+        return raw.substring(0,end).takeIf(::canBatch)
+    }
+    private fun prepare(raw:String,current:()->Boolean = {true},restoreMixed:Boolean=false,primary:Boolean=false) {
         Fcitx.setCapabilityFlags(SENSITIVE)
         fun checkCurrent() {if(!current()) throw java.util.concurrent.CancellationException()}
         if(input.startsWith(raw)) {
@@ -315,11 +327,17 @@ object FcitxEngine {
                     }
                 } else {Fcitx.resetInputContext();input=""}
             }
-            if(nativeBatchEnabled && raw.startsWith(input) && raw.length-input.length>=2 && canBatch(raw)) {
+            val target=when {
+                !nativeBatchEnabled || raw.length-input.length<2 || !raw.startsWith(input) -> null
+                (restoreMixed && input.isEmpty()) || canBatch(raw) -> raw
+                primary && batchPrimaryPrefix -> primaryPrefix(raw)
+                else -> null
+            }
+            if(target!=null) {
                 checkCurrent()
-                val suffix=raw.substring(input.length)
+                val suffix=target.substring(input.length)
                 when(nativeBatchAppend?.invokeInt(arrayOf(input,suffix)) ?: 0) {
-                    1 -> {sentEvents++;input=raw}
+                    1 -> {sentEvents++;input=target}
                     -1 -> {Fcitx.resetInputContext();input=""}
                 }
                 checkCurrent()
@@ -352,7 +370,7 @@ object FcitxEngine {
         val repeated=Lexicon.repeatedInitialCandidates(raw)
         if(repeated.isNotEmpty())return@native HanReadings.complete(repeated+literal,keys)
         val display=Lexicon.streamingDisplay(keys)
-        prepare(raw,current)
+        prepare(raw,current,primary=onPrimary!=null)
         if(!current()) throw java.util.concurrent.CancellationException()
         val tokens=Fcitx.preedit.split(' ', '\'').filter {it.isNotEmpty()}
         fun collect(query:String,source:String,limit:Int=80,offset:Int=0):List<Cand> {
@@ -391,8 +409,24 @@ object FcitxEngine {
         val displayParts=display.split('\'').filter {it.isNotEmpty()}
         val mixed=Lexicon.mixedSyllableCandidates(displayParts,current)
             .filter {it.n==count || it.n*2>=count && it.w.length>=3}
-        val trailing = if (displayParts.size <= 2) Lexicon.trailingSyllableCandidates(raw) else emptyList()
-        fun withCompletions(words: List<Cand>): List<Cand> {
+        val completions = if (displayParts.size <= 2) Lexicon.trailingSyllableCandidates(raw) else emptyList()
+        // Reuse the first native word to resolve homophones in one mixed
+        // reading. Keep the dictionary objects and any learned precedence.
+        var trailing = completions
+        fun preferNativeHomophone(first:Cand?) {
+            val lead=completions.firstOrNull() ?: return
+            if(first==null || first.w==lead.w || lead.e?.user!=false || lead.score!=lead.e.sc.toFloat() ||
+                !EnglishInput.fullAndInitial(raw,lead))return
+            val match=completions.firstOrNull { it.w==first.w && it.py==lead.py && it.e?.user==false } ?: return
+            trailing=listOf(match)+completions.filterNot {it===match}
+        }
+        val fixedPair=if("n-l" in Lexicon.fuzzyRules && displayParts.size==2)
+            Lexicon.exactNlPair(raw,displayParts) else null
+        fun withCompletions(nativeWords: List<Cand>): List<Cand> {
+            // Apply only at presentation time, for primary, final and expanded
+            // pages alike. Keep the original decoder and repair budget intact.
+            val words=if(fixedPair!=null && nativeWords.none {it.w==fixedPair.w})
+                listOf(fixedPair)+nativeWords else nativeWords
             if (trailing.isEmpty()) return words
             val exact = words.takeWhile {
                 it.n == count && it.py.orEmpty().replace(" ", "") == letters && !it.correction
@@ -423,11 +457,11 @@ object FcitxEngine {
             }
             return (preferred+words).distinctBy {it.w}
         }
-        val firstBatch=if(onPrimary!=null)collect(raw,raw,12) else emptyList()
+        val firstBatch=if(onPrimary!=null)collect(raw,raw,12) else collect(raw,raw,if(includeShort)512 else 48)
+        preferNativeHomophone(firstBatch.firstOrNull())
         if(onPrimary!=null)onPrimary(withCompletions(merge(sortNative(firstBatch)))+literal)
         if(!current()) throw java.util.concurrent.CancellationException()
-        val original=merge(sortNative(if(onPrimary!=null) firstBatch+collect(raw,raw,36,12)
-            else collect(raw,raw,if(includeShort)512 else 48)))
+        val original=merge(sortNative(if(onPrimary!=null) firstBatch+collect(raw,raw,36,12) else firstBatch))
         val result=original.toMutableList()
         val secondaryRepairs=ArrayList<Cand>()
         val backfillRepairs=ArrayList<Cand>()
@@ -658,19 +692,76 @@ object FcitxEngine {
         return (base.take(1)+alternatives+base.drop(1)).distinctBy {it.w}
     }
 
+    // Only for restoring an already displayed native choice. One internal
+    // initial, otherwise full syllables with an optional unfinished final.
+    // Check the choice's own raw spelling, never the longer live composition.
+    private fun mixedRestore(raw:String,reading:String):Boolean {
+        if(!Lexicon.ready || raw.length !in 5..16 || raw.any {it !in 'a'..'z'})return false
+        val parts=reading.split(' ')
+        if(parts.size !in 3..5 || !parts.all(Lexicon::isCompleteSyllable))return false
+        for(i in 1 until parts.lastIndex) {
+            if(parts[i].length<2 || parts[i].first() in "aeoiuv")continue
+            val prefix=parts.take(i).joinToString("")+parts[i].first()+parts.subList(i+1,parts.lastIndex).joinToString("")
+            if(raw.length>prefix.length && raw.startsWith(prefix) && parts.last().startsWith(raw.substring(prefix.length)))return true
+        }
+        return false
+    }
+
     /** The native selected preedit is authoritative for how many keys a word eats. */
-    fun consume(c:Cand,learn:Boolean):Int = native {
+    fun consume(c:Cand,learn:Boolean,restoreFirst:Boolean=false,timing:((String)->Unit)?=null):Int = native {
+        timing?.invoke("consumeStart")
         val choice=c.nativeChoice!!
         val fullRepair=c.correction && c.n==choice.source.count {it!='\''} &&
             SpellingAssist.wordCost(choice.source,c.py.orEmpty())<=24
         val raw=if(fullRepair)c.py.orEmpty().replace(" ","") else choice.raw
-        prepare(raw)
+        // A cancelled repair can leave a different suffix on the owner
+        // thread. Replaying a complete spelling in one supported batch avoids
+        // decoding every intermediate backspace. Still select by text and
+        // confirm the consumed length from the native preedit.
+        val before=input
+        val eligible=restoreFirst && !learn && nativeBatchEnabled && choice.schema=="fcitx/pinyin" &&
+            !c.correction && !c.abbr && !c.fuzzy && c.n==raw.length && choice.source==raw &&
+            raw.isNotEmpty() && raw.first() !in "iuv"
+        val edits=if(eligible)editEvents(before,raw) else 0
+        // Cancellation can also leave an empty buffer or only a prefix. A
+        // normal prepare already batches full spellings in those two states.
+        val standard=edits>=2 && canBatch(raw)
+        val mixed=edits>=2 && !standard && mixedRestore(raw,c.py.orEmpty())
+        val replay=mixed || (standard && !raw.startsWith(before) && edits<raw.length)
+        if(timing!=null && before!=raw)timing("consumeInputDiffers")
+        if(replay) {
+            timing?.invoke("consumeBatchRestore")
+            if(mixed && timing!=null) {
+                timing("consumeMixedRestore")
+                timing(when {
+                    before.isEmpty() -> "consumeFromEmpty"
+                    raw.startsWith(before) -> "consumeFromPrefix"
+                    else -> "consumeFromVariant"
+                })
+            }
+            Fcitx.resetInputContext()
+            input=""
+        }
+        val n=selectLength(c,raw,learn,timing,replay,mixed)
+        if(!replay || n==raw.length)return@native n
+        // A rebuilt page can differ. Retry the original transition before
+        // accepting any shorter consumption or reporting a missing item.
+        timing?.invoke("consumeRetry")
+        prepare(before)
+        selectLength(c,raw,learn,null)
+    }
+    private fun selectLength(c:Cand,raw:String,learn:Boolean,timing:((String)->Unit)?,retryMissing:Boolean=false,mixed:Boolean=false):Int {
+        prepare(raw,restoreMixed=mixed)
+        timing?.invoke("consumePrepared")
+        if(mixed && Fcitx.preedit.filter {it in 'a'..'z'}!=raw)return 0
         val list=Fcitx.getFcitxCandidates(0,512).orEmpty()
+        timing?.invoke("consumeFetched")
         val index=list.indexOfFirst {it.text==c.w}
+        if(index<0 && retryMissing)return 0
         check(index>=0) {"Native candidate is no longer available"}
         Fcitx.committed=""
         Fcitx.setCapabilityFlags(if(learn) 0 else SENSITIVE)
-        try {
+        return try {
             check(Fcitx.selectCandidate(index));Fcitx.flush()
             val remaining=if(Fcitx.committed.isNotEmpty()) "" else Fcitx.preedit.filter {it in 'a'..'z'}
             val n=raw.count {it!='\''}-remaining.length
@@ -680,6 +771,7 @@ object FcitxEngine {
             if(c.nativeChoice!!.source!=raw && n==raw.count {it!='\''}) c.nativeChoice!!.source.count {it!='\''} else n
         } finally {
             Fcitx.setCapabilityFlags(SENSITIVE);Fcitx.resetInputContext();Fcitx.flush();input=""
+            timing?.invoke("consumeEnd")
         }
     }
     fun clear() {if(ready) native {Fcitx.resetInputContext();Fcitx.flush();input=""}}

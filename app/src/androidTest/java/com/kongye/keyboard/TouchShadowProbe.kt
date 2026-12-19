@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 /** Synthetic-only experiment. Copy scalars, never retain a View, Key or pointer ID.
  * A raw string match alone cannot distinguish a late reply after delete/retype. */
-private class TapShadow {
+internal class TapShadow {
     data class Tap(val order: Long, val session: Long, val layout: Long, val letter: Char,
                    val dx: Float, val dy: Float, val distances: Map<Char,Float>)
     private val taps = mutableListOf<Tap>()

@@ -69,6 +69,14 @@ object EnglishInput {
                 if(tail !in vocabulary[tail.take(1)].orEmpty())null else Cand(prefix.w+tail,raw.length,null,prefix.score)
             }.distinctBy {it.w}.take(2).toList()
     }
+    /** A full first syllable and an exact initial of the second sound.
+     * Require an existing dictionary choice, never infer it from the raw string. */
+    internal fun fullAndInitial(raw:String,c:Cand):Boolean {
+        val e=c.e ?: return false
+        return raw.length in 4..7 && c.n==raw.length && c.abbr && !c.correction && !c.fuzzy &&
+            e.syl.size==2 && e.syl[1].length>1 && raw==e.syl[0]+e.syl[1][0] &&
+            Lexicon.isCompleteSyllable(e.syl[0]) && !Lexicon.isCompleteSyllable(raw)
+    }
     /** Exact English words are offered independently of Chinese/English mixed input. */
     fun recognize(ctx: Context, raw: String, base: List<Cand>): List<Cand> {
         if (!V3Prefs.enabled(ctx, V3Prefs.RECOGNIZE_ENGLISH, true) ||
@@ -79,8 +87,8 @@ object EnglishInput {
         val candidate = Cand(word, raw.length, null, 0f,inputDisplay=raw)
         val result = base.filterNot { it.w == word && it.n == raw.length }.toMutableList()
         // A complete pinyin spelling may also be an English word (fan, man,
-        // can...). Reserve the first three verified whole Chinese choices,
-        // rather than placing the English spelling ahead of the second one.
+        // can...). Keep a block of four whole single characters together.
+        // Other complete spellings still reserve three Chinese choices.
         val pinyin = Lexicon.decode(raw)
         val completePinyin = pinyin.joinToString("") == raw &&
             pinyin.all { it in Lexicon.pinyinSyllables() }
@@ -90,7 +98,9 @@ object EnglishInput {
                 c.py.orEmpty().replace(" ","").replace("'","")==raw &&
                 c.w.codePoints().anyMatch {Character.UnicodeScript.of(it)==Character.UnicodeScript.HAN}
         }.take(3).lastOrNull()?.plus(1) else null
-        val position = if (raw in names || raw.length >= 3 && !completePinyin) 0
+        val position = if (raw.length in 3..6 && result.size>=4 && (0..3).all {PinyinEngine.exactSingle(raw,result[it])}) 4
+            else if (raw !in names && raw !in common && result.firstOrNull()?.let {fullAndInitial(raw,it)}==true) 1
+            else if (raw in names || raw.length >= 3 && !completePinyin) 0
             else maxOf(minOf(1,result.size),chineseEnd ?: 0)
         result.add(position, candidate)
         return result

@@ -437,6 +437,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     private fun onCandidatePinyinChanged() {
+        if(::bar.isInitialized)bar.invalidateSelection()
         val words=unfilteredPinyinCandidates ?: cands
         candidatePinyin.updateInput(seq.toList())
         applyCandidatePinyin(words)
@@ -667,6 +668,17 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sinkStrip = SinkStrip(this, onOk = { sinkConfirm() }, onCancel = { sinkCancel() }).apply { visibility = View.GONE }
         bar = CandidateBar(this).also { it.listener = this;it.onVisibleWords={words->requestVisibleGloss(words)} }
+        bar.selectionRevision={
+            if(seq.isNotEmpty() && candidatesPending && resolvedKeys!=seq)null else candidateRevision
+        }
+        bar.selectionPage={ if(canSelectDrawnChoice())cands else null }
+        bar.onRetiredChoice={choice,index->
+            if(canSelectDrawnChoice() && choice.n in 1..letterCount() && choice.w.isNotEmpty() &&
+                choice.py?.isNotBlank()==true && choice.w.any {it in '一'..'鿿'}) {
+                buzz()
+                pick(choice,explicitChoice=index>0,tapped=true,drawnIndex=index)
+            }
+        }
         barHost=CandidateHost(this)
         languageBar=CandidateBar(this).apply {
             visibility=View.INVISIBLE;alpha=0f
@@ -1178,6 +1190,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
+        if(::bar.isInitialized)bar.invalidateSelection()
         traceTestComposition("start-input-entry",info.fieldId,if(restarting)1 else 0)
         handwritingRebuild?.let {saved->if(info.packageName!=saved.pkg||info.fieldId!=saved.field||
             info.inputType!=saved.kind||info.imeOptions!=saved.options||info.privateImeOptions!=saved.privateOptions||VaultFields.sensitive(info))clearHandwritingRebuild()}
@@ -1191,6 +1204,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     override fun onWindowHidden() {
+        if(::bar.isInitialized)bar.invalidateSelection()
         traceTestComposition("window-hidden")
         // Host recreation may briefly hide and immediately show this window.
         // Explicit keyboard/back hides cancel the bridge before this callback.
@@ -1227,6 +1241,10 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     private var testCompositionObserver:((String,IntArray)->Unit)?=null
+    // Capture on the UI thread for one synthetic query. No editor or text
+    // reaches the background callback, which reports stage boundaries only.
+    @set:androidx.annotation.Keep
+    internal var testQueryObserver:((Int,String)->Unit)?=null
     internal fun observeTestComposition(observer:((String,IntArray)->Unit)?) {
         check(observer==null || currentInputEditorInfo?.let{it.packageName==packageName+".test"&&
             it.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING!=0}==true)
@@ -1413,7 +1431,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         keyboard.touchDiagnostics=!passwordField && sink==Sink.NONE && android.util.Log.isLoggable("KongyeTouch",android.util.Log.DEBUG)
         keyboard.splitGap=a?.splitGap ?: FloatingKeyboard.intValue(this,if(floating)FloatingKeyboard.GAP else V3Prefs.SPLIT_GAP,72).toFloat()
         keyboard.splitSize=a?.splitSize ?: FloatingKeyboard.floatValue(this,if(floating)FloatingKeyboard.SIZE else V3Prefs.SPLIT_SIZE,1f)
-        keyboard.fillGaps=V3Prefs.enabled(this,V3Prefs.FILL_GAPS)
+        keyboard.fillGaps=floating || V3Prefs.enabled(this,V3Prefs.FILL_GAPS)
         bottomStrip.cursorEnabled=!floating && panel==Panel.NONE && V3Prefs.enabled(this,V3Prefs.BOTTOM_CURSOR,false)
         bottomStrip.onCursor={dx,dy->onCursorMove(dx,dy)}
         bottomStrip.onCursorModeChange=keyboard::setExternalCursorMode
@@ -1457,6 +1475,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
 
     private fun applyFloatBackground(r: Root) {
         r.background = null
+        r.invalidate()
         if (floating) {
             col.background = skinBg().apply { cornerRadius = 18 * resources.displayMetrics.density }
             col.elevation = 14 * resources.displayMetrics.density
@@ -1613,7 +1632,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             resolvedKeys.joinToString("").filter { it in 'a'..'z' } else ""
         val matches = mutableMapOf<Pair<Int, String>, Boolean>()
         val feedback = V3Prefs.enabled(this,V3Prefs.FEEDBACK)
-        if(mode==2 && gloss==2) return cands.map { CandItem(it.w,null,if(feedback) it.mask else null) }
+        if(mode==2 && gloss==2) return cands.map { CandItem(it.w,null,if(feedback) it.mask else null,it.n) }
         return cands.map {c->
             val reading = c.py?.takeIf { pronunciation ->
                 mode == 1 || mode == 0 && (c.correction ||
@@ -1624,7 +1643,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             val translate=gloss==1 || gloss==0 && c.w.codePointCount(0,c.w.length)<=6
             val translation=if(!translate || !CandidateGloss.available(zh))null else CandidateGloss.get(c.w,zh) ?: "…"
             CandItem(c.w,listOfNotNull(reading?.let {if(zh)HanReadings.display(it)else it},translation).joinToString(" · ").ifEmpty {null},
-                if(translation==null && feedback)c.mask else null)
+                if(translation==null && feedback)c.mask else null,c.n)
         }
     }
 
@@ -2096,6 +2115,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private var glidePreviewAt=0L
     private var glidePending=false
     private var candidatesPending=false
+    private var earlySwapPreview:Cand?=null
     private var pendingPick: Pair<Int,Int>?=null
     private var pendingExplicitChoice=false
     private var pendingSymbol: (() -> Unit)?=null
@@ -2115,27 +2135,53 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private val drawCandidates = android.view.Choreographer.FrameCallback {
         candidateFrame.getAndSet(null)?.invoke()
     }
+    /** The decoder already found a whole dictionary word with one adjacent
+     * transposition. A shorter match carried over from the last key must not
+     * cover it until the full repair search returns. */
+    private fun wholeSwap(raw:String,c:Cand):Boolean {
+        if(!c.correction || c.fuzzy || c.abbr || c.n!=raw.length || raw.length !in 4..32 ||
+            c.nativeChoice?.schema!="fcitx/pinyin" || c.nativeChoice.source!=raw ||
+            SpellingAssist.correctionFlags and 2==0 || raw.any {it !in 'a'..'z'})return false
+        val py=c.py?.replace(" ","") ?: return false
+        if(py.length!=raw.length)return false
+        val at=raw.indices.firstOrNull {raw[it]!=py[it]} ?: return false
+        return at<raw.lastIndex && raw[at]==py[at+1] && raw[at+1]==py[at] &&
+            raw.regionMatches(at+2,py,at+2,raw.length-at-2) && Lexicon.spellingWordFrequency(py,c.w)>0
+    }
     private fun showCandidateResult(
         revision: Int, keys: List<String>, result: List<Cand>, complete: Boolean,
         fullLookup: Boolean = false, originalOrder: List<Cand> = emptyList(),
+        timing:((Int,String)->Unit)?=null,
     ) {
         if(revision!=candidateRevision)return
+        timing?.invoke(revision,if(complete)"finalReady" else "firstReady")
         val raw=keys.joinToString("")
         val english=if(zh && V3Prefs.enabled(this,V3Prefs.MIXED) && raw.all {it in 'a'..'z'} && keys.all {it.length==1})
             EnglishInput.candidates(applicationContext,raw,checkCorrection=false).filter {it.w!=raw}.take(2) else emptyList()
         val mixed=if(zh)EnglishInput.mixed(applicationContext,raw,result) else emptyList()
-        val base=if(zh)result.filter {c->
+        val filtered=if(zh)result.filter {c->
             // Grouped keys are already checked by their decoder; their schema codes
             // are not literal letters and must not pass through full-spelling validation.
             keys.any {it.length>1} || c.py.isNullOrEmpty() || c.abbr && !c.correction || c.nativeChoice?.schema?.startsWith("fcitx/")==true ||
                 c.verifiedSentenceRepair ||
                 SpellingAssist.allows((c.nativeChoice?.source ?: raw).filter {it!='\''}.take(c.n),c.py.orEmpty())
         } else result
+        val early=zh && !complete && mixed.isEmpty()
+        val preview=if(early)Lexicon.earlySwap(keys,raw,filtered) else null
+        val alternative=if(early && preview==null)
+            Lexicon.earlyCompoundAlternative(keys,raw,filtered){revision==candidateRevision} else null
+        val base=when {
+            preview!=null -> listOf(preview)+filtered.filterNot {it.w==preview.w}
+            alternative!=null -> filtered.toMutableList().apply {add(1,alternative)}
+            else -> filtered
+        }
+        val keepSwap=preview!=null || zh && !complete && keys.size==raw.length && base.firstOrNull()?.let {wholeSwap(raw,it)}==true
         if(revision!=candidateRevision) return
         // Post directly to the UI frame clock. A synchronous main.post can sit
         // behind the spelling layout traversal and cost another display frame.
         val frame: () -> Unit = frame@{
             if(revision!=candidateRevision || seq.toList()!=keys) return@frame
+            timing?.invoke(revision,if(complete)"finalApply" else "firstApply")
             val growing=resolvedKeys.isNotEmpty() && keys.size>=resolvedKeys.size && keys.take(resolvedKeys.size)==resolvedKeys
             val updated=base.toMutableList()
             if(zh) {
@@ -2155,8 +2201,18 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
                 }
             }
             if(mixed.isNotEmpty())updated.addAll(0,mixed)
-            if(zh && growing && updated.firstOrNull()?.verifiedSentenceRepair != true) {
-                val previous=cands.firstOrNull { !it.py.isNullOrBlank() && it.w.any {ch->ch in '一'..'鿿'} }
+            // Finishing a syllable can reduce the Han count (jin ti an -> jin tian).
+            // Keep the decoder's exact full reading ahead of shorter key prefixes.
+            val completedReading=zh && growing && keys.size==raw.length && updated.firstOrNull()?.let { head ->
+                (raw.length in 3..6 && PinyinEngine.exactSingle(raw,head)) ||
+                    (head.n==raw.length && !head.abbr && !head.correction && !head.fuzzy &&
+                        head.w.length>=2 && head.w.all {it in '一'..'鿿'} && raw.all {it in 'a'..'z'} &&
+                        head.py?.replace(" ","")?.replace("'","")==raw)
+            }==true
+            if(zh && growing && !completedReading && !(keepSwap && updated.firstOrNull()===base.firstOrNull()) &&
+                updated.firstOrNull()?.verifiedSentenceRepair != true) {
+                val previous=cands.firstOrNull { it!==earlySwapPreview &&
+                    !it.py.isNullOrBlank() && it.w.any {ch->ch in '一'..'鿿'} }
                 val previousChars=previous?.w?.codePointCount(0,previous.w.length) ?: 0
                 if(previous!=null && previousChars>=2 && previous.n<keys.count {it!="'"}) {
                     // Only replace a matched phrase when the new candidate
@@ -2169,6 +2225,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
                     updated.add(0,best)
                 }
             }
+            earlySwapPreview=preview
             val next=if(zh) EnglishInput.recognize(applicationContext,raw,updated) else updated
             val combined=if(panel==Panel.CANDS && originalOrder.isNotEmpty()) {
                 // Extend the original row in place within each matched-length tier,
@@ -2189,7 +2246,9 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
                     addAll(extraTail)
                 }
             } else next
-            applyCandidatePinyin(combined)
+            val presented=if(zh && raw.length in 2..3 && keys.size==raw.length &&
+                V3Prefs.enabled(this,V3Prefs.SYMBOLS)) PinyinExpressions.withNumberSymbols(raw,combined) else combined
+            applyCandidatePinyin(presented)
             resolvedKeys=keys
             if (!passwordField && sink == Sink.NONE && android.util.Log.isLoggable("KongyePinyin", android.util.Log.DEBUG)) {
                 android.util.Log.d("KongyePinyin", "resolved=" + keys.joinToString("") +
@@ -2213,6 +2272,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         }
         // One scheduled callback per nonempty slot. A refinement that arrives
         // before the frame replaces the first batch, never the reverse.
+        timing?.invoke(revision,if(complete)"finalPost" else "firstPost")
         if(candidateFrame.getAndSet(frame)==null) candidateClock.postFrameCallback(drawCandidates)
     }
     private fun canExpandLookup(keys: List<String>) =
@@ -2240,19 +2300,26 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             if(sink==Sink.NONE)renderTab() else composeOut(pending+Lexicon.streamingDisplay(keys))
         }
         candidateTask?.cancel(false)
+        val timing=testQueryObserver?.takeIf {
+            android.os.Build.HARDWARE=="ranchu" && currentInputEditorInfo?.let { info ->
+                info.packageName==packageName+".test" && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING!=0
+            }==true
+        }
+        timing?.invoke(revision,"submit")
         candidateTask=candidateWorker.submit {
+            timing?.invoke(revision,"worker")
             val result=try {
                 if(!chinese) EnglishInput.candidates(applicationContext,keys.joinToString(""))
                 else if(fullLookup) PinyinEngine.expandedCandidates(keys) {revision==candidateRevision}
                 else PinyinEngine.candidatesLive(keys,abbr,{revision==candidateRevision}) {primary ->
-                    showCandidateResult(revision,keys,primary,false)
+                    showCandidateResult(revision,keys,primary,false,timing=timing)
                 }
             } catch (_: java.util.concurrent.CancellationException) { return@submit }
             catch (error: Exception) {
                 android.util.Log.e("KongyeIME","Candidate query failed",error)
                 listOf(Cand(keys.joinToString("") {it.take(1)},keys.count {it!="'"},null,0f))
             }
-            showCandidateResult(revision,keys,result,true,fullLookup,originalOrder)
+            showCandidateResult(revision,keys,result,true,fullLookup,originalOrder,timing)
         }
     }
 
@@ -2271,19 +2338,55 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
 
     private fun letterCount() = seq.count { it != "'" }
 
-    private fun pick(c: Cand, resolvedLength:Boolean=false, explicitChoice:Boolean=false) {
+    private fun canSelectDrawnChoice() = zh && sink==Sink.NONE && !passwordField &&
+        panel==Panel.NONE && layer==Layer.LETTERS && !glideSpelling && liveGlideRaw==null &&
+        seq.isNotEmpty() && resolvedKeys==seq && candidatePinyin.selected.isEmpty() &&
+        pendingPick==null && pendingSymbol==null && !deferFollowingActions && ic()!=null
+
+    private fun pick(c: Cand, resolvedLength:Boolean=false, explicitChoice:Boolean=false, tapped:Boolean=false,
+                     drawnIndex:Int?=null) {
         val before=if(!candidatesPending && resolvedKeys==seq.toList()) CandidateSnapshot(
             seq.toList(),unfilteredPinyinCandidates ?: cands,tabPresentationRaw,tabPresentation,flag(Prefs.ABBR),Lexicon.fuzzyRules.toSet(),panel==Panel.CANDS,candidatePinyin.selected
         ) else null
         val fcitx=c.nativeChoice?.schema?.startsWith("fcitx/")==true
         val fullSpelling=fcitx && !c.correction && c.n==letterCount() &&
             c.py.orEmpty().replace(" ","")==seq.filter {it!="'"}.joinToString("")
-        val consumed=if(fcitx && !resolvedLength && !fullSpelling) runCatching {FcitxEngine.consume(c,false)}.getOrElse {
-            android.util.Log.e("KongyeFcitx","Selection failed",it);return
+        val confirmedSwap=fcitx && candidatesPending && resolvedKeys==seq && seq.size==c.n &&
+            wholeSwap(seq.joinToString(""),c)
+        val needsNative=fcitx && !resolvedLength && !fullSpelling && !confirmedSwap
+        // The live refinement and consume share one native executor. Retire
+        // the now obsolete search before waiting for the authoritative length.
+        // Never interrupt the native thread or guess a prefix boundary from c.n.
+        val revision=candidateRevision
+        val retire=needsNative && tapped && candidatesPending && resolvedKeys==seq &&
+            pendingPick==null && pendingSymbol==null && panel!=Panel.CANDS
+        if(retire) {
+            candidateRevision++
+            candidateTask?.cancel(false)
+        }
+        val consumed=if(needsNative) runCatching {
+            val observer=testQueryObserver?.takeIf {
+                android.os.Build.HARDWARE=="ranchu" && currentInputEditorInfo?.let { info ->
+                    info.packageName==packageName+".test" && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING!=0
+                }==true
+            }
+            val restoreFirst=retire && (drawnIndex ?: 0)==0 && cands.firstOrNull()===c
+            if(observer==null)FcitxEngine.consume(c,false,restoreFirst) else {
+                observer(revision,"consumeSubmit")
+                FcitxEngine.consume(c,false,restoreFirst){stage->observer(revision,stage)}
+            }
+        }.getOrElse {
+            android.util.Log.e("KongyeFcitx","Selection failed",it)
+            0
         } else c.n
-        if (consumed <= 0 || consumed > letterCount()) return
+        if (consumed <= 0 || consumed > letterCount() || (drawnIndex!=null && consumed!=c.n)) {
+            // No keys were removed. Replace the retired query so a later
+            // space or punctuation can still confirm this composition.
+            if(retire)refreshComposing()
+            return
+        }
         val taken = consume(consumed)
-        if(statsAllowed())TypingStats.of(this).choiceFromReading(statsMode(),taken.count {it!="'"},statsChars(c.w),cands.indexOf(c)<=0,
+        if(statsAllowed())TypingStats.of(this).choiceFromReading(statsMode(),taken.count {it!="'"},statsChars(c.w),(drawnIndex ?: cands.indexOf(c))<=0,
             taken.joinToString(""),if(!zh && !c.w.lowercase().startsWith(taken.joinToString("").lowercase()))c.w else c.py)
         pyCaret = -1
         val syl = c.e?.syl?.toList() ?: c.py?.split(' ', '\'')?.filter(String::isNotBlank)?.takeIf {it.isNotEmpty()}
@@ -2296,6 +2399,11 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     private fun finishPicks() {
+        if(candidatesPending) {
+            candidateRevision++
+            candidateTask?.cancel(false)
+            candidatesPending=false
+        }
         candidatePinyin.reset();unfilteredPinyinCandidates=null
         val text = pendingText()
         lastHomophone=if(zh)text.takeLast(1) else ""
@@ -2907,7 +3015,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
             renderBar()
             return
         }
-        cands.getOrNull(index)?.let { pick(it,explicitChoice=index>0) }
+        cands.getOrNull(index)?.let { pick(it,explicitChoice=index>0,tapped=true) }
     }
 
     override fun onAssoc(index: Int) {

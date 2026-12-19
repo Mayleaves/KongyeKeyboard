@@ -8,6 +8,7 @@ import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /** Dedicated synthetic editor. Capture the same UI turn as each switch, before
  * a transient cover or offset could disappear. Timings end at tree draw start. */
@@ -17,8 +18,13 @@ object KeyboardResponseProbe {
         var spelling=0L
         var primary=0L
         var complete=0L
+        var firstWord=""
+        var head=emptyList<Cand>()
+        var finalWord=""
+        var targetDraw=0L
+        var revision=-1
     }
-    fun run(i:Instrumentation,ime:KongyeIME,kb:KeyboardView,bar:CandidateBar,rows:JSONArray,data:JSONObject) {
+    fun run(i:Instrumentation,ime:KongyeIME,kb:KeyboardView,bar:CandidateBar,rows:JSONArray,data:JSONObject,repair:Boolean,tapRefresh:Boolean,prefix:Boolean) {
         fun ui(f:()->Unit) {
             var failure:Throwable?=null
             i.runOnMainSync {
@@ -52,6 +58,19 @@ object KeyboardResponseProbe {
         }
         fun current()=(raw.get(ime) as List<*>).joinToString("")
         val strokes=mutableListOf<Stroke>()
+        val slips=if(prefix)mapOf(
+            "jintian" to "今天","mingtian" to "明天","zuotian" to "昨天","meitian" to "每天",
+            "baitian" to "白天","chuntian" to "春天","liaotian" to "聊天","tiantian" to "天天",
+            "shijian" to "时间","zaijian" to "再见","shouji" to "手机","xiexie" to "谢谢")
+        else if(tapRefresh)mapOf(
+            "jignshen" to "精神","weihsi" to "卫视","shoyui" to "手艺","yiubuyiudnakane" to "有不有点卡呢",
+            "tingbuchuali" to "听不出来","dabuchuali" to "打不出来","laos" to "老师","laoshi" to "老师",
+            "xiexie" to "谢谢","jintian" to "今天","zenmeban" to "怎么办","wenti" to "问题",
+            "xieixe" to "谢谢","jitnian" to "今天","zenmeabn" to "怎么办","wetni" to "问题",
+            "mingtianjian" to "明天见","mingtianjain" to "明天见")
+        else mapOf("tingbuchuali" to "听不出来","dabuchuali" to "打不出来","yiubuyiudnakane" to "有不有点卡呢",
+            "weihsi" to "卫视","jignshen" to "精神","nihao" to "你好","laos" to "老师","shoyui" to "手艺")
+        val timeline=ConcurrentHashMap<Int,ConcurrentHashMap<String,Long>>()
         var active:Stroke?=null
         lateinit var tab:PinyinTab
         val listener=ViewTreeObserver.OnDrawListener {
@@ -63,21 +82,41 @@ object KeyboardResponseProbe {
             if(!bar.isShown || resolved.get(ime)!=raw.get(ime))return@OnDrawListener
             val first=(words.get(ime) as List<*>).firstOrNull() as? Cand ?: return@OnDrawListener
             if(((shown.get(bar) as List<*>).firstOrNull() as? CandItem)?.w!=first.w)return@OnDrawListener
-            if(s.primary==0L)s.primary=now
-            if(!busy.getBoolean(ime))s.complete=now
+            if(s.primary==0L){s.primary=now;s.firstWord=first.w;if(repair && s.input in slips)s.head=(words.get(ime) as List<*>).take(3).filterIsInstance<Cand>()}
+            val target=slips[s.input]
+            if(target!=null && s.targetDraw==0L && (shown.get(bar) as List<*>).take(3).any{(it as CandItem).w==target})s.targetDraw=now
+            if(!busy.getBoolean(ime)){s.complete=now;s.finalWord=first.w}
         }
         ui {
             check(android.animation.ValueAnimator.areAnimatorsEnabled() && kb.zh)
             tab=tree(col.rootView).filterIsInstance<PinyinTab>().single()
             kb.viewTreeObserver.addOnDrawListener(listener)
+            ime.testQueryObserver={revision,stage->
+                val now=System.nanoTime()
+                // Only submit runs synchronously inside the key dispatch.
+                if(stage=="submit")active?.let {
+                    if(it.dispatch==0L) {
+                        it.revision=revision
+                        timeline[revision]=ConcurrentHashMap()
+                    }
+                }
+                timeline[revision]?.put(stage,now)
+            }
         }
         val texts=listOf("nihaojintian","tingbuchulai","jintiandehuiyiyijingjieshule","woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi")
+        // Sample only the dedicated emulator's synthetic quick-tap handler.
+        // Keep a category, never the stack or any editor contents.
+        val sampler=if(tapRefresh && !prefix && android.os.Build.HARDWARE=="ranchu")
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor() else null
         try {
-            repeat(2) {
-                for(text in texts) {
+            repeat(if(prefix)6 else if(tapRefresh)8 else 2) { pass->
+                val tapSecond=tapRefresh && !prefix && pass>=4
+                val gap=if(prefix)listOf(0L,35L,70L,0L,35L,70L)[pass] else if(tapRefresh && pass%4 in 1..2)70L else 35L
+                val hold=pass%2==0
+                val corpus=if(tapSecond)listOf("tingbuchuali") else if(repair)slips.keys.toList() else texts
+                for(text in if(tapRefresh && pass>=2)corpus.reversed() else corpus) {
                     ui { active=null;ime.onKey(Key(Kind.RESET)) }
-                    for(index in text.indices) {
-                        ui {
+                    fun typeAt(index:Int) {
                             val k=board().first {it.kind==Kind.LETTER && it.letters==text[index].toString()}
                             val s=Stroke(text.take(index+1),System.nanoTime())
                             active=s
@@ -85,13 +124,133 @@ object KeyboardResponseProbe {
                             s.dispatch=System.nanoTime()-s.start
                             check(current()==s.input)
                             strokes.add(s)
+                    }
+                    if(gap==0L)ui { for(index in text.indices)typeAt(index) }
+                    else for(index in text.indices) {
+                        ui { typeAt(index) }
+                        if(!repair)SystemClock.sleep(45)else if(index!=text.lastIndex)SystemClock.sleep(gap)
+                    }
+                    if(tapRefresh) {
+                        val row=JSONObject().put("input",text).put("gap",gap).put("hold",hold).put("slot",if(tapSecond)2 else 1)
+                        rows.put(row)
+                        fun page()=(words.get(ime) as List<*>).filterIsInstance<Cand>()
+                        fun waitUi(condition:()->Boolean) {
+                            val until=SystemClock.uptimeMillis()+10000
+                            var done=false
+                            while(!done && SystemClock.uptimeMillis()<until) {
+                                ui {done=condition()}
+                                if(!done)SystemClock.sleep(3)
+                            }
+                            check(done){"Timeout during synthetic press: $text"}
                         }
-                        SystemClock.sleep(45)
+                        fun editor()=checkNotNull(ime.currentInputConnection?.getTextBeforeCursor(60,0)).toString()
+                        val pending=KongyeIME::class.java.getDeclaredMethod("pendingText").apply {isAccessible=true}
+                        val stroke=active!!
+                        var down=0L
+                        var touchX=22f*ime.resources.displayMetrics.density
+                        fun event(action:Int) {
+                            val time=SystemClock.uptimeMillis()
+                            if(action==0)down=time
+                            val e=MotionEvent.obtain(down,time,action,touchX,bar.height*.5f,0)
+                            try {check(bar.onTouchEvent(e))}finally{e.recycle()}
+                        }
+                        lateinit var selected:Cand
+                        waitUi {
+                            if(stroke.primary==0L || current()!=text || resolved.get(ime)!=raw.get(ime) ||
+                                tapSecond && stroke.targetDraw==0L && stroke.complete==0L) false
+                            else {
+                                selected=page()[if(tapSecond)1 else 0]
+                                if(tapSecond) {
+                                    fun metric(name:String)=CandidateBar::class.java.getDeclaredField(name)
+                                        .apply{isAccessible=true}.get(bar) as FloatArray
+                                    touchX=metric("starts")[1]+metric("widths")[1]*.5f
+                                    check(touchX>0 && touchX<bar.width-44*ime.resources.displayMetrics.density*bar.uiScale)
+                                    row.put("targetOnPrimary",stroke.targetDraw==stroke.primary &&
+                                        stroke.head.getOrNull(1)?.w==slips[text] && stroke.head[1].n==text.length)
+                                }
+                                row.put("pressed",selected.w).put("consume",selected.n)
+                                    .put("pending",busy.getBoolean(ime)).put("downMs",(System.nanoTime()-stroke.start)/1e6)
+                                event(0)
+                                true
+                            }
+                        }
+                        if(hold)waitUi {stroke.complete!=0L}
+                        ui {
+                            check(current()==text)
+                            val list=page()
+                            val rank=list.indexOfFirst { it.w==selected.w && it.n==selected.n }+1
+                            row.put("releaseConsume",list.firstOrNull {it.w==selected.w}?.n ?: 0)
+                            row.put("atRelease",list.first().w).put("rank",rank).put("upPending",busy.getBoolean(ime))
+                                .put("target",slips[text]).put("targetRank",list.indexOfFirst{it.w==slips[text] && it.n==text.length}+1)
+                            if(hold && !prefix) {
+                                // Inspect the completed page only, outside the measured press.
+                                val first=list.first()
+                                row.put("swapPages",JSONArray(SpellingAssist.transpositions(text).map { spelling ->
+                                    listOf(spelling,Lexicon.spellingFrequency(spelling),FcitxEngine.lastRepairSpellings.indexOf(spelling))
+                                })).put("finalReading",first.py).put("finalSource",first.nativeChoice?.raw)
+                                    .put("fixedScore",Lexicon.spellingWordFrequency(first.py.orEmpty().replace(" ",""),first.w))
+                                    .put("finalHead",JSONArray(list.take(5).map {listOf(it.w,it.n,it.py)}))
+                            }
+                            val main=Thread.currentThread()
+                            val category=java.util.concurrent.atomic.AtomicReference("notSampled")
+                            val sample=if(hold)null else sampler?.schedule({
+                                val frames=main.stackTrace
+                                val waiting=frames.any {it.className=="java.util.concurrent.FutureTask" && it.methodName=="get"}
+                                val consuming=frames.any {it.className==FcitxEngine::class.java.name && it.methodName=="consume"}
+                                category.set(if(waiting && consuming)"nativeConsumeWait" else if(waiting)"futureWait" else "other")
+                            },50,java.util.concurrent.TimeUnit.MILLISECONDS)
+                            val start=System.nanoTime()
+                            try {event(1)} finally {
+                                val elapsed=System.nanoTime()-start
+                                sample?.cancel(false)
+                                row.put("upCostMs",elapsed/1e6).put("upSample50ms",category.get())
+                            }
+                            row.put("remaining",current())
+                            active=null
+                        }
+                        i.waitForIdleSync()
+                        // A partial choice is not yet committed to the editor.
+                        // Verify feedback in a draw of the actual composition tab.
+                        val partial=selected.n<text.length
+                        var feedbackOk=!partial
+                        if(partial && row.optString("remaining")==text.drop(selected.n)) {
+                            val frame=java.util.concurrent.CountDownLatch(1)
+                            val onDraw=ViewTreeObserver.OnDrawListener {
+                                val label=spelling.get(tab) as String
+                                if(tab.isShown && label.startsWith(selected.w) && label.length>selected.w.length)
+                                    frame.countDown()
+                            }
+                            ui {tab.viewTreeObserver.addOnDrawListener(onDraw);tab.invalidate()}
+                            try {feedbackOk=frame.await(2,java.util.concurrent.TimeUnit.SECONDS)}
+                            finally {ui {tab.viewTreeObserver.removeOnDrawListener(onDraw)}}
+                        }
+                        ui {
+                            val remaining=current()
+                            val picked=pending.invoke(ime) as String
+                            val actual=editor()
+                            val ok=if(partial)remaining==text.drop(selected.n) && picked==selected.w && actual.isEmpty()
+                                else remaining.isEmpty() && picked.isEmpty() && actual==selected.w
+                            val undoOk=if(partial && ok) {
+                                ime.onKey(Key(Kind.DEL))
+                                current()==text && (pending.invoke(ime) as String).isEmpty() && editor().isEmpty()
+                            } else !partial
+                            val requireTarget=tapSecond || prefix || text in setOf("wetni","zenmeabn","wenti","zenmeban","xieixe","xiexie")
+                            val targetOk=!requireTarget || (actual==slips[text] && remaining.isEmpty() &&
+                                selected.w==slips[text] && row.getInt("targetRank")==row.getInt("slot") &&
+                                (!tapSecond || row.getBoolean("targetOnPrimary") && row.getBoolean("pending")))
+                            row.put("picked",picked).put("committed",actual).put("after",remaining)
+                                .put("selectionOk",ok).put("targetOk",targetOk).put("undoOk",undoOk)
+                                .put("feedbackOk",feedbackOk).put("passed",ok && targetOk && undoOk && feedbackOk)
+                            ime.onKey(Key(Kind.RESET))
+                            if(actual.isNotEmpty())check(ime.currentInputConnection.deleteSurroundingText(actual.length,0))
+                        }
+                        waitUi {current().isEmpty() && editor().isEmpty()}
+                        continue
                     }
                     val end=SystemClock.elapsedRealtime()+10000
                     var ready=false
                     while(!ready && SystemClock.elapsedRealtime()<end) {
-                        ui {ready=active!!.complete!=0L && active!!.spelling!=0L}
+                        ui {ready=active!!.complete!=0L && (repair || active!!.spelling!=0L)}
                         if(!ready)SystemClock.sleep(8)
                     }
                     check(ready){"Matching spelling/candidate draw timed out"}
@@ -100,7 +259,33 @@ object KeyboardResponseProbe {
                 }
             }
         } finally {
-            i.runOnMainSync { kb.viewTreeObserver.removeOnDrawListener(listener) }
+            sampler?.shutdownNow()
+            i.runOnMainSync {
+                ime.testQueryObserver=null
+                kb.viewTreeObserver.removeOnDrawListener(listener)
+            }
+        }
+        val pipeline=JSONArray()
+        for(s in strokes) {
+            val row=JSONObject().put("length",s.input.length).put("dispatch",s.dispatch)
+                .put("spelling",s.spelling).put("primary",s.primary).put("complete",s.complete)
+                .put("input",s.input).put("firstWord",s.firstWord).put("finalWord",s.finalWord)
+                .put("targetDraw",s.targetDraw)
+            if(s.head.isNotEmpty())row.put("head",JSONArray(s.head.map{listOf(it.w,it.n,it.py,it.correction,it.abbr,it.nativeChoice?.raw)}))
+            checkNotNull(timeline[s.revision]){"Missing query submission"}.forEach { (stage,time) ->
+                row.put(stage,time-s.start)
+            }
+            pipeline.put(row)
+        }
+        data.put("pipelineNs",pipeline)
+        if(tapRefresh) {
+            data.put("strokeCount",strokes.size).put("gapsMs",JSONArray(if(prefix)listOf(0,35,70) else listOf(35,70)))
+            if(!prefix) {
+                ui {check(current().isEmpty())}
+                compareFirstRestore(data)
+            }
+            check(rows.length()==(if(prefix)72 else 76) && (0 until rows.length()).all{rows.getJSONObject(it).getBoolean("passed")})
+            return
         }
         fun metric(label:String,values:List<Long>) {
             val v=values.filter { it>0 }.sorted()
@@ -112,7 +297,7 @@ object KeyboardResponseProbe {
         metric("spellingDraw",strokes.map{it.spelling})
         metric("candidateDraw",strokes.map{it.primary})
         metric("finalDraw",strokes.map{it.complete})
-        data.put("delayAfterKeyMs",45).put("strokeCount",strokes.size)
+        data.put("delayAfterKeyMs",if(repair)35 else 45).put("strokeCount",strokes.size)
         var animated=0
         ui {
             ime.onKey(Key(Kind.RESET))
@@ -215,5 +400,75 @@ object KeyboardResponseProbe {
             check(reused>0)
         }
         check(animated==0){"Keyboard switches still animate: "+animated}
+    }
+
+    /** Replay the same synthetic native state before each selection. Alternate
+     * old/new order to distinguish restore work from live scheduling jitter. */
+    internal fun compareFirstRestore(data:JSONObject,host:Instrumentation?=null,authorized:Boolean=false,checkpoint:String="") {
+        val emulator=android.os.Build.HARDWARE=="ranchu"
+        check(emulator || host!=null && authorized && checkpoint.matches(Regex("[a-f0-9]{32}")) &&
+            java.io.File(host.targetContext.filesDir,"qa-phone-checkpoint-$checkpoint.bin").isFile)
+        val rows=JSONArray()
+        data.put("restorePairs",rows)
+        fun stage(raw:String):List<Cand> {
+            var page=emptyList<Cand>()
+            try {
+                FcitxEngine.candidatesLive(raw.map(Char::toString),{true}) {
+                    page=it
+                    throw java.util.concurrent.CancellationException()
+                }
+            }catch(_:java.util.concurrent.CancellationException) {check(page.isNotEmpty())}
+            return page
+        }
+        try {
+            val fixtures=listOf("tingbuchuali" to "tingbuchulai","dabuchuali" to "dabuchulai")+
+                listOf("jitnia","jitnian").flatMap { raw -> listOf("jintian","ji","").map {raw to it} }
+            for((raw,variant) in fixtures) {
+                FcitxEngine.clear()
+                val page=stage(raw)
+                val first=page.first()
+                check(first.nativeChoice?.raw==raw && first.n==raw.length)
+                repeat(6) {round->
+                    for(on in listOf(round%2==1,round%2==0)) {
+                        FcitxEngine.clear()
+                        if(variant.isNotEmpty())stage(variant)
+                        val steps=linkedMapOf<String,Long>()
+                        val counters=FcitxEngine.batchCounters()
+                        val n=FcitxEngine.consume(first,false,on){steps[it]=System.nanoTime()}
+                        val hits=FcitxEngine.batchCounters()[1]-counters[1]
+                        val start=steps.getValue("consumeStart")
+                        val mixed="consumeMixedRestore" in steps
+                        rows.put(JSONObject().put("input",raw).put("round",round).put("enabled",on)
+                            .put("mixed",mixed).put("word",if(emulator)first.w else null).put("from",variant)
+                            .put("consumed",n).put("batchHits",hits).put("replayed","consumeBatchRestore" in steps)
+                            .put("retried","consumeRetry" in steps)
+                            .put("prepareMs",(steps.getValue("consumePrepared")-start)/1e6)
+                            .put("nativeMs",(steps.getValue("consumeEnd")-start)/1e6))
+                        check(n==raw.length && "consumeInputDiffers" in steps && "consumeRetry" !in steps)
+                        if(raw.startsWith("jit") && FcitxEngine.nativeBatchEnabled)check(mixed==on && (!on || hits==1L))
+                    }
+                }
+                if(variant=="jintian") {
+                    // A native prefix within this page must still use its own
+                    // actual boundary. Compare with the ordinary selection.
+                    val partial=page.first { it.nativeChoice?.raw==raw && it.n<raw.length }
+                    fun select(c:Cand,on:Boolean):Pair<Int,List<String>> {
+                        FcitxEngine.clear()
+                        stage(variant)
+                        val events=mutableListOf<String>()
+                        return FcitxEngine.consume(c,false,on){events.add(it)} to events
+                    }
+                    val baseline=select(partial,false).first
+                    val (n,events)=select(partial,true)
+                    check(n==baseline && n in 1 until raw.length && "consumeBatchRestore" !in events)
+                    // Simulate an overestimated boundary on the same spelling.
+                    val stale=Cand(partial.w,raw.length,null,0f,py=first.py,nativeChoice=first.nativeChoice)
+                    val (actual,trace)=select(stale,true)
+                    data.put(raw+"Guard",JSONObject().put("nativeLength",baseline).put("partial",n)
+                        .put("stale",actual).put("retry","consumeRetry" in trace))
+                    check(actual==baseline && (!FcitxEngine.nativeBatchEnabled || "consumeRetry" in trace))
+                }
+            }
+        } finally {FcitxEngine.clear()}
     }
 }

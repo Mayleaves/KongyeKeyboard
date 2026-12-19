@@ -13,6 +13,7 @@
 # The separately built release-device test loads the real engine and reads candidates.
 -keep class com.kongye.keyboard.Lexicon { *; }
 -keep class com.kongye.keyboard.Cand { *; }
+-keep class com.kongye.keyboard.PhraseAbbreviations { public *; }
 -keep class com.sun.jna.** { *; }
 -dontwarn java.awt.**
 -keep class com.kongye.keyboard.RimeBridge** { *; }
@@ -114,6 +115,7 @@
 # Release-device regression exercises the new settings through the production IME.
 -keep class com.kongye.keyboard.V3Prefs { *; }
 -keep class com.kongye.keyboard.EnglishInput { *; }
+-keep class com.kongye.keyboard.PinyinExpressions { *; }
 -keep class com.kongye.keyboard.VoiceText { *; }
 -keep class com.kongye.keyboard.VoiceMedia { *; }
 -keep class com.kongye.keyboard.VoiceBoard { *; }

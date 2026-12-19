@@ -175,7 +175,8 @@ class KeyboardView(context: Context) : View(context) {
     private val padBottom get() = 6 * d
     private fun rowH() = skin.keyH * d
 
-    fun setup(skin: Skin, rows: List<Row>, side: List<String>? = null) {
+    fun setup(skin: Skin, source: List<Row>, side: List<String>? = null) {
+        val rows=if(splitLayout && side==null)Layouts.splitRows(source) else source
         val relayout = rows.size != this.rows.size || skin.keyH != this.skin.keyH || skin.rowGap != this.skin.rowGap
         val compatible=!relayout && side==this.side && rows.indices.all {i->
             rows[i].keys.size==this.rows[i].keys.size && rows[i].keys.indices.all {j->
@@ -186,9 +187,10 @@ class KeyboardView(context: Context) : View(context) {
         if(compatible && presses.isNotEmpty()) {
             // Candidate refresh after the first finger lifts must not cancel the other finger.
             this.skin=skin
-            this.rows=rows.map {row->Row(row.keys.map {k->presses.values.firstOrNull {
-                it.key.kind==k.kind && it.key.out==k.out && it.key.letters==k.letters
-            }?.key ?: k},row.indent)}
+            this.rows=rows.mapIndexed {i,row->Row(row.keys.mapIndexed {j,k->
+                val previous=this.rows[i].keys[j]
+                if(presses.values.any {it.key===previous})previous else k
+            },row.indent)}
             layoutKeys();invalidate();return
         }
         this.skin = skin
@@ -200,7 +202,10 @@ class KeyboardView(context: Context) : View(context) {
         val keep = presses.values.firstOrNull {
             cursorMode && it.key.kind==Kind.SPACE || it.key.kind==Kind.DEL && it.swipe==0
         }
-        val replacement=keep?.let {old -> rows.flatMap {it.keys}.firstOrNull {it.kind==old.key.kind}}
+        val replacement=keep?.let {old ->
+            val matches=rows.flatMap {it.keys}.filter {it.kind==old.key.kind}
+            if(old.x0>width/2f)matches.lastOrNull() else matches.firstOrNull()
+        }
         val activeRepeat=if(keep?.key?.kind==Kind.DEL && replacement!=null) repeatTask else null
         cancelAll(activeRepeat)
         if(keep!=null && replacement!=null) {
@@ -225,6 +230,39 @@ class KeyboardView(context: Context) : View(context) {
         layoutKeys()
     }
 
+    private val seam:Float get()=if(splitLayout && side==null)
+        (splitGap*resources.displayMetrics.density).coerceIn(0f,width*.35f) else 0f
+    private fun inSeam(x:Float)=seam>0 && abs(x-width*.5f)<seam*.5f
+
+    /** Fit both halves independently. The top row hugs the outside and
+     * the home row hugs the inside, offset by half a letter key. */
+    private fun layoutHalves(row:Row,ri:Int,y:Float,rh:Float,pad:Float,gap:Float) {
+        val half=(width-seam)/2
+        val inset=max(pad,2*d).coerceAtMost(half*.08f)
+        val span=half-2*inset
+        val spacing=min(gap,span*.045f)
+        val mid=row.keys.size/2
+        val full=rows.first().keys.size==10
+        for(right in listOf(false,true)) {
+            val keys=if(right)row.keys.subList(mid,row.keys.size) else row.keys.subList(0,mid)
+            val weight=keys.sumOf {it.w.toDouble()}.toFloat()
+            val unit=if(full)(span-4*spacing)/5.5f else (span-(keys.size-1)*spacing)/weight
+            val spare=span-unit*weight-spacing*(keys.size-1)
+            val offset=when {
+                ri==rows.lastIndex->0f
+                (ri==0)==right->spare
+                else->0f
+            }
+            var x=(if(right)width-half else 0f)+inset+offset
+            for(k in keys) {
+                val w=unit*k.w+if(k.kind==Kind.SPACE)spare else 0f
+                val shrink=w*(1-splitSize.coerceIn(.7f,1f))/2
+                k.rect.set(x+shrink,y,x+w-shrink,y+rh)
+                x+=w+spacing
+            }
+        }
+    }
+
     private fun layoutKeys() {
         val wv = width.toFloat()
         if (wv <= 0f || rows.isEmpty()) return
@@ -241,7 +279,9 @@ class KeyboardView(context: Context) : View(context) {
         for ((ri, row) in rows.withIndex()) {
             val n = row.keys.size
             val withSide = sideList != null && ri < rows.size - 1
-            if (row.indent) {
+            if(seam>0f && n>=4) {
+                layoutHalves(row,ri,y,rh,pad,gap)
+            } else if (row.indent) {
                 val total = row.keys.sumOf { (it.w * ref).toDouble() }.toFloat() + (n - 1) * gap
                 var x = (wv - total) / 2f
                 for (k in row.keys) { val kw = k.w * ref; k.rect.set(x, y, x + kw, y + rh); x += kw + gap }
@@ -254,19 +294,7 @@ class KeyboardView(context: Context) : View(context) {
                 var x = pad
                 for (k in row.keys) { val kw = k.w * unit; k.rect.set(x, y, x + kw, y + rh); x += kw + gap }
             }
-            if (splitLayout && sideList == null && n >= 4) {
-                val splitGap = (this.splitGap*resources.displayMetrics.density).coerceAtMost(wv*.35f)
-                val usable = wv - 2 * pad
-                val factor = (usable - splitGap) / usable
-                val midpoint = n / 2
-                row.keys.forEachIndexed { index, key ->
-                    val left = pad + (key.rect.left - pad) * factor + if (index >= midpoint) splitGap else 0f
-                    val right = pad + (key.rect.right - pad) * factor + if (index >= midpoint) splitGap else 0f
-                    val inset=(right-left)*(1-splitSize.coerceIn(.7f,1f))/2
-                    key.rect.set(left+inset, y, right-inset, y+rh)
-                }
-            }
-            if (ri == rows.lastIndex && row.keys.lastOrNull()?.kind == Kind.ENTER) {
+            if (seam==0f && ri == rows.lastIndex && row.keys.lastOrNull()?.kind == Kind.ENTER) {
                 val delete=rows.dropLast(1).flatMap { it.keys }.lastOrNull { it.kind==Kind.DEL }
                 val spaceIndex=row.keys.indexOfFirst { it.kind==Kind.SPACE }
                 if(delete!=null && spaceIndex>=0) {
@@ -286,7 +314,8 @@ class KeyboardView(context: Context) : View(context) {
                 val r = if (i == n - 1) wv else k.rect.right + gap / 2
                 val t = if (ri == 0) 0f else y - rg / 2
                 val b = if (ri == rows.size - 1) Float.MAX_VALUE else y + rh + rg / 2
-                k.hit.set(l, t, r, b)
+                k.hit.set(if(seam>0 && i>=n/2)max(l,(wv+seam)/2) else l,t,
+                    if(seam>0 && i<n/2)min(r,(wv-seam)/2) else r,b)
             }
             y += rh + rg
         }
@@ -295,12 +324,25 @@ class KeyboardView(context: Context) : View(context) {
         }
     }
 
-    /** Blank settings thumbnails share the exact live key rectangles. */
+    /** The form picker and fill comparison use the same split edges as the IME. */
     fun drawSilhouette(c:Canvas,box:RectF,background:Int,normal:Int,modifier:Int) {
         val paint=Paint(Paint.ANTI_ALIAS_FLAG)
         val save=c.save();c.translate(box.left,box.top);c.scale(box.width()/width,box.height()/height)
-        if(background!=0){paint.color=background;c.drawRoundRect(RectF(0f,0f,width.toFloat(),height.toFloat()),8*d,8*d,paint)}
+        if(background!=0) {
+            paint.color=background
+            if(!fillGaps && seam>0) {
+                c.drawRoundRect(0f,0f,(width-seam)/2,height.toFloat(),8*d,8*d,paint)
+                c.drawRoundRect((width+seam)/2,0f,width.toFloat(),height.toFloat(),8*d,8*d,paint)
+            } else c.drawRoundRect(RectF(0f,0f,width.toFloat(),height.toFloat()),8*d,8*d,paint)
+        }
         for(row in rows)for(key in row.keys){paint.color=if(key.look==Look.MOD)modifier else normal;c.drawRoundRect(key.rect,6*d,6*d,paint)}
+        if(seam>0 && rows.firstOrNull()?.keys?.size==10) {
+            paint.color=0xff57677a.toInt();paint.textAlign=Paint.Align.CENTER
+            for(row in rows)for(k in row.keys)if(k.letters=="g" || k.letters=="v") {
+                paint.textSize=min(k.rect.height()*.74f,k.rect.width()*.88f)
+                c.drawText(k.letters,k.rect.centerX(),k.rect.centerY()-(paint.ascent()+paint.descent())/2,paint)
+            }
+        }
         if(side!=null){paint.color=modifier;c.drawRoundRect(sideRect,6*d,6*d,paint)}
         c.restoreToCount(save)
     }
@@ -325,11 +367,12 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun touchDecision(s:TouchResolver.Sample):TouchResolver.Decision {
+        if(inSeam(s.x))return TouchResolver.Decision(null,emptyList(),"split-gap")
         val letters=rows.flatMap {it.keys}.filter {it.kind==Kind.LETTER}
         if(touchContextEnabled && touchSyllables==null)touchSyllables=context.assets.open("pinyin-syllables.txt").bufferedReader().use {it.readLines().toSet()}
         val prefix=touchContext.takeLastWhile {it in 'a'..'z'}.takeLast(6)
         return TouchResolver.resolve(rows.flatMap {it.keys},width.toFloat(),height.toFloat(),resources.displayMetrics.density,s,
-            bias={k->if(k.kind==Kind.LETTER && k.letters.length==1 && letters.size==26)touchCalibration.bias(touchProfile,k.letters) else TouchCalibration.Bias(0f,0f,0f)},
+            bias={k->if(k.kind==Kind.LETTER && k.letters.length==1 && (letters.size==26 || letters.size==28))touchCalibration.bias(touchProfile,k.letters) else TouchCalibration.Bias(0f,0f,0f)},
             context={k->if(touchContextEnabled && zh && prefix.isNotEmpty() && touchSyllables.orEmpty().any {it.startsWith(prefix+k.letters)}) .02f else 0f},
             separator={it.kind==Kind.SEP || splitMode && it.kind==Kind.SHIFT})
     }
@@ -338,8 +381,8 @@ class KeyboardView(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         fill.color=skin.kbBg
-        if(!fillGaps && splitLayout) {
-            val center=width/2f;val halfGap=splitGap*resources.displayMetrics.density/2
+        if(!fillGaps && seam>0) {
+            val center=width/2f;val halfGap=seam/2
             c.drawRect(0f,0f,center-halfGap,height.toFloat(),fill)
             c.drawRect(center+halfGap,0f,width.toFloat(),height.toFloat(),fill)
         } else c.drawRect(0f,0f,width.toFloat(),height.toFloat(),fill)
@@ -468,6 +511,17 @@ class KeyboardView(context: Context) : View(context) {
         val cy = r.centerY()
         val prog = p?.prog ?: 0f
         val dir = p?.swipe ?: 0
+        val minLabel=when(k.kind) {
+            Kind.LANG,Kind.NUM,Kind.SYM->34f
+            Kind.LETTER->if(k.label.length==2)34f else 22f
+            else->24f
+        }*d
+        val shrinkLabel=splitLayout && r.width()<minLabel
+        if(shrinkLabel) {
+            c.save()
+            val factor=r.width()/minLabel
+            c.scale(factor,factor,cx,cy)
+        }
         when (k.kind) {
             Kind.ACTION -> drawText(c,k.label,cx,cy,14f,fg)
             Kind.LETTER -> {
@@ -529,6 +583,7 @@ class KeyboardView(context: Context) : View(context) {
             }
             Kind.LANG -> drawLang(c, cx, cy, fg)
         }
+        if(shrinkLabel)c.restore()
     }
 
     /** 半透明键帽只保留均匀细边，不添加渐变。 */
@@ -896,6 +951,20 @@ class KeyboardView(context: Context) : View(context) {
         else -> false
     }
 
+    private fun glideTrace(p:Press):GlideTrace? {
+        val letters=rows.flatMap {it.keys}.filter {it.kind==Kind.LETTER && it.letters.length==1}
+        val centers=letters.associate {it.letters[0] to GlidePoint(it.rect.centerX(),it.rect.centerY())}.toMutableMap()
+        if(centers.size!=26)return null
+        if(letters.size>26)for(ch in "gv") {
+            // Keep one decoder centre per letter, nearest to the actual stroke.
+            val nearest=letters.filter {it.letters[0]==ch}.minByOrNull {k->
+                p.trace.minOf {v->val dx=v.x-k.rect.centerX();val dy=v.y-k.rect.centerY();dx*dx+dy*dy}
+            } ?: continue
+            centers[ch]=GlidePoint(nearest.rect.centerX(),nearest.rect.centerY())
+        }
+        return GlideTrace(p.trace.toList(),centers,letters.first().rect.width())
+    }
+
     private fun move(p: Press, x: Float, y: Float) {
         if(p.cancelled)return
         if(glideEnabled && p.key.kind==Kind.LETTER && !p.long) {
@@ -911,8 +980,7 @@ class KeyboardView(context: Context) : View(context) {
                 parent?.requestDisallowInterceptTouchEvent(true)
             }
             if(p.gliding) {
-                val letters=rows.flatMap {it.keys}.filter {it.kind==Kind.LETTER && it.letters.length==1}
-                if(letters.size==26) listener?.onGlidePreview(GlideTrace(p.trace.toList(),letters.associate {it.letters[0] to GlidePoint(it.rect.centerX(),it.rect.centerY())},letters.first().rect.width()))
+                glideTrace(p)?.let { listener?.onGlidePreview(it) }
                 invalidate();return
             }
         }
@@ -1026,8 +1094,7 @@ class KeyboardView(context: Context) : View(context) {
             return
         }
         if(p.gliding) {
-            val letters=rows.flatMap {it.keys}.filter {it.kind==Kind.LETTER && it.letters.length==1}
-            if(letters.size==26) listener?.onGlide(GlideTrace(p.trace.toList(),letters.associate {it.letters[0] to GlidePoint(it.rect.centerX(),it.rect.centerY())},letters.first().rect.width()))
+            glideTrace(p)?.let { listener?.onGlide(it) }
             parent?.requestDisallowInterceptTouchEvent(false)
             return
         }

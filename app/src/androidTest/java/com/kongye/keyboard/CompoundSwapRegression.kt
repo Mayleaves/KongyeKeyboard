@@ -17,6 +17,8 @@ object CompoundSwapRegression {
         val personal=hash("user_lexicon.txt");val stats=hash("typing-stats.json")
         val enabled=FcitxEngine.guardedCompoundSwap;val flags=SpellingAssist.correctionFlags;val fuzzy=Lexicon.fuzzyRules;val learning=Lexicon.learningEnabled
         val rows=JSONArray();val tailReviews=JSONArray();var error=""
+        val sentences=PinyinEngine.completeSentenceAlternatives
+        val interactions=JSONArray()
         data class Probe(val raw:String,val target:String,val mask:Int=15,val required:Boolean=false)
         val probes=listOf(2,3,15).map{Probe("zhaobuchuali","找不出来",it,true)}+
             listOf(0,1,8).map{Probe("zhaobuchuali","找不出来",it)}+
@@ -36,6 +38,9 @@ object CompoundSwapRegression {
             EngineStartup.start(ctx);EngineStartup.awaitCandidates(listOf("mno"),false){true};PinyinEngine.initialize(ctx)
             check(PinyinEngine.ready&&FcitxEngine.ready);Lexicon.learningEnabled=false;Lexicon.fuzzyRules=emptySet()
             for(round in 0..1)for(p in probes) {
+                // Isolate the original swap invariant. Since 4.2.40 a verified
+                // repair also suppresses an optional inferred Rime sentence.
+                PinyinEngine.completeSentenceAlternatives=sentences && !p.required
                 val pair=(if(round==0)listOf(false,true)else listOf(true,false)).associateWith{query(p,it)}
                 val a=pair.getValue(false);val b=pair.getValue(true);val n=p.raw.count{it!='\''}
                 fun rank(m:Measured)=m.words.indexOfFirst{it.w==p.target&&it.n==n}+1
@@ -63,6 +68,24 @@ object CompoundSwapRegression {
                     c.py.orEmpty().replace(" ","")==c.nativeChoice?.raw&&c.nativeChoice?.source==p.raw}
                 val selected=b.words.firstOrNull{it.w==p.target&&it.n==n}
                 val consumed=selected?.takeIf{it.nativeChoice?.schema?.startsWith("fcitx/")==true}?.let{FcitxEngine.consume(it,false)}
+                if(p.required) {
+                    PinyinEngine.completeSentenceAlternatives=true
+                    val off=query(p,false)
+                    val on=query(p,true)
+                    val extra=off.words.filter {it.sentence && it.n==n && !it.correction &&
+                        it.nativeChoice?.schema=="kongye_26" && it.nativeChoice?.source==p.raw &&
+                        it.py?.replace(" ","")==p.raw && sig(it) !in aS}
+                    val integrated=on.words.firstOrNull {it.w==p.target && it.n==n}
+                    val used=integrated?.takeIf{it.nativeChoice?.schema=="fcitx/pinyin"}?.let{FcitxEngine.consume(it,false)}
+                    val ok=extra.size==1 && off.words.getOrNull(1)===extra.single() &&
+                        stable(off).filterNot{it==sig(extra.single())}==stable(a) && stable(on)==stable(b) &&
+                        sig(on.words.first())==sig(off.words.first()) && rank(off)==0 && rank(on) in 1..3 &&
+                        integrated?.correction==true && used==n && on.work==off.work && on.generated==off.generated
+                    interactions.put(JSONObject().put("input",p.raw).put("mask",p.mask).put("round",round)
+                        .put("sentenceOnly",JSONArray(extra.map(::sig))).put("offStable",JSONArray(stable(off)))
+                        .put("onStable",JSONArray(stable(on))).put("consumed",used).put("passed",ok))
+                    check(ok){"Sentence/swap interaction changed for mask "+p.mask}
+                }
                 val sameGenerated=a.generated==b.generated
                 val unchanged=p.mask and 2!=0||b.guarded.isEmpty()&&a.work==b.work&&(aS==bS||tailObserved)
                 val passed=preserved&&leader&&eligible&&sameGenerated&&unchanged&&allOldStable&&(projectionStrict||tailObserved)&&newlyAdded.all{FcitxEngine.compoundSwapEvidence(it,p.raw,it.nativeChoice?.raw.orEmpty())}&&a.work==b.work&&b.guarded.size<=1&&b.work.variants<=12&&b.work.variants<=a.work.variants+1&&
@@ -82,9 +105,11 @@ object CompoundSwapRegression {
             }
         }catch(t:Throwable){error=t.javaClass.simpleName+": "+t.message}
         finally {
+            PinyinEngine.completeSentenceAlternatives=sentences
             FcitxEngine.guardedCompoundSwap=enabled;SpellingAssist.correctionFlags=flags;Lexicon.fuzzyRules=fuzzy;Lexicon.learningEnabled=learning;runCatching{PinyinEngine.endInput()}
             File(ctx.getExternalFilesDir(null),"compound-swap/results.json").apply{parentFile?.mkdirs()}.writeText(JSONObject().put("runToken",token).put("complete",true)
                 .put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName).put("cases",rows).put("error",error).put("nativeTailReviews",tailReviews)
+                .put("sentenceInteractions",interactions)
                 .put("passed",error.isEmpty()&&rows.length()==probes.size*2&&(0 until rows.length()).all{rows.getJSONObject(it).getBoolean("passed")})
                 .put("settingsPreserved",Prefs.of(ctx).all==saved).put("personalDataPreserved",hash("user_lexicon.txt")==personal&&hash("typing-stats.json")==stats).toString(2))
         }

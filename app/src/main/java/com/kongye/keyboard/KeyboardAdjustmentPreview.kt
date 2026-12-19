@@ -26,7 +26,9 @@ class KeyboardAdjustmentPreview(context:Context):View(context) {
         val config=resources.configuration
         val adaptiveHeight=height*ResponsiveSize.keyboardScale(config.screenWidthDp.toFloat(),config.screenHeightDp.toFloat())
         val next="$skin/$layout/$height/$left/$right/$bottom/$gap/$size/$split/$floating/$floatWidth/$adaptiveHeight/$d/${resources.displayMetrics.widthPixels}/${Prefs.tools(context)}"
-        if(next==signature)return
+        val filled=floating || !split || layout=="9" || V3Prefs.enabled(context,V3Prefs.FILL_GAPS)
+        if(next==signature && board.fillGaps==filled)return
+        board.fillGaps=filled
         signature=next;this.skin=skin;this.floating=floating;keyboardScale=adaptiveHeight
         sourceWidth=resources.displayMetrics.widthPixels
         leftPixels=if(floating)0 else (left*d).toInt()
@@ -68,7 +70,7 @@ class KeyboardAdjustmentPreview(context:Context):View(context) {
             canvas.translate(0f,board.height.toFloat());bottomStrip.draw(canvas)
             canvas.restore()
         } else {
-            canvas.drawColor(skin.kbBg)
+            if(board.fillGaps)canvas.drawColor(skin.kbBg)
             canvas.save();canvas.clipRect(0,0,sourceWidth,sourceHeight)
             canvas.save();canvas.translate(leftPixels.toFloat(),0f);toolbar.draw(canvas);canvas.translate(0f,toolbar.height.toFloat());board.draw(canvas);canvas.restore()
             canvas.translate(0f,(toolbar.height+board.height).toFloat());bottomStrip.draw(canvas)

@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -16,7 +17,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** 候选栏的一项：词，可选的拼音（音节空格隔开）和标红的字母 */
-class CandItem(val w: String, val py: String? = null, val mask: BooleanArray? = null)
+class CandItem(val w: String, val py: String? = null, val mask: BooleanArray? = null, val consumed:Int=0)
 
 internal const val CANDIDATE_TEXT_DP = 17f
 internal const val CANDIDATE_READING_DP = 11.5f
@@ -62,6 +63,75 @@ class CandidateBar(context: Context) : View(context) {
     private var actionPick: (Int) -> Unit = {}
     private var actionClose: () -> Unit = {}
     private var mode = Mode.TOOLS
+        set(value) {
+            if(field!=value) {
+                drawn=null
+                previousDrawn=null
+                clearCandidatePress()
+            }
+            field=value
+        }
+    // A refinement can be applied before the next draw. Keep the old layout
+    // references for hit testing, not a second measured copy of the page.
+    internal var selectionRevision:()->Int? = {0}
+    // Only the composing IME supplies a page. Preserve the actual rendered
+    // candidate, including its original reading and native source, on DOWN.
+    internal var selectionPage:()->List<Cand>? = {null}
+    internal var onRetiredChoice:((Cand,Int)->Unit)?=null
+    private class Drawn(val list:List<CandItem>,val starts:FloatArray,val widths:FloatArray,
+        val count:Int,val scroll:Float,val revision:Int?,val choices:List<Cand>?,val since:Long)
+    private var drawn:Drawn?=null
+    private var previousDrawn:Drawn?=null
+
+    // A DOWN can already be queued while the main thread draws a refinement.
+    // Keep one preceding page, never a chain or a time-based grace period.
+    private fun recordDraw() {
+        val old=drawn
+        val revision=selectionRevision()
+        val page=selectionPage()
+        val same=old!=null && old.starts===starts && old.revision==revision &&
+            old.scroll==scrollPos && (old.choices==null)==(page==null)
+        if(!same) {
+            previousDrawn=old?.takeIf {
+                !expanded && revision!=null && it.revision==revision && page!=null && it.choices!=null &&
+                    it.list!==items && it.scroll==0f && scrollPos==0f
+            }
+        }
+        val since=if(same)checkNotNull(old).since else SystemClock.uptimeMillis()
+        drawn=Drawn(items,starts,widths,measuredCount,scrollPos,revision,page,since)
+    }
+    private fun frameAt(time:Long):Drawn? {
+        val latest=drawn ?: return null
+        if(time>=latest.since || latest.choices==null || expanded)return latest
+        return previousDrawn?.takeIf {time>=it.since && it.revision==selectionRevision()}
+    }
+    private var downMode:Mode?=null
+    private var pressedWord:CandItem?=null
+    private var pressedChoice:Cand?=null
+    private var drawnIndex=-1
+    private var pressedRevision:Int?=null
+    private var downOnExpand=false
+    private fun clearCandidatePress() {
+        pressedWord=null
+        pressedChoice=null
+        pressedRevision=null
+        drawnIndex=-1
+    }
+    internal fun invalidateSelection() {
+        drawn=null
+        previousDrawn=null
+        clearCandidatePress()
+        downOnExpand=false
+        pressed=-1
+        invalidate()
+    }
+    private fun currentIndex():Int {
+        val target=pressedWord ?: return -1
+        if(pressedRevision==null || selectionRevision()!=pressedRevision)return -1
+        fun matches(item:CandItem)=item.w==target.w && item.consumed==target.consumed
+        if(items.getOrNull(pressed)?.let(::matches)==true)return pressed
+        return items.indexOfFirst(::matches)
+    }
     private var items: List<CandItem> = emptyList()
     private var starts = FloatArray(0)
     private var widths = FloatArray(0)
@@ -73,11 +143,14 @@ class CandidateBar(context: Context) : View(context) {
     private var clipSuggest = ""
     private var clipPressedZone = 0 // 1: 粘贴胶囊, 2: 分词, 3: 关闭
     private var expanded = false
-    private var contentW = 0f
+    // Coordinates are exact for the measured prefix. The tail is measured only
+    // as it enters the viewport, so typing "yi" needn't shape hundreds of glyphs.
+    private var measuredCount = 0
+    private var nextX = 0f
     private var scrollPos = 0f
 
     var uiScale = 1f
-        set(v) { if(field!=v) {field=v;icons.scale=v;measuredItems.clear();layoutItems();requestLayout();invalidate() } }
+        set(v) { if(field!=v) {invalidateSelection();field=v;icons.scale=v;measuredItems.clear();layoutItems();requestLayout();invalidate() } }
     private val d get() = resources.displayMetrics.density * uiScale
     private val icons = Icons(context)
     private val scroller = OverScroller(context)
@@ -124,12 +197,17 @@ class CandidateBar(context: Context) : View(context) {
         if(mode==Mode.SMS_CODE)requestLayout()
         val visible=list
         val same=mode==Mode.CANDS && this.expanded==expanded && items.size==visible.size && items.indices.all { i ->
-            items[i].w==visible[i].w && items[i].py==visible[i].py && items[i].mask.contentEquals(visible[i].mask)
+            items[i].w==visible[i].w && items[i].consumed==visible[i].consumed &&
+                items[i].py==visible[i].py && items[i].mask.contentEquals(visible[i].mask)
         }
-        if(same) return
+        if(same) {
+            if(drawn?.revision!=selectionRevision())invalidate()
+            return
+        }
         contentDescription=null
         mode=Mode.CANDS;items=visible;this.expanded=expanded
-        layoutItems();resetScroll();updateLongCandidate();invalidate()
+        if(downMode==Mode.CANDS)pressed=currentIndex()
+        resetScroll();layoutItems();updateLongCandidate();invalidate()
         animate().cancel();alpha=1f
     }
 
@@ -137,7 +215,7 @@ class CandidateBar(context: Context) : View(context) {
         if(mode==Mode.SMS_CODE)requestLayout()
         contentDescription=null
         mode = Mode.ASSOC; items = list.map { CandItem(it) };onLongCandidate(null)
-        layoutItems(); resetScroll(); invalidate()
+        resetScroll(); layoutItems(); invalidate()
     }
 
     fun showActions(labels: List<String>, pick: (Int) -> Unit, close: () -> Unit) {
@@ -146,7 +224,7 @@ class CandidateBar(context: Context) : View(context) {
         contentDescription=labels.joinToString("；")
         actionPick = pick; actionClose = close; mode = Mode.ACTIONS
         items = labels.map { CandItem(it) }; onLongCandidate(null)
-        if (!same) { layoutItems(); resetScroll() }; invalidate()
+        if (!same) { resetScroll(); layoutItems() }; invalidate()
     }
 
     fun showMessage(msg: String) {
@@ -173,20 +251,35 @@ class CandidateBar(context: Context) : View(context) {
     }
 
     private fun layoutItems() {
-        text.textSize = CANDIDATE_TEXT_DP * d
-        small.textSize = CANDIDATE_READING_DP * d
         starts = FloatArray(items.size)
         widths = FloatArray(items.size)
-        var x = 4 * d
-        for ((i, it) in items.withIndex()) {
-            text.typeface = Typeface.DEFAULT
-            val key=it.w+"\u0000"+it.py.orEmpty()
-            val w=measuredItems.getOrPut(key) {text.measureText(it.w)+2*pad+(it.py?.let {py->4*d+small.measureText(py)} ?: 0f)}
-            starts[i] = x
+        measuredCount = 0
+        nextX = 4 * d
+        scrollPos = boundedScroll(scrollPos)
+    }
+
+    private fun measureThrough(right: Float) {
+        if (measuredCount == items.size || nextX > right) return
+        text.textSize = CANDIDATE_TEXT_DP * d
+        text.typeface = Typeface.DEFAULT
+        small.textSize = CANDIDATE_READING_DP * d
+        while (measuredCount < items.size && nextX <= right) {
+            val i = measuredCount++
+            val item = items[i]
+            val key = item.w + "\u0000" + item.py.orEmpty()
+            val w = measuredItems.getOrPut(key) {
+                text.measureText(item.w) + 2*pad + (item.py?.let {4*d + small.measureText(it)} ?: 0f)
+            }
+            starts[i] = nextX
             widths[i] = w
-            x += w
+            nextX += w
         }
-        contentW = x + 4 * d
+    }
+
+    private fun boundedScroll(position: Float): Float {
+        val target = max(0f, position)
+        measureThrough(target + (width - expandW))
+        return if (measuredCount == items.size) minOf(target, maxScroll()) else target
     }
 
     private fun updateLongCandidate() {
@@ -196,10 +289,13 @@ class CandidateBar(context: Context) : View(context) {
         onLongCandidate(word?.takeIf {mode==Mode.CANDS && width>0 && text.measureText(it)>width-expandW-2*pad})
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int) {
-        super.onSizeChanged(w,h,oldw,oldh);updateLongCandidate()
+        super.onSizeChanged(w,h,oldw,oldh)
+        if(drawn!=null)invalidateSelection()
+        scrollPos = boundedScroll(scrollPos)
+        updateLongCandidate()
     }
 
-    private fun maxScroll() = max(0f, contentW - (width - expandW))
+    private fun maxScroll() = max(0f, nextX + 4*d - (width - expandW))
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), ((if(mode==Mode.SMS_CODE)64 else 44+if(reserveSpelling || inputSpelling.isNotEmpty())16 else 0) * d).toInt())
@@ -308,6 +404,9 @@ class CandidateBar(context: Context) : View(context) {
 
     private fun drawItems(c: Canvas) {
         val viewW = width - expandW
+        scrollPos = boundedScroll(scrollPos)
+        if(mode==Mode.CANDS)recordDraw()
+        val visible = if (mode == Mode.CANDS) ArrayList<String>() else null
         val h = height.toFloat()
         c.save()
         c.clipRect(0f, 0f, viewW, h)
@@ -321,11 +420,13 @@ class CandidateBar(context: Context) : View(context) {
             c.drawText(value,scrollPos+8*d,13*d,small)
         }
         val base = (h+spellingHeight) / 2 - (fm.ascent + fm.descent) / 2
-        for (i in items.indices) {
+        for (i in 0 until measuredCount) {
             val x = starts[i]
             val w = widths[i]
-            if (x + w < scrollPos || x > scrollPos + viewW) continue
+            if (x > scrollPos + viewW) break
+            if (x + w < scrollPos) continue
             val it = items[i]
+            visible?.add(it.w)
             val hi = mode == Mode.CANDS && i == 0
             val kongyeHi = hi && skin.style == SkinStyle.KONGYE
             rect.set(x + 3 * d, spellingHeight+7 * d, x + w - 3 * d, h - 7 * d)
@@ -365,10 +466,7 @@ class CandidateBar(context: Context) : View(context) {
             }
         }
         c.restore()
-        if(mode==Mode.CANDS) {
-            val visible=items.indices.filter {starts[it]+widths[it]>=scrollPos && starts[it]<=scrollPos+viewW}.map {items[it].w}
-            post {onVisibleWords(visible)}
-        }
+        if (visible != null) post {onVisibleWords(visible)}
         if (expandW > 0) {
             fill.color = skin.kbBg
             c.drawRect(viewW, 0f, width.toFloat(), h, fill)
@@ -382,7 +480,8 @@ class CandidateBar(context: Context) : View(context) {
     }
 
     private fun indexAt(x: Float): Int {
-        for (i in items.indices) if (x >= starts[i] && x < starts[i] + widths[i]) return i
+        measureThrough(x)
+        for (i in 0 until measuredCount) if (x >= starts[i] && x < starts[i] + widths[i]) return i
         return -1
     }
 
@@ -398,6 +497,31 @@ class CandidateBar(context: Context) : View(context) {
                 vt?.recycle()
                 vt = VelocityTracker.obtain().also { it.addMovement(e) }
                 pressed = if (scrollable && e.x < width - expandW) indexAt(e.x + scrollPos) else -1
+                downMode=mode
+                downOnExpand=e.x>=width-expandW
+                clearCandidatePress()
+                if(mode==Mode.CANDS && !downOnExpand) {
+                    val frame=frameAt(e.eventTime)
+                    if(frame!=null) {
+                        val x=e.x+frame.scroll
+                        val hit=(0 until frame.count).firstOrNull {j->
+                            x>=frame.starts[j] && x<frame.starts[j]+frame.widths[j]
+                        }
+                        pressedRevision=frame.revision
+                        pressedWord=hit?.let {frame.list[it]}
+                        if(hit!=null && !expanded && frame.revision!=null && frame.revision==selectionRevision()) {
+                            val item=frame.list[hit]
+                            drawnIndex=hit
+                            pressedChoice=frame.choices?.getOrNull(hit)?.takeIf {
+                                it.w==item.w && it.n>0 && it.n==item.consumed
+                            }
+                        }
+                    } else if(drawn==null && !isAttachedToWindow) {
+                        pressedRevision=selectionRevision()
+                        pressedWord=items.getOrNull(pressed)
+                    }
+                    pressed=currentIndex()
+                }
                 toolDrag = false
                 removeCallbacks(toolLong)
                 if (mode == Mode.TOOLS && !cursorMode && tools.isNotEmpty()) {
@@ -426,10 +550,11 @@ class CandidateBar(context: Context) : View(context) {
                 if (!dragging && scrollable && abs(dx) > slop) {
                     dragging = true
                     pressed = -1
+                    clearCandidatePress()
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }
                 if (dragging) {
-                    scrollPos = (startScroll - dx).coerceIn(0f, maxScroll())
+                    scrollPos = boundedScroll(startScroll - dx)
                     invalidate()
                 }
             }
@@ -446,9 +571,23 @@ class CandidateBar(context: Context) : View(context) {
                 if (dragging) {
                     vt?.computeCurrentVelocity(1000)
                     val v = -(vt?.xVelocity ?: 0f)
-                    scroller.fling(scrollPos.toInt(), 0, v.toInt(), 0, 0, maxScroll().toInt(), 0, 0)
+                    val limit = if (measuredCount == items.size) maxScroll().toInt() else Int.MAX_VALUE
+                    scroller.fling(scrollPos.toInt(), 0, v.toInt(), 0, 0, limit, 0, 0)
                     postInvalidateOnAnimation()
-                } else if (mode != Mode.CLIP_SUGGEST || clipZone(e.x, e.y) == clipPressedZone) tap(e.x, e.y)
+                } else if(downMode==Mode.CANDS) {
+                    if(mode==Mode.CANDS && abs(e.x-downX)<=slop) {
+                        if(downOnExpand && e.x>=width-expandW)listener?.onExpand()
+                        else if(!downOnExpand && e.x<width-expandW) {
+                            val target=currentIndex()
+                            if(target>=0)listener?.onCandidate(target)
+                            else if(!expanded && pressedRevision!=null && pressedRevision==selectionRevision()) {
+                                pressedChoice?.let {onRetiredChoice?.invoke(it,drawnIndex)}
+                            }
+                        }
+                    }
+                } else if (mode!=Mode.CANDS && (mode != Mode.CLIP_SUGGEST || clipZone(e.x, e.y) == clipPressedZone)) tap(e.x, e.y)
+                downMode=null
+                clearCandidatePress()
                 pressed = -1
                 clipPressedZone = 0
                 vt?.recycle()
@@ -456,6 +595,8 @@ class CandidateBar(context: Context) : View(context) {
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL -> {
+                downMode=null
+                clearCandidatePress()
                 removeCallbacks(toolLong)
                 toolDrag = false
                 pressed = -1
@@ -478,10 +619,7 @@ class CandidateBar(context: Context) : View(context) {
                 val i = ((x - p) / ((width - 2 * p) / tools.size)).toInt().coerceIn(0, tools.size - 1)
                 listener?.onTool(tools[i])
             }
-            Mode.CANDS -> {
-                if (x >= width - expandW) listener?.onExpand()
-                else indexAt(x + scrollPos).takeIf { it >= 0 }?.let { listener?.onCandidate(it) }
-            }
+            Mode.CANDS -> Unit // Resolved from the drawn word in ACTION_DOWN.
             Mode.ASSOC -> {
                 if (x >= width - expandW) listener?.onDismissAssoc()
                 else indexAt(x + scrollPos).takeIf { it >= 0 }?.let { listener?.onAssoc(it) }
@@ -501,7 +639,9 @@ class CandidateBar(context: Context) : View(context) {
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
-            scrollPos = scroller.currX.toFloat()
+            val next = scroller.currX.toFloat()
+            scrollPos = boundedScroll(next)
+            if (scrollPos < next) scroller.forceFinished(true)
             postInvalidateOnAnimation()
         }
     }

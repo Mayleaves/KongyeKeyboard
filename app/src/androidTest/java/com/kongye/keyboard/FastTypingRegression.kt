@@ -14,11 +14,18 @@ import java.security.MessageDigest
  * Draw-start timing does not measure hardware presentation or human accuracy. */
 object FastTypingRegression {
     @JvmOverloads
-    fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false,homophoneInputs:Boolean=false,response:Boolean=false) {
+    fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false,homophoneInputs:Boolean=false,response:Boolean=false,slips:Boolean=false,tapRefresh:Boolean=false,prefix:Boolean=false) {
+        if(prefix)check(tapRefresh)
+        if(tapRefresh)check(slips && response && android.os.Build.HARDWARE=="ranchu")
         if(response) check(android.os.Build.MODEL.startsWith("sdk_") && !phoneAuthorized)
         check(android.os.Build.MODEL.startsWith("sdk_") || phoneAuthorized) {"Physical UI testing requires explicit authorization"}
         val ctx=i.targetContext;val prefs=Prefs.of(ctx);val saved=prefs.all.toMap()
         fun digest():String? {val f=File(ctx.filesDir,"user_lexicon.txt");return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}else null}
+        fun statsHash():List<Byte>? {
+            val file=File(ctx.filesDir,"typing-stats.json")
+            return if(tapRefresh && file.exists())MessageDigest.getInstance("SHA-256").digest(file.readBytes()).toList() else null
+        }
+        val stats=statsHash()
         val personal=digest();val output=JSONArray();val frames=JSONArray()
         val responseData=JSONObject()
         fun safeEditor(live:KongyeIME) {
@@ -46,7 +53,7 @@ object FastTypingRegression {
         }
         var passed=false;var failure="";var prewarmMs=0L;var batchBefore=LongArray(7);var testedFlags=-1
         try {
-            if(homophoneInputs)ui {
+            if(homophoneInputs || slips)ui {
                 prefs.edit().putBoolean(V3Prefs.CORRECTION_ENABLED,true).putBoolean(V3Prefs.CORRECT_NEAR,true)
                     .putBoolean(V3Prefs.CORRECT_SWAP,true).putBoolean(V3Prefs.CORRECT_EXTRA,true).putBoolean(V3Prefs.CORRECT_MISSING,true).commit()
                 SpellingAssist.configure(ctx)
@@ -55,7 +62,8 @@ object FastTypingRegression {
             batchBefore=FcitxEngine.batchCounters()
             ui {prefs.edit().putBoolean(Prefs.FLOAT,false).putBoolean(Prefs.ZH,true).putString(Prefs.LAYOUT,"26")
                 .putBoolean(Prefs.VAULT,false).putBoolean(Prefs.LEARN,false).putBoolean(V3Prefs.STATS_ENABLED,false).commit()}
-            if(response) ui {prefs.edit().putInt(V3Prefs.PINYIN_POSITION,0).putBoolean(Prefs.ABBR,true).commit()}
+            if(response) ui {prefs.edit().putInt(V3Prefs.PINYIN_POSITION,0).putBoolean(Prefs.ABBR,true)
+                .apply {if(tapRefresh)putBoolean(V3Prefs.COMPOSE_RESTORE,true)}.commit()}
             val auto=i.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
             android.os.ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand("am start -W -f 0x10008000 -n "+ctx.packageName+".test/com.kongye.keyboard.TypingFormActivity --ez show_keyboard true --ez bottom true")).use {it.readBytes()}
             SystemClock.sleep(1200);i.waitForIdleSync()
@@ -82,7 +90,7 @@ object FastTypingRegression {
             val bar=ui {views().filterIsInstance<CandidateBar>().first {it.isShown && it.listener===live}}
             if(response) {
                 testedFlags=SpellingAssist.correctionFlags
-                KeyboardResponseProbe.run(i,live,keyboard,bar,output,responseData)
+                KeyboardResponseProbe.run(i,live,keyboard,bar,output,responseData,slips,tapRefresh,prefix)
                 passed=true
                 return
             }
@@ -176,10 +184,10 @@ object FastTypingRegression {
                     ime?.takeIf {it.currentInputEditorInfo?.packageName==ctx.packageName+".test"}?.onKey(Key(Kind.RESET))
                 }.onFailure {passed=false;failure+="; cleanup: "+it.javaClass.simpleName+": "+it.message}
                 val e=prefs.edit().clear();saved.forEach {(k,v)->when(v){is String->e.putString(k,v);is Boolean->e.putBoolean(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Float->e.putFloat(k,v);is Set<*> -> @Suppress("UNCHECKED_CAST")e.putStringSet(k,v as Set<String>)}};e.commit()
-                if(homophoneInputs)SpellingAssist.configure(ctx)
+                if(homophoneInputs || slips)SpellingAssist.configure(ctx)
             }
-            File(ctx.getExternalFilesDir(null),if(response)"keyboard-response" else "fast-typing").apply {mkdirs()}.resolve("results.json").writeText(JSONObject()
-                .put("response",if(response) responseData else null)
+            File(ctx.getExternalFilesDir(null),if(prefix)"tap-prefix" else if(tapRefresh)"tap-refresh" else if(slips)"repair-response" else if(response)"keyboard-response" else "fast-typing").apply {mkdirs()}.resolve("results.json").writeText(JSONObject()
+                .put("response",if(response) responseData else null).put("statsDataPreserved",if(tapRefresh)statsHash()==stats else null)
                 .put("runToken",token).put("complete",true).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
                 .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT).put("passed",passed).put("failure",failure)
                 .put("physicalUiAuthorized",phoneAuthorized)
@@ -187,7 +195,7 @@ object FastTypingRegression {
                 .put("learningEnabledAfter",prefs.getBoolean(Prefs.LEARN,true)).put("typingStatsEnabledAfter",prefs.getBoolean(V3Prefs.STATS_ENABLED,true))
                 .put("enginePrewarmed",warm).put("prewarmMs",prewarmMs)
                 .put("repairHomophonesEnabled",FcitxEngine.expandRepairHomophones)
-                .put("scenarioSet",if(response)"keyboard-response" else if(homophoneInputs)"homophone-slips"else "long-sentences").put("correctionFlagsDuringInput",testedFlags)
+                .put("scenarioSet",if(prefix)"tap-prefix" else if(tapRefresh)"tap-refresh" else if(slips)"repair-response" else if(response)"keyboard-response" else if(homophoneInputs)"homophone-slips"else "long-sentences").put("correctionFlagsDuringInput",testedFlags)
                 .put("nativeBatchAvailable",FcitxEngine.nativeBatchAvailable).put("nativeBatchEnabled",FcitxEngine.nativeBatchEnabled)
                 .put("nativeBatchCalls",FcitxEngine.batchCounters()[1]-batchBefore[1])
                 .put("measurement","synthetic dispatch to first and final matching candidate draw-start; not display presentation or human touch latency")

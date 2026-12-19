@@ -102,6 +102,39 @@ object PinyinEngine {
         }
     }
 
+    internal fun exactSingle(raw:String,c:Cand):Boolean =
+        c.n==raw.length && c.py==raw && !c.abbr && !c.correction && !c.fuzzy &&
+            c.w.codePointCount(0,c.w.length)==1 &&
+            Character.UnicodeScript.of(c.w.codePointAt(0))==Character.UnicodeScript.HAN
+
+    // Both 26-key decoders can interleave repairs or initial matches with
+    // characters. Keep the native order and selection metadata when possible.
+    private fun singleSyllableFirst(raw:String,page:List<Cand>):List<Cand> {
+        if(raw.length !in 3..7)return page
+        if('\'' in raw) {
+            if('\'' !in raw.trim('\''))return page
+            val letters=raw.replace("'","")
+            if(!Lexicon.isCompleteSyllable(letters))return page
+            return page.filterNot {exactSingle(letters,it)}
+        }
+        // HanReadings also offers extension-plane characters for exhaustive
+        // lookup. Keep those available without promoting them into empty slots.
+        fun ordinary(c:Cand)=c.w.length==1 && c.w[0] in '一'..'鿿' && exactSingle(raw,c)
+        if(!Lexicon.isCompleteSyllable(raw) || page.size>=4 && (0..3).all{ordinary(page[it])})return page
+        val head=LinkedHashMap<String,Cand>(4)
+        for(i in 0 until minOf(page.size,12)) {
+            val c=page[i]
+            if(ordinary(c))head.putIfAbsent(c.w,c)
+            if(head.size==4)break
+        }
+        if(head.size<4)for(c in Lexicon.fixedSingles(raw)) {
+            head.putIfAbsent(c.w,page.firstOrNull {it.w==c.w && exactSingle(raw,it)} ?: c)
+            if(head.size==4)break
+        }
+        if(head.isEmpty())return page
+        return head.values + page.filterNot {it.w in head}
+    }
+
     fun candidates(keys: List<String>, abbr: Boolean = true): List<Cand> {
         if(FcitxEngine.ready && layout(keys)=="26" && abbr) return nativeCandidates(keys, {true}, false, null)
         if (!ready) return Lexicon.candidates(keys, abbr)
@@ -122,6 +155,7 @@ object PinyinEngine {
 
     private fun nativeCandidates(keys: List<String>, current: () -> Boolean, expanded: Boolean,
                                  onPrimary: ((List<Cand>) -> Unit)?): List<Cand> {
+        val raw=keys.joinToString("")
         var repairs = emptyList<Cand>()
         fun merge(words: List<Cand>): List<Cand> {
             val first = words.firstOrNull()
@@ -139,9 +173,9 @@ object PinyinEngine {
             val finalOrder=if(FcitxEngine.prioritizeRepairHomophones)FcitxEngine.prioritizeHomophones(keys.joinToString(""),ordered)else ordered
             val swapOrder=if(FcitxEngine.prioritizeVerifiedSwap)FcitxEngine.prioritizeSingleSwap(keys.joinToString(""),finalOrder)else finalOrder
             val quality=if(CandidateQuality.enabled)CandidateQuality.filter(keys.joinToString(""),swapOrder)else swapOrder
-            return PinyinExpressions.insert((Lexicon.userCandidates(keys,true)+quality).distinctBy {it.w}, keys)
+            val page=(Lexicon.userCandidates(keys,true)+PhraseAbbreviations.include(raw,quality)).distinctBy {it.w}
+            return PinyinExpressions.insert(singleSyllableFirst(raw,page),keys)
         }
-        val raw=keys.joinToString("")
         // Use the same spelling snapshot for both execution modes and reuse it
         // during the final merge instead of rebuilding the display lattice.
         val spelling=Lexicon.streamingDisplay(keys)
@@ -334,11 +368,13 @@ object PinyinEngine {
         }
         val learned = Lexicon.userCandidates(keys, abbr)
         fun complete(source: List<Cand>): List<Cand> {
-            val distinct = (learned + source).distinctBy { it.w + "/" + it.n }.toMutableList()
+            val covered=if(layout=="26" && abbr)PhraseAbbreviations.include(raw,source) else source
+            val distinct = (learned + covered).distinctBy { it.w + "/" + it.n }.toMutableList()
             val letters = keys.count { it != "'" }
             val literal = keys.joinToString("") { if (it == "'") "'" else it.take(1) }
             if (distinct.none { it.w == literal && it.n == letters }) distinct.add(Cand(literal, letters, null, -100f))
-            return PinyinExpressions.insert(HanReadings.complete(distinct,keys), keys)
+            val page=HanReadings.complete(distinct,keys)
+            return PinyinExpressions.insert(if(layout=="26")singleSyllableFirst(raw,page) else page,keys)
         }
         onPrimary(complete(output))
         checkCurrent()

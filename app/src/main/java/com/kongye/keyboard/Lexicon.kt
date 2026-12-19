@@ -185,6 +185,8 @@ object Lexicon {
         return (matching(data.heads[raw.take(2)].orEmpty())+matching(data.tails[raw.takeLast(2)].orEmpty())).distinct().toList()
     }
     private var syllables: List<String> = emptyList()
+    @Volatile internal var repairSyllables:SpellingAssist.SyllableIndex?=null
+        private set
     private var sylSet: Set<String> = emptySet()
     // Publish the complete set and its prefixes together to the UI and decoder.
     @Volatile private var displayTable = Pair(emptySet<String>(),emptySet<String>())
@@ -230,7 +232,9 @@ object Lexicon {
             if (ready) return
             val list = ArrayList<Entry>(72000)
             input.bufferedReader().use { br ->
-                syllables = br.readLine().split(' ').filter { it.isNotEmpty() }
+                val loaded = br.readLine().split(' ').filter { it.isNotEmpty() }
+                repairSyllables = loaded.takeIf {it.isNotEmpty()}?.let {SpellingAssist.SyllableIndex(it)}
+                syllables = loaded
                 sylSet = HashSet(syllables)
                 displayTable = sylSet to buildSet {
                     for(s in sylSet) for(n in 1..s.length) add(s.take(n))
@@ -279,6 +283,7 @@ object Lexicon {
             }
             list.sortWith(compareBy<Entry> { it.p }.thenByDescending { it.sc })
             sorted = list.toTypedArray()
+            PhraseAbbreviations.indexDictionary(sorted)
             for (e in sorted) {
                 exact.getOrPut(e.p) { ArrayList(2) }.add(e)
                 if (e.w.length > 1) {
@@ -355,6 +360,111 @@ object Lexicon {
 
     internal fun isCompleteSyllable(token:String) = token in sylSet && !isTypedInitial(token)
 
+    /** First paint only. A long inferred phrase can precede a common full
+     * word until the native repair pages finish. */
+    internal fun earlySwap(keys:List<String>,raw:String,page:List<Cand>):Cand? {
+        val head=page.firstOrNull() ?: return null
+        if(SpellingAssist.correctionFlags and 2==0 || raw.length !in 5..12 ||
+            keys.size!=raw.length || keys.any {it.length!=1 || it[0] !in 'a'..'z'} ||
+            head.n!=raw.length || head.w.length<4 || head.e!=null || head.fuzzy ||
+            head.py.isNullOrEmpty() || head.py.replace(" ","")==raw)return null
+        // A corrected native phrase is normally left alone. A repeated
+        // syllable supplies extra evidence: the first half is already exact
+        // and one adjacent swap restores its copy in the second half.
+        val repeated=head.correction
+        if(repeated) {
+            val source=head.nativeChoice ?: return null
+            if(head.abbr || source.schema!="fcitx/pinyin" || source.raw!=raw || source.source!=raw ||
+                !swappedRepeat(raw))return null
+        }
+        if(fixedSwapWord(head.w))return null
+        val parts=streamingDisplay(keys).split('\'')
+        if(!repeated && (parts.count(::isTypedInitial)<2 || parts.none {it.length>=2 && isCompleteSyllable(it)}))return null
+        val spelling=SpellingAssist.transpositions(raw).singleOrNull {spellingFrequency(it)>0} ?: return null
+        val entry=uniqueSwapEntry(raw,spelling,repeated) ?: return null
+        if(repeated && (entry.syl.size!=2 || !isReduplication(entry) || !raw.startsWith(entry.syl[0])))return null
+        val reading=entry.syl.joinToString(" ")
+        // An inferred extra syllable after this very word isn't a competing
+        // one-swap spelling. Leave that longer suggestion in its own slot.
+        if(page.any {c->
+            if(c.n!=raw.length)return@any false
+            if(c.e!=null || c.py?.replace(" ","")==raw)return@any true
+            if(repeated)return@any c.fuzzy || c.abbr || (!c.correction && !c.py.isNullOrBlank()) ||
+                fixedSwapWord(c.w)
+            val extendsSwap=c.correction && !c.fuzzy && c.w.length>entry.w.length &&
+                c.w.startsWith(entry.w) && c.py?.startsWith("$reading ")==true
+            c.correction && !extendsSwap && fixedSwapWord(c.w)
+        })return null
+        // A native correction with the same text can consume only a prefix.
+        // Replace only that weaker reading, never a literal or a full choice.
+        if(entry.syl.size>=head.w.length || page.any {it.w==entry.w &&
+                (it.n>=raw.length || !it.correction || it.py!=reading || it.e!=null)})return null
+        return Cand(entry.w,raw.length,entry,entry.sc.toFloat(),py=reading,
+            inputDisplay=parts.joinToString("'"),correction=true)
+    }
+
+    // If the decoder split a mistyped last syllable into two, show one
+    // verified dictionary alternative without displacing the native leader.
+    internal fun earlyCompoundAlternative(keys:List<String>,raw:String,page:List<Cand>,
+                                          current:()->Boolean):Cand? {
+        if(!FcitxEngine.retainedCompoundBackstop || SpellingAssist.correctionFlags and 2==0 ||
+            raw.length !in 7..24 || keys.size!=raw.length || keys.any {it.length!=1 || it[0] !in 'a'..'z'})return null
+        val first=page.firstOrNull() ?: return null
+        val source=first.nativeChoice ?: return null
+        if(first.n!=raw.length || first.w.length !in 5..7 || first.e!=null || first.abbr ||
+            first.correction || first.fuzzy || source.schema!="fcitx/pinyin" ||
+            source.raw!=raw || source.source!=raw)return null
+        val parts=first.py?.split(' ') ?: return null
+        if(parts.size!=first.w.length || parts.joinToString("")==raw)return null
+        val prefix=parts.dropLast(2).joinToString("")
+        if(!raw.startsWith(prefix) || raw.length-prefix.length !in 3..6 ||
+            isCompleteSyllable(raw.drop(prefix.length)))return null
+        if(page.any {it.n==raw.length && (it.e!=null || it.abbr || it.fuzzy ||
+                it.py?.replace(" ","")==raw || knownWord(it.w))})return null
+        val spelling=SpellingAssist.transpositions(raw).singleOrNull {
+            it.startsWith(prefix) && isCompleteSyllable(it.drop(prefix.length))
+        } ?: return null
+        val hit=retainedCompoundCandidates(spelling,current).singleOrNull() ?: return null
+        if(hit.py!=(parts.dropLast(2)+spelling.drop(prefix.length)).joinToString(" ") ||
+            page.any {it.w==hit.w})return null
+        return Cand(hit.w,raw.length,null,hit.score,py=hit.py,correction=true)
+    }
+
+    private fun swappedRepeat(raw:String):Boolean {
+        if(raw.length%2!=0)return false
+        val mid=raw.length/2
+        val i=(0 until mid).firstOrNull {raw[it]!=raw[mid+it]} ?: return false
+        return i+1<mid && raw[i]==raw[mid+i+1] && raw[i+1]==raw[mid+i] &&
+            raw.regionMatches(i+2,raw,mid+i+2,mid-i-2) &&
+            isCompleteSyllable(raw.take(mid)) && !isCompleteSyllable(raw.drop(mid))
+    }
+
+    // An actual personal match is protected by c.e above. A synthesized
+    // phrase merely sharing its text must not become fixed dictionary evidence.
+    @Synchronized private fun fixedSwapWord(word:String)=
+        word in words && word !in personalReadingMetadata
+
+    @Synchronized private fun uniqueSwapEntry(raw:String,spelling:String,repeated:Boolean):Entry? {
+        if(!exact[raw].isNullOrEmpty())return null
+        // The same spelling bucket can contain learned homophones. Neither
+        // promote them nor discard an unrelated, unambiguous built-in word.
+        val entries=exact[spelling]?.filterNot {it.user} ?: return null
+        val score=entries.maxOfOrNull {it.sc} ?: return null
+        if(score<49)return null
+        // A repeated spelling alone cannot disambiguate close homophones
+        // (想想 / 想象). Defer these to the sentence decoder.
+        if(repeated && entries.count {score-it.sc<10}!=1)return null
+        return entries.singleOrNull {it.sc==score}?.takeIf {it.syl.size in 2..3 &&
+            it.w.length==it.syl.size && it.w.all {ch->ch in '一'..'鿿'} && it.syl.all(::isCompleteSyllable)}
+    }
+
+    /** Use the small retained single-character bucket only when a decoder
+     * cannot fill the first four slots. Never synthesize a learned entry. */
+    @Synchronized internal fun fixedSingles(raw:String):List<Cand> =
+        exact[raw].orEmpty().asSequence().filter { !it.user && it.syl.size==1 &&
+            it.w.length==1 && it.w[0] in '一'..'鿿' }.take(4)
+            .map { Cand(it.w,raw.length,it,it.sc.toFloat(),py=raw) }.toList()
+
     private fun isReduplication(entry:Entry) =
         entry.syl.size in 2..8 && entry.w.length == entry.syl.size &&
             entry.w.all { it == entry.w[0] } && entry.syl.all { it == entry.syl[0] }
@@ -370,6 +480,20 @@ object Lexicon {
             Cand(entry.w.take(1).repeat(raw.length),raw.length,null,entry.sc.toFloat(),
                 abbr=true,py=List(raw.length) {entry.syl[0]}.joinToString(" "))
         }
+    }
+
+    /** A fuzzy n/l search can prune the literal two-syllable phrase on both
+     * native pages. Only use a unique common fixed entry for these boundaries.
+     * Never infer a split across an explicit separator or use personal weights. */
+    @Synchronized internal fun exactNlPair(raw:String,parts:List<String>):Cand? {
+        if(parts.size!=2 || parts.any {!isCompleteSyllable(it) || it.first() !in "nl"})return null
+        val letters=parts[0]+parts[1]
+        if(raw!=letters && raw!=parts[0]+"'"+parts[1])return null
+        val e=exact[letters]?.singleOrNull {
+            !it.user && it.sc>=49 && it.syl.size==2 && it.syl[0]==parts[0] && it.syl[1]==parts[1] &&
+                it.w.length==2 && it.w.all {ch->ch in '一'..'鿿'}
+        } ?: return null
+        return Cand(e.w,letters.length,e,e.sc.toFloat(),py=parts.joinToString(" "))
     }
 
     /** Match a two-syllable word while its second syllable is still being typed. */

@@ -7,6 +7,27 @@ import org.json.JSONArray
  * participate in spelling correction or train the user's Chinese dictionary.
  */
 object PinyinExpressions {
+    // Place exact number symbols after English recognition and expansion have
+    // merged their rows. They are independent of emoji and the four-item cap.
+    private val numberPairs=mapOf(
+        "yi" to "①Ⅰ", "er" to "②Ⅱ", "san" to "③Ⅲ", "si" to "④Ⅳ", "wu" to "⑤Ⅴ",
+        "liu" to "⑥Ⅵ", "qi" to "⑦Ⅶ", "ba" to "⑧Ⅷ", "jiu" to "⑨Ⅸ", "shi" to "⑩Ⅹ"
+    )
+    internal fun withNumberSymbols(raw:String,words:List<Cand>):List<Cand> {
+        val pair=numberPairs[raw] ?: return words
+        if(words.isEmpty())return words
+        val circle=pair[0].toString()
+        val roman=pair[1].toString()
+        // Expanded pages may already carry the ordinary row. Keep exactly one
+        // copy of each symbol, with no reading or native learning provenance.
+        val result=ArrayList<Cand>(words.size+2)
+        for(c in words)if(c.w!=circle && c.w!=roman)result.add(c)
+        val at=minOf(4,result.size)
+        result.add(at,Cand(circle,raw.length,null,-50f))
+        result.add(at+1,Cand(roman,raw.length,null,-50f))
+        return result
+    }
+
     private class Expression(val text:String,val label:String)
     private var byCode:Map<String,List<Expression>> = emptyMap()
     private var byWord:Map<String,List<Expression>> = emptyMap()

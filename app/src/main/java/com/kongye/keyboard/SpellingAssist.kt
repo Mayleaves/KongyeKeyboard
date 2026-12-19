@@ -30,21 +30,58 @@ object SpellingAssist {
         }
         return result
     }
-    private fun quality(raw:String):Float {
-        val syllables=Lexicon.pinyinSyllables();if(syllables.isEmpty()) return 0f
-        val dp=FloatArray(raw.length+1) {1000f};dp[0]=0f
-        for(i in raw.indices) {
-            dp[i+1]=min(dp[i+1],dp[i]+if(raw[i] in "bpmfdtnlgkhjqxrzcsyw") .3f else 3.4f)
-            for(s in syllables) if(raw.startsWith(s,i)) dp[i+s.length]=min(dp[i+s.length],dp[i]+.08f)
+    /** Immutable after dictionary load. Both repair paths traverse only matching
+     * prefixes. The DP costs, length limits and candidate tie order stay intact. */
+    internal class SyllableIndex(sounds:List<String>) {
+        private class Node {
+            val next=arrayOfNulls<Node>(26)
+            var terminal=false
         }
-        return dp.last()
+        private val root=Node()
+        init {
+            for(sound in sounds) {
+                // Both callers accept lower-case ASCII only.
+                if(sound.isEmpty() || sound.any {it !in 'a'..'z'})continue
+                var node=root
+                for(c in sound) {
+                    val slot=c-'a'
+                    node=node.next[slot] ?: Node().also {node.next[slot]=it}
+                }
+                node.terminal=true
+            }
+        }
+        private inline fun ends(s:String,start:Int,limit:Int,visit:(Int)->Unit) {
+            var node=root
+            for(j in start until limit) {
+                node=node.next[s[j]-'a'] ?: break
+                if(node.terminal)visit(j+1)
+            }
+        }
+        fun quality(raw:String):Float {
+            val dp=FloatArray(raw.length+1){1000f};dp[0]=0f
+            for(i in raw.indices) {
+                dp[i+1]=min(dp[i+1],dp[i]+if(raw[i] in "bpmfdtnlgkhjqxrzcsyw") .3f else 3.4f)
+                ends(raw,i,raw.length) {end->dp[end]=min(dp[end],dp[i]+.08f)}
+            }
+            return dp.last()
+        }
+        fun score(word:String):Int {
+            val dp=IntArray(word.length+1){10000};dp[0]=0
+            for(i in word.indices)if(dp[i]<10000) {
+                ends(word,i,min(i+6,word.length)) {end->
+                    dp[end]=min(dp[end],dp[i]+10+if(end==i+1)8 else 0)
+                }
+            }
+            return dp.last()
+        }
     }
     fun transpositions(raw:String):List<String> {
         if(raw.length !in 4..40 || raw.any {it !in 'a'..'z'}) return emptyList()
-        val old=quality(raw)
+        val index=Lexicon.repairSyllables ?: return emptyList()
+        val old=index.quality(raw)
         return (0 until raw.lastIndex).filter {raw[it]!=raw[it+1]}.map {i ->
             raw.substring(0,i)+raw[i+1]+raw[i]+raw.substring(i+2)
-        }.distinct().map {it to quality(it)}.filter {it.second+.05f<old}
+        }.distinct().map {it to index.quality(it)}.filter {it.second+.05f<old}
             .sortedBy {it.second}.take(2).map {it.first}
     }
     private fun plain(s:String)=s.lowercase().replace("ü","v").filter {it in 'a'..'z'}
@@ -187,8 +224,8 @@ object SpellingAssist {
             .mapIndexed {index,key->if(V3Prefs.enabled(ctx,key)) 1 shl index else 0}.fold(0){a,b->a or b}
     }
     fun allows(raw:String,reading:String):Boolean {
-        if(matchesTypedReading(raw,reading))return true
         if(correctionFlags==15)return true
+        if(matchesTypedReading(raw,reading))return true
         // A swap may cross the parser's provisional boundary (zi'a -> zai).
         // Validate the complete spelling before aligning individual syllables.
         val input=plain(raw);val target=plain(reading)
@@ -234,15 +271,7 @@ object SpellingAssist {
         override fun removeEldestEntry(eldest:MutableMap.MutableEntry<RepairKey,List<String>>?)=size>4
     }
     private fun buildRepairs(raw:String,current:()->Boolean):List<String> {
-        val syllables=Lexicon.pinyinSyllables().toHashSet()
-        fun score(word:String):Int {
-            val dp=IntArray(word.length+1){10000};dp[0]=0
-            for(i in word.indices)if(dp[i]<10000)for(n in 1..min(6,word.length-i)) {
-                val part=word.substring(i,i+n)
-                if(part in syllables)dp[i+n]=min(dp[i+n],dp[i]+10+if(n==1)8 else 0)
-            }
-            return dp.last()
-        }
+        val index=Lexicon.repairSyllables
         val variants=LinkedHashSet<String>()
         val singleEdits=HashSet<String>()
         val swaps=if(correctionFlags and 2!=0)transpositions(raw)else emptyList()
@@ -265,7 +294,7 @@ object SpellingAssist {
         variants.addAll(swaps);singleEdits.addAll(swaps)
         val single=variants.asSequence().filter {it!=raw}.map {
             if(!current())throw java.util.concurrent.CancellationException()
-            it to score(it)
+            it to (index?.score(it) ?: 10000)
         }.filter {it.second<10000}
             // Only at an unretained spelling's existing segmentation tie, don't
             // spend every slot on two edits while discarding a direct edit.
@@ -425,6 +454,9 @@ object SpellingAssist {
     fun matchesCompleteReading(raw:String,reading:String):Boolean = matchesReading(raw,reading,true)
 
     private fun matchesReading(raw: String, reading: String, complete: Boolean): Boolean {
+        // Exact plain syllables dominate large homophone pages. Restrict the
+        // shortcut to non-empty ASCII so normalized-empty inputs still differ.
+        if(raw.isNotEmpty() && raw==reading && raw.all {it in 'a'..'z'})return true
         val input = plain(raw)
         val syllables = reading.split(' ', '\'').map(::plain).filter { it.isNotEmpty() }
         if (input.isEmpty() || syllables.isEmpty()) return !complete
