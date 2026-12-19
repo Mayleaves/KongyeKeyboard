@@ -154,6 +154,7 @@
 # Production updater dialog state coverage (no installer interaction).
 -keepclassmembers class com.kongye.keyboard.SettingsActivity {
     private *** checkingUpdate$delegate;
+    private *** historyLoading;
     private *** release;
     private *** downloadedApk;
     private *** downloading;

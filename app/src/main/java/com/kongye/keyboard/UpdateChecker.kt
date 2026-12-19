@@ -23,6 +23,19 @@ object UpdateChecker {
     fun currentVersion(ctx: Context): String =
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
 
+    // Keep display text in the same transaction as the red dot. Download
+    // metadata always comes from a live check, never from preferences.
+    fun rememberCheck(ctx: Context, release: Release, current: String) {
+        val notes = release.notes.takeIf {
+            newer(release.version, current) && it.length <= 16_384 && it.isNotBlank()
+        }
+        Prefs.of(ctx).edit()
+            .putLong(Prefs.UPDATE_CHECKED, System.currentTimeMillis())
+            .putString(Prefs.UPDATE_TAG, release.tag)
+            .putString(Prefs.UPDATE_NOTES, notes)
+            .apply()
+    }
+
     /** 联网读最新版本；要在后台线程调用 */
     fun fetch(): Release {
         val conn = URL(API).openConnection() as HttpURLConnection

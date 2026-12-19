@@ -18,7 +18,6 @@ import android.provider.Settings
 import android.text.format.Formatter
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -386,13 +385,21 @@ class SettingsActivity : ComponentActivity() {
             runOnUiThread {
                 checkingUpdate=false
                 r.onSuccess { (rel,cached) ->
-                    Prefs.of(this).edit().putLong(Prefs.UPDATE_CHECKED,System.currentTimeMillis()).putString("latest_update_tag",rel.tag).apply()
-                    val newer = UpdateChecker.newer(rel.version, UpdateChecker.currentVersion(this))
+                    val current = UpdateChecker.currentVersion(this)
+                    UpdateChecker.rememberCheck(this, rel, current)
+                    val newer = UpdateChecker.newer(rel.version, current)
                     release.value = rel
                     downloadedApk.value=cached
                     downloadState.value=if(cached!=null)"安装包已下载并通过校验" else ""
                     updateState.value = if (newer) "有新版本 ${rel.tag}" else if (silent) "" else "已是最新"
-                }.onFailure { e -> if (!silent) {release.value=null;downloadedApk.value=null;updateState.value = "检查失败：${e.message ?: "网络不通"}"} }
+                }.onFailure { e ->
+                    if (!silent || updateDialogVisible.value) {
+                        release.value = null
+                        downloadedApk.value = null
+                        downloadState.value = ""
+                        updateState.value = "检查失败：${e.message ?: "网络不通"}"
+                    }
+                }
             }
         }.start()
     }
@@ -1473,7 +1480,7 @@ class SettingsActivity : ComponentActivity() {
                     Page.INPUT->R.drawable.ic_kbd
                     Page.APPEARANCE->R.drawable.ic_palette
                     Page.TOOLS->R.drawable.ic_grid
-                    else->R.drawable.ic_leaf
+                    else->R.drawable.ic_info
                 }
                 Row(Modifier.fillMaxWidth().clickable {onExpand(group.first)}.heightIn(min=48.dp).padding(start=4.dp,top=10.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
                     Image(painterResource(icon),null,Modifier.size(19.dp),colorFilter=ColorFilter.tint(pal.ink))
@@ -2951,7 +2958,7 @@ class SettingsActivity : ComponentActivity() {
 
     @Composable
     private fun UpdateEntry(pal:Pal,sub:String) {
-        val tag=release.value?.tag ?: Prefs.of(this).getString("latest_update_tag","").orEmpty()
+        val tag=release.value?.tag ?: Prefs.of(this).getString(Prefs.UPDATE_TAG,"").orEmpty()
         val newer=tag.isNotEmpty()&&UpdateChecker.newer(tag.trimStart('v','V'),UpdateChecker.currentVersion(this))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {openUpdateDialog()}.heightIn(min=48.dp).padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end=12.dp)) {
@@ -2996,8 +3003,10 @@ class SettingsActivity : ComponentActivity() {
     private fun UpdateDialog(pal: Pal, tick: Int, onHistory: () -> Unit) {
         val version = remember { UpdateChecker.currentVersion(this) }
         val rel = release.value
-        val newer = rel != null && UpdateChecker.newer(rel.version, version)
-        val ready = newer && downloadedApk.value?.isFile == true
+        val preview = if (checkingUpdate && rel == null) Prefs.of(this) else null
+        val tag = rel?.tag ?: preview?.getString(Prefs.UPDATE_TAG, "").orEmpty()
+        val newer = tag.isNotBlank() && UpdateChecker.newer(tag.trimStart('v','V'), version)
+        val ready = newer && rel != null && downloadedApk.value?.isFile == true
         val permission = remember(tick) { packageManager.canRequestPackageInstalls() }
         val installation by AppUpdate.installation.collectAsState()
         val session = installation as? AppUpdate.Installation.Installing
@@ -3064,20 +3073,17 @@ class SettingsActivity : ComponentActivity() {
             rel.apkUrl == null -> "暂无适配本机的安装包。"
             else -> "下载完成后即可安装。"
         }
-        val notes = remember(rel?.tag, rel?.notes) {
-            if (rel == null || rel.notes.isBlank()) emptyList() else parseDialogNotes(rel.notes)
+        val source = if (newer) rel?.notes ?: preview?.getString(Prefs.UPDATE_NOTES, "") else null
+        val notes = remember(source) {
+            if (source.isNullOrBlank()) emptyList() else parseDialogNotes(source)
         }
         val showNotes = newer && !complete && !ready && notes.isNotEmpty()
+        val checkingNotes = checkingUpdate && showNotes && !transferring
         val isError = failure != null || (!checkingUpdate && rel == null)
         val detailBanner = detail?.takeUnless { showNotes && it == "下载完成后即可安装。" }
         val showNoticeBanner = !complete && failure == null && downloadState.value.isNotBlank()
         val dark = pal == DARK
         val notesBg = if (dark) Color(0xFF14151A) else Color(0xFFF6F7FA)
-        val iconBg = when {
-            isError -> pal.bad.copy(alpha = if (dark) .16f else .10f)
-            complete -> pal.ok.copy(alpha = if (dark) .16f else .11f)
-            else -> pal.accent.copy(alpha = if (dark) .16f else .10f)
-        }
         val iconTint = when {
             isError -> pal.bad
             complete -> pal.ok
@@ -3092,14 +3098,12 @@ class SettingsActivity : ComponentActivity() {
                     .clip(RoundedCornerShape(26.dp))
                     .background(pal.card)
                     .border(1.dp, pal.line.copy(alpha = if (dark) .95f else .8f), RoundedCornerShape(26.dp))
-                    .animateContentSize(animationSpec = tween(180))
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
-                        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(iconBg)
-                            .border(1.dp, iconTint.copy(alpha = if (dark) .22f else .14f), RoundedCornerShape(14.dp)),
+                        Modifier.size(44.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (checkingUpdate) UpdateCheckIcon(pal, 21.dp)
@@ -3133,7 +3137,7 @@ class SettingsActivity : ComponentActivity() {
                                         .padding(horizontal = 7.dp, vertical = 2.dp),
                                 ) {
                                     BasicText(
-                                        rel?.tag.orEmpty(),
+                                        tag,
                                         style = TextStyle(color = pal.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                                     )
                                 }
@@ -3152,7 +3156,7 @@ class SettingsActivity : ComponentActivity() {
                             colorFilter = ColorFilter.tint(pal.text2))
                     }
                 }
-                if (transferring || checkingUpdate) {
+                if (transferring || (checkingUpdate && !checkingNotes)) {
                     UpdateProgress(pal, progressText, progressValue, progress, when {
                         validatingUpdate.value -> "正在核对签名与文件完整性"
                         downloading.value -> "下载完成后将自动校验并准备安装"
@@ -3199,7 +3203,7 @@ class SettingsActivity : ComponentActivity() {
                         }
                     }
                     if (showNotes) {
-                        val noteScroll = rememberScrollState()
+                        val noteScroll = androidx.compose.runtime.key(tag) { rememberScrollState() }
                         Box(
                             Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 272.dp)
                                 .clip(RoundedCornerShape(16.dp)).background(notesBg)
@@ -3210,16 +3214,16 @@ class SettingsActivity : ComponentActivity() {
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                BasicText(
-                                    "更新内容",
-                                    style = TextStyle(color = pal.text2, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                val headingStyle = TextStyle(
+                                    color = pal.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp,
                                 )
+                                BasicText("更新内容", style = headingStyle)
                                 notes.forEach { block ->
                                     when (block) {
                                         is DialogNoteBlock.Heading -> BasicText(
                                             block.text,
                                             Modifier.padding(top = 3.dp),
-                                            style = TextStyle(color = pal.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp),
+                                            style = headingStyle,
                                         )
                                         is DialogNoteBlock.Bullet -> Row(
                                             Modifier.fillMaxWidth(),
@@ -3278,6 +3282,9 @@ class SettingsActivity : ComponentActivity() {
                     when {
                         downloading.value && !validatingUpdate.value -> DialogActionButton(pal, "取消下载", false) { updateDownloadCancelled = true }
                         confirmation != null -> DialogActionButton(pal, "继续安装", true) { AppUpdate.requestConfirmation(this@SettingsActivity, confirmation) }
+                        checkingNotes -> Box(Modifier.height(42.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                            BasicText("正在核对", style = TextStyle(color = pal.text2, fontSize = 14.sp))
+                        }
                         transferring || complete || checkingUpdate -> DialogActionButton(pal, "关闭", complete, dismiss)
                         ready && rel != null -> DialogActionButton(pal, if (permission) "安装更新" else "允许安装", true) { installUpdate(rel) }
                         newer && rel != null && rel.apkUrl != null -> DialogActionButton(pal, "下载更新", true) {

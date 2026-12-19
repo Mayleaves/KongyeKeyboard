@@ -49,6 +49,8 @@ EXTRA_MODES = {'pinyin-adversarial', 'pinyin-400', 'umlaut-display', 'fuzzy-swit
                'landscape-editor', 'sink-editor', 'composition', 'phone-smoke','phone-fast-typing','phone-fast-typing-warm',
                'typing-stats', 'stats-report-ui', 'input-coverage', 'candidate-pinyin-selection', 'candidate-mode', 'partial-delete', 'handwriting-touch','handwriting-punctuation','handwriting-symbols','touch-recognition','fast-typing','fast-typing-warm','clip-suggestion','live-240'}
 EXTRA_MODES.add('floating-edit')
+UPDATE_MODES = {'app-update', 'update-dialog'}
+EXTRA_MODES.update(UPDATE_MODES)
 EXTRA_MODES.add('split-gap')
 EXTRA_MODES.update({'intent-engine','first-restore','primary-prefix'})
 EXTRA_MODES.add('note-delete')
@@ -171,6 +173,8 @@ def main():
     p.add_argument('--phone-ui',action='store_true',help='Use only after explicit user authorization; enables confined phone UI tests')
     p.add_argument('--require-native-batch',action='store_true',help='Require real batch hits in fast-typing profiles')
     args = p.parse_args()
+    if UPDATE_MODES.intersection(args.modes) and (not re.fullmatch(r'emulator-\d+', args.serial) or args.phone_ui):
+        p.error('Updater fixtures require the dedicated emulator')
     if {'intent-engine','first-restore','primary-prefix','english-priority','swap-preview'}.intersection(args.modes) and not re.fullmatch(r'emulator-\d+',args.serial) and not (args.phone_ui and args.phone_checkpoint):
         p.error('Engine intent checks require the private physical-device checkpoint')
     if 'split-gap' in args.modes and not re.fullmatch(r'emulator-\d+',args.serial) and not (args.phone_ui and args.phone_checkpoint):

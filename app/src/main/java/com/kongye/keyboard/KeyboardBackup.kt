@@ -24,7 +24,7 @@ object KeyboardBackup {
     private val lock=ReentrantLock()
     private const val LIMIT=256L*1024*1024
     private const val FILE_LIMIT=64L*1024*1024
-    private val excluded=setOf(Prefs.UPDATE_CHECKED,"latest_update_tag","notification_requested",Prefs.COUNT_DATE,Prefs.COUNT_TODAY)
+    private val excluded=setOf(Prefs.UPDATE_CHECKED,Prefs.UPDATE_TAG,Prefs.UPDATE_NOTES,"notification_requested",Prefs.COUNT_DATE,Prefs.COUNT_TODAY)
     private fun exportable(key:String,clipboard:Boolean)=key !in excluded&&!key.contains("secret",true)&&!key.contains("token",true)&&!key.contains("api_key",true)&&!key.startsWith("backup_")&&(clipboard||key!=Prefs.CLIP_CATS)
     private fun deleteTree(file:File) {
         if(!file.exists())return

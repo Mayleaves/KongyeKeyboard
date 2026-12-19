@@ -67,10 +67,13 @@ object UpdateDialogRegression {
         fun <T> state(name:String)=SettingsActivity::class.java.getDeclaredField(name).apply {isAccessible=true}.get(activity.get()) as MutableState<T>
         fun checking()=state<Boolean>("checkingUpdate\$delegate").value
         val prefs=Prefs.of(ctx);val previousCheck=prefs.getLong(Prefs.UPDATE_CHECKED,0L);val hadCheck=prefs.contains(Prefs.UPDATE_CHECKED)
+        val previousTag=prefs.getString(Prefs.UPDATE_TAG,null)
+        val previousNotes=prefs.getString(Prefs.UPDATE_NOTES,null)
         try {
+            prefs.edit().putLong(Prefs.UPDATE_CHECKED,System.currentTimeMillis()).commit()
             ui {AppUpdate.clearInstallationResult(ctx)}
             home();click("输入设置");capture("01-菜单同宽对齐-小箭头")
-            click("关于");click("检查更新")
+            click("关于");capture("05-about");click("检查更新")
             waitFor("real network check finished"){!checking()&&has("更新历史")}
             val rel=state<UpdateChecker.Release?>("release");val file=state<File?>("downloadedApk");val download=state<Boolean>("downloading");val message=state<String>("updateState");val progress=state<String>("downloadState")
             val fraction=state<Float?>("downloadProgress");val validating=state<Boolean>("validatingUpdate")
@@ -95,10 +98,50 @@ object UpdateDialogRegression {
                 waitFor("checking icon stops"){!rotating()}
                 i.sendStatus(0,Bundle().apply {putString("stream","Refresh icon changes rendered pixels while checking and stops when checking finishes\n")})
                 val version=UpdateChecker.currentVersion(ctx)
+                val sample = "统一更新弹窗标题样式，移除图标底色。\n\n## 下载\n\n大多数安卓手机请选择 **arm64**。"
+                ui {
+                    rel.value=UpdateChecker.Release("v99.0.0",sample,"https://github.com/Mayleaves/KongyeKeyboard/releases/download/v99.0.0/test.apk","")
+                    file.value=null;progress.value=""
+                }
+                waitFor("update note headings"){has("更新内容")&&has("下载")&&has("下载更新")}
+                val headings = nodes()
+                fun headingBounds(label:String):android.graphics.Rect {
+                    val node = headings.first {it.isVisibleToUser && it.text?.toString()==label}
+                    return android.graphics.Rect().also { node.getBoundsInScreen(it) }
+                }
+                val first = headingBounds("更新内容")
+                val second = headingBounds("下载")
+                check(first.left == second.left && first.height() == second.height() && first.height() > 0) {
+                    "Misaligned update headings: $first, $second"
+                }
+                capture("06-headings")
+                i.sendStatus(0,Bundle().apply {putString("stream","UPDATE HEADINGS PASSED: $first, $second\n")})
                 val richNotes="# 空叶键盘 99.0.0\n\n- 修复双指快打时触点 ID 复用覆盖待提交字母的问题，按按下顺序独立排队；补齐按键行间的触控空隙。\n- 邻键纠错增加有预算的备用拼写分支，保留原候选优先级；补齐重复尾字母的完整消费纠错。\n- 最近表情中的长颜文字按内容宽度排列，避免越界或相互重叠；点击区域随条目宽度调整。\n- 悬浮键盘工具按钮显示持续选中底色，拼音气泡与圆角卡片自然衔接。\n- 搜索键盘打开时，点击菜单立即横向切页，键盘同时收起，取消等待步骤；保留搜索内容和首页滚动位置。\n- 优化打字报告与更新弹窗视觉层级，支持 `arm64` 与通用安装包校验。"
                 val future=UpdateChecker.Release("v99.0.0",richNotes,"https://github.com/Mayleaves/KongyeKeyboard/releases/download/v99.0.0/test.apk","")
-                ui {rel.value=future;file.value=null;message.value="有新版本 v99.0.0";progress.value="下载已取消"}
+                fun anchors():List<Int> {
+                    val tree=nodes()
+                    return listOf("关闭更新弹窗","更新内容","更新历史").map { label ->
+                        val node=tree.first {it.isVisibleToUser && (it.text?.toString()==label || it.contentDescription?.toString()==label)}
+                        android.graphics.Rect().also {node.getBoundsInScreen(it)}.top
+                    }
+                }
+                ui {
+                    UpdateChecker.rememberCheck(ctx,future,version)
+                    rel.value=null;file.value=null;progress.value="";checkState.value=true
+                }
+                waitFor("cached preview before reply"){has("正在核对")&&has("更新内容")&&has(future.tag)}
+                check(!has("下载更新")&&!has("安装更新")&&!hasProgress(null))
+                val before=anchors()
+                SystemClock.sleep(800)
+                check(anchors()==before && has("正在核对") && !has("下载更新"))
+                ui {rel.value=future;message.value="有新版本 v99.0.0";checkState.value=false}
                 waitFor("download required"){has("发现新版本")&&has("下载更新")&&has("更新内容")&&!has("空叶键盘 99.0.0")};check(!has("安装更新"))
+                check(anchors()==before) {"Dialog jumped after server response: $before -> ${anchors()}"}
+                ui {checkState.value=true}
+                waitFor("warm preview"){has("正在核对")&&has("更新内容")&&!has("下载更新")}
+                check(anchors()==before)
+                ui {checkState.value=false;progress.value="下载已取消"}
+                i.sendStatus(0,Bundle().apply {putString("stream","UPDATE PREVIEW PASSED: cached, delayed 800ms, confirmed and warm positions $before\n")})
                 capture("02-检查更新-原页面弹窗")
                 ui {progress.value=""}
                 ui {download.value=true;fraction.value=.37f}
@@ -116,8 +159,13 @@ object UpdateDialogRegression {
                 ui {rel.value=future;file.value=File(ctx.applicationInfo.sourceDir)}
                 val granted=ctx.packageManager.canRequestPackageInstalls()
                 waitFor("validated package action"){has(if(granted)"安装更新" else "允许安装")}
-                ui {file.value=null;rel.value=UpdateChecker.Release("v"+version,"",null,"")}
+                ui {
+                    file.value=null;rel.value=UpdateChecker.Release("v"+version,"",null,"")
+                    UpdateChecker.rememberCheck(ctx,rel.value!!,version)
+                }
+                check(!prefs.contains(Prefs.UPDATE_NOTES))
                 waitFor("up to date"){has("当前版本 v"+version+"，已是最新版本。")};check(!has("下载更新")&&!has("安装更新"))
+                capture("07-current")
                 ui {rel.value=null;message.value="检查失败：测试连接失败"}
                 waitFor("retry after failure"){has("检查失败：测试连接失败")&&has("重新检查")};check(!has("下载更新")&&!has("安装更新"))
             } finally {
@@ -158,7 +206,8 @@ object UpdateDialogRegression {
             i.sendStatus(0,Bundle().apply {putString("stream","UPDATE DIALOG PASSED: real check, original page/search preserved; verified known-size and unknown-size progress bars, validation, missing APK, cached APK with actual permission, current version and failure states. Installer was not launched.\n")})
         } finally {
             app.unregisterActivityLifecycleCallbacks(callback)
-            ui {prefs.edit().apply {if(hadCheck)putLong(Prefs.UPDATE_CHECKED,previousCheck)else remove(Prefs.UPDATE_CHECKED)}.commit()}
+            ui {prefs.edit().putString(Prefs.UPDATE_TAG,previousTag).putString(Prefs.UPDATE_NOTES,previousNotes)
+                .apply {if(hadCheck)putLong(Prefs.UPDATE_CHECKED,previousCheck)else remove(Prefs.UPDATE_CHECKED)}.commit()}
         }
     }
 }

@@ -1359,7 +1359,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         if (key == Prefs.FUZZY) { Lexicon.fuzzyRules = Prefs.fuzzy(this); if (seq.isNotEmpty()) refreshComposing(); return }
         if(key==V3Prefs.PINYIN_POSITION && appComposing) clearAppComposition()
         if (root == null || key in setOf(Prefs.ZH, Prefs.RECENT_EMOJI, Prefs.RECENT_SYM, Prefs.COUNT_TODAY, Prefs.COUNT_DATE, Prefs.FLOAT_X, Prefs.FLOAT_Y,
-                Prefs.TRANS_TO, Prefs.VOICE_LANG, Prefs.VOICE_OFFLINE, Prefs.UPDATE_CHECKED)) return
+                Prefs.TRANS_TO, Prefs.VOICE_LANG, Prefs.VOICE_OFFLINE, Prefs.UPDATE_CHECKED, Prefs.UPDATE_TAG, Prefs.UPDATE_NOTES)) return
         if(key==Prefs.FAV_EMOJI) {
             (panelHost.getChildAt(0) as? EmojiPanel)?.updateFavs(favEmoji());return
         }

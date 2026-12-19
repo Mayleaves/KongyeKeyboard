@@ -64,6 +64,8 @@ object Prefs {
     /** 系统自动填充候选显示在工具栏（true）还是用系统下拉框（false），安卓 11 起 */
     const val VAULT_INLINE = "vault_inline"
     const val UPDATE_CHECKED = "update_checked"
+    const val UPDATE_TAG = "latest_update_tag"
+    const val UPDATE_NOTES = "latest_update_notes"
     /** 空格长按：0 光标模式，1 连续输入空格，2 开关语音 */
     const val SPACE_LONG = "space_long"
     /** 已经装好系统的离线语音包：识别时优先离线 */

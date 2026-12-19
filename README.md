@@ -1,8 +1,23 @@
 # 空叶键盘
 
-[下载APK](https://github.com/Mayleaves/KongyeKeyboard/releases/latest) · [更新日志](https://github.com/Mayleaves/KongyeKeyboard/releases)
+[下载 APK](https://github.com/Mayleaves/KongyeKeyboard/releases/latest) · [软件截图](#软件截图) · [安装说明](#安装) · [更新日志](https://github.com/Mayleaves/KongyeKeyboard/releases)
 
-空叶键盘是一款开源的 Android 中文输入法，支持全拼、简拼、中英混输、手写和语音输入。基础中英文输入与单字手写可离线使用，整句增强词库、语音和翻译模型可在「离线资源」中按需下载。
+空叶键盘是一款开源的 Android 中文输入法。你可以用全拼、简拼或混拼打字，遇到生字就切到手写，查看候选字的读音。基础中英文输入与单字手写可离线使用，整句增强词库、语音和翻译模型可在「离线资源」中按需下载。
+
+## 软件截图
+
+| 拼音与候选 | 手写与注音 | 深色模式下的表情面板 |
+| :---: | :---: | :---: |
+| [![用拼音输入「我们去公园」](docs/screenshots/pinyin.png)](docs/screenshots/pinyin.png) | [![手写「山」并查看候选字的带调拼音](docs/screenshots/handwriting.png)](docs/screenshots/handwriting.png) | [![深色键盘的表情分类与常用表情](docs/screenshots/emoji-dark.png)](docs/screenshots/emoji-dark.png) |
+
+<details>
+<summary>查看设置首页、键盘布局和主题预览</summary>
+
+| 设置首页 | 键盘布局 | 主题与外观 |
+| :---: | :---: | :---: |
+| [![设置首页的输入法状态和功能入口](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![选择中文键位、分体或悬浮键盘及单手模式](docs/screenshots/layouts.png)](docs/screenshots/layouts.png) | [![预览键盘主题，调整透明度和明暗模式](docs/screenshots/themes.png)](docs/screenshots/themes.png) |
+
+</details>
 
 ## 主要功能
 
