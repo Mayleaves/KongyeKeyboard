@@ -92,6 +92,7 @@
 -keep class com.kongye.keyboard.MarkdownTextView { *; }
 -keep class com.kongye.keyboard.FlickPreviewView { *; }
 -keep class com.kongye.keyboard.CandidateBar** { *; }
+-keep class com.kongye.keyboard.BottomStrip { public *; }
 -keep class com.kongye.keyboard.CellGridView { *; }
 -keep class com.kongye.keyboard.EmojiPanel { *; }
 -keep class com.kongye.keyboard.EmojiData { *; }

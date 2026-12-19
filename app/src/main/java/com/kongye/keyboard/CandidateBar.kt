@@ -351,9 +351,13 @@ class CandidateBar(context: Context) : View(context) {
     private fun drawClipSuggest(c: Canvas) {
         val cy = height / 2f
         val pill = clipPillBounds()
-        fill.color = if (clipPressedZone == 1) skin.keyDown else skin.keyBg
+        // Use the same toolbar grey as the bottom strip. A translucent wash
+        // follows the keyboard background, including gradient themes.
+        val fg = skin.barFg
+        val alpha = if (skin.dark) 32 else 24
+        fill.color = withAlpha(fg, if (clipPressedZone == 1) alpha * 2 else alpha)
         c.drawRoundRect(pill, 15 * d, 15 * d, fill)
-        icons.draw(c, R.drawable.ic_clip, pill.left + 18 * d, cy, 17f, skin.barFg)
+        icons.draw(c, R.drawable.ic_clip, pill.left + 18 * d, cy, 17f, fg)
         text.color = skin.candFg
         val left = pill.left + 34 * d
         val availW = max(0f, pill.right - left - 12 * d)
@@ -364,12 +368,12 @@ class CandidateBar(context: Context) : View(context) {
             fill.color = skin.keyDown
             c.drawCircle(22 * d, cy, 14 * d, fill)
         }
-        icons.draw(c, R.drawable.ic_split, 22 * d, cy, 17f, skin.modFg)
+        icons.draw(c, R.drawable.ic_split, 22 * d, cy, 17f, fg)
         if (clipPressedZone == 3) {
             fill.color = skin.keyDown
             c.drawCircle(width - 20 * d, cy, 14 * d, fill)
         }
-        icons.draw(c, R.drawable.ic_close, width - 20 * d, cy, 17f, skin.barFg)
+        icons.draw(c, R.drawable.ic_close, width - 20 * d, cy, 17f, fg)
     }
 
     /** 长按编辑工具后：整条变成一个提示，左右滑移动光标 */

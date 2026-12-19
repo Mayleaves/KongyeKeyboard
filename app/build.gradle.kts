@@ -16,9 +16,9 @@ android {
         if (nativeBatchLab) applicationId = "com.kongye.keyboard.batchlab"
         minSdk = 26
         targetSdk = 36
-        versionCode = 152
-        versionName = "4.3.20"
-        if (nativeBatchLab) versionName = "4.3.20-native-lab"
+        versionCode = 153
+        versionName = "4.3.21"
+        if (nativeBatchLab) versionName = "4.3.21-native-lab"
         testInstrumentationRunner = "com.kongye.keyboard.OfflineResourcesCheck"
         // ML Kit 的识别、翻译带原生库；只要 64 位 ARM，安装包小很多
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
