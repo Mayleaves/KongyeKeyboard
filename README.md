@@ -10,6 +10,10 @@
 | :---: | :---: | :---: |
 | [![用拼音输入「我们去公园」](docs/screenshots/pinyin.png)](docs/screenshots/pinyin.png) | [![手写「山」并查看候选字的带调拼音](docs/screenshots/handwriting.png)](docs/screenshots/handwriting.png) | [![深色键盘的表情分类与常用表情](docs/screenshots/emoji-dark.png)](docs/screenshots/emoji-dark.png) |
 
+| 数字键盘 | 符号面板 |
+| :---: | :---: |
+| [![空叶皮肤的数字键盘与左侧符号栏](docs/screenshots/numbers.png)](docs/screenshots/numbers.png) | [![空叶皮肤的符号面板与分类栏](docs/screenshots/symbols.png)](docs/screenshots/symbols.png) |
+
 <details>
 <summary>查看设置首页、键盘布局和主题预览</summary>
 

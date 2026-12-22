@@ -13,7 +13,7 @@ import android.widget.LinearLayout
 import java.io.File
 
 object KeyboardPanelRegression {
-    fun run(i:Instrumentation) {
+    fun run(i:Instrumentation,token:String) {
         check(android.os.Build.MODEL.startsWith("sdk_"))
         val ctx=i.targetContext
         val a=i.startActivitySync(Intent(ctx,SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -32,6 +32,7 @@ object KeyboardPanelRegression {
             v.draw(Canvas(b));File(folder,"$name.png").outputStream().use {b.compress(Bitmap.CompressFormat.PNG,100,it)};b.recycle()
         }
         ui {
+            LeafKeyRegression.run(a,folder,token)
             check(EmojiData.isKaomoji(recent[0])&&!EmojiData.isKaomoji(recent[2])&&!EmojiData.isKaomoji(recent[4]))
             for(width in listOf(240,360,720)) {
                 val grid=CellGridView(a).apply {columns=8;textSize=26f;adaptiveText=true;items=recent;onPick={chosen.add(recent[it])}}

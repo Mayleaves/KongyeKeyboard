@@ -9,7 +9,9 @@ import java.security.MessageDigest
 /** Native replay only. Never create an input connection or open the IME. */
 object FirstRestoreProbe {
     fun run(i:Instrumentation,token:String,authorized:Boolean,checkpoint:String,mode:String) {
-        check(mode=="first-restore" || mode=="primary-prefix")
+        val burst=mode in setOf("initial-burst","initial-pairs","initial-order")
+        check(mode=="first-restore" || mode=="primary-prefix" || burst)
+        if(burst)check(!authorized && Build.HARDWARE=="ranchu" && Build.MODEL.startsWith("sdk_"))
         val ctx=i.targetContext
         check(Build.HARDWARE=="ranchu" || authorized && checkpoint.matches(Regex("[a-f0-9]{32}")) &&
             File(ctx.filesDir,"qa-phone-checkpoint-$checkpoint.bin").isFile)
@@ -35,7 +37,8 @@ object FirstRestoreProbe {
             SpellingAssist.configure(ctx)
             Lexicon.fuzzyRules=Prefs.fuzzy(ctx)
             result.put("correctionFlags",SpellingAssist.correctionFlags).put("fuzzyCount",Lexicon.fuzzyRules.size)
-            if(mode=="primary-prefix")comparePrefixes(result)
+            if(burst)InitialBurstProbe.run(result,mode)
+            else if(mode=="primary-prefix")comparePrefixes(result)
             else KeyboardResponseProbe.compareFirstRestore(result,i,authorized,checkpoint)
         } catch(t:Throwable) {
             error=t.javaClass.simpleName

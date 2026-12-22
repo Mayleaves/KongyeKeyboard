@@ -57,7 +57,11 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if(mode.startsWith("phone-checkpoint-")){DeviceStateCheckpoint.run(this,corpusRunToken,mode.substring("phone-checkpoint-".length()),phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if(mode.startsWith("personal-provenance-")){PersonalProvenanceRegression.INSTANCE.run(this,corpusRunToken,mode);finish(Activity.RESULT_OK,new Bundle());return;}
             Context ctx = getTargetContext();
-            if ("first-restore".equals(mode) || "primary-prefix".equals(mode)) {FirstRestoreProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,checkpointToken,mode);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("first-restore".equals(mode) || "primary-prefix".equals(mode) ||
+                    "initial-burst".equals(mode) || "initial-pairs".equals(mode) || "initial-order".equals(mode)) {
+                FirstRestoreProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,checkpointToken,mode);
+                finish(Activity.RESULT_OK,new Bundle());return;
+            }
             if ("intent-engine".equals(mode)) {IntentEngineProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,checkpointToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("number-symbols-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runNumberSymbols(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("number-symbols".equals(mode)) {NumberSymbolRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
@@ -109,6 +113,26 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("sms-freshness".equals(mode)) {SmsFreshnessRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("sms-priority".equals(mode)) {SmsPriorityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fast-typing".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("live-frame-sample".equals(mode)) {
+                require(!phoneUiAuthorized,"Emulator only");
+                FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,false,false,true,true,false,true);
+                finish(Activity.RESULT_OK,new Bundle());return;
+            }
+            if ("live-frame-reverse".equals(mode)) {
+                require(!phoneUiAuthorized,"Emulator only");
+                FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,false,false,true,true,true);
+                finish(Activity.RESULT_OK,new Bundle());return;
+            }
+            if ("live-frame".equals(mode)) {
+                require(!phoneUiAuthorized,"Emulator only");
+                FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,false,false,true,true);
+                finish(Activity.RESULT_OK,new Bundle());return;
+            }
+            if ("live-backlog".equals(mode)) {
+                require(!phoneUiAuthorized,"Emulator only");
+                FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,false,false,true);
+                finish(Activity.RESULT_OK,new Bundle());return;
+            }
             if ("tap-prefix".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,true,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("tap-refresh".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("repair-response".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true);finish(Activity.RESULT_OK,new Bundle());return;}
@@ -126,7 +150,7 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("phone-smoke-landscape".equals(mode)) {PhoneSmokeRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("phone-edit".equals(mode)) {PhoneSmokeRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,false,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("phone-edit-landscape".equals(mode)) {PhoneSmokeRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,true,true);finish(Activity.RESULT_OK,new Bundle());return;}
-            if ("keyboard-panels".equals(mode)) {KeyboardPanelRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("keyboard-panels".equals(mode)) {KeyboardPanelRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("home-search-back".equals(mode)) {HomeSearchBackRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("settings-navigation".equals(mode)) {SettingsNavigationRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("input-coverage".equals(mode)) {InputCoverageRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}

@@ -220,3 +220,9 @@
 -keepclassmembers class com.kongye.keyboard.KongyeIME {
     public void observeTestComposition*(kotlin.jvm.functions.Function2);
 }
+
+
+# Preserve the production symbol board constructor for offscreen release checks.
+-keepclassmembers,allowobfuscation class com.kongye.keyboard.SymbolBoard {
+    public <init>(...);
+}

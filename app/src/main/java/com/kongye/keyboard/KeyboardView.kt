@@ -167,6 +167,7 @@ class KeyboardView(context: Context) : View(context) {
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glassStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val mediumTypeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
     private val path = Path()
     private val radii = FloatArray(8)
     private val handler = Handler(Looper.getMainLooper())
@@ -351,13 +352,8 @@ class KeyboardView(context: Context) : View(context) {
 
     /** Edit outlines follow the same key contour, including the leaf-shaped corners. */
     fun drawPreviewOutline(canvas:Canvas,rect:RectF,sideColumn:Boolean,paint:Paint) {
-        if(sideColumn) {
-            val radius=skin.radius*d
-            canvas.drawRoundRect(rect,radius,radius,paint)
-        } else {
-            buildShape(rect)
-            canvas.drawPath(path,paint)
-        }
+        buildShape(rect)
+        canvas.drawPath(path,paint)
     }
 
     private fun findKey(x: Float, y: Float): Key? {
@@ -474,13 +470,7 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun buildShape(r: RectF) {
-        path.reset()
-        val big: Float
-        val small: Float
-        if (skin.leafCorners) { big = skin.radius * d; small = 4 * d } else { big = skin.radius * d; small = big }
-        radii[0] = big; radii[1] = big; radii[2] = small; radii[3] = small
-        radii[4] = big; radii[5] = big; radii[6] = small; radii[7] = small
-        path.addRoundRect(r, radii, Path.Direction.CW)
+        skin.keyPath(path,r,d,radii)
     }
 
     private fun drawKey(c: Canvas, k: Key, p: Press?) {
@@ -578,7 +568,8 @@ class KeyboardView(context: Context) : View(context) {
             Kind.SPACE -> if (k.icon != 0) icons.draw(c, k.icon, cx, cy, 24f, withAlpha(fg, 170))
             Kind.SYM, Kind.NUM, Kind.ABC, Kind.SEP, Kind.RESET -> {
                 if (k.icon != 0) icons.draw(c, k.icon, cx, cy, 22f, fg)
-                else drawText(c, k.label, cx, cy, if (k.label.any { it.code > 0x2E80 }) 16f else 15f, fg)
+                else drawText(c, k.label, cx, cy, if (k.label.any { it.code > 0x2E80 }) 16f else 15f, fg,
+                    medium=k.kind==Kind.NUM && k.label=="123")
                 k.hint?.let { drawHint(c, it, r.right - 5 * d, r.top + 3 * d, Paint.Align.RIGHT, 10f, s.hintFg) }
             }
             Kind.LANG -> drawLang(c, cx, cy, fg)
@@ -637,10 +628,10 @@ class KeyboardView(context: Context) : View(context) {
         c.drawText(h, x, top - hintPaint.ascent(), hintPaint)
     }
 
-    private fun drawText(c: Canvas, s: String, cx: Float, cy: Float, sizeDp: Float, color: Int, bold: Boolean = false) {
+    private fun drawText(c: Canvas, s: String, cx: Float, cy: Float, sizeDp: Float, color: Int, bold: Boolean = false, medium:Boolean=false) {
         text.textSize = sizeDp * d
         text.color = color
-        text.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        text.typeface = if(medium)mediumTypeface else if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         val fm = text.fontMetrics
         c.drawText(s, cx, cy - (fm.ascent + fm.descent) / 2, text)
     }
@@ -664,11 +655,16 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun drawSide(c: Canvas, list: List<String>) {
         val r = sideRect
-        val rad = skin.radius * d
+        buildShape(r)
+        if(skin.keyShadow!=0) {
+            c.save();c.translate(0f,d)
+            fill.color=skin.keyShadow;c.drawPath(path,fill)
+            c.restore()
+        }
         fill.color = skin.keyBg
-        c.drawRoundRect(r, rad, rad, fill)
+        c.drawPath(path,fill)
         c.save()
-        c.clipRect(r)
+        c.clipPath(path)
         val ih = sideItemH()
         for ((i, s) in list.withIndex()) {
             val top = r.top + i * ih - sideScroll
@@ -698,9 +694,9 @@ class KeyboardView(context: Context) : View(context) {
             }
         }
         side?.let {
-            val rad = skin.radius * d
+            buildShape(sideRect)
             fill.color = blankColor
-            c.drawRoundRect(sideRect, rad, rad, fill)
+            c.drawPath(path,fill)
         }
     }
 

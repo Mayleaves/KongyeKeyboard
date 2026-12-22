@@ -121,17 +121,19 @@ class SymbolBoard(
         orientation = VERTICAL
         val initialCats = catsProvider()
         addView(pager, lp(MATCH, 0, 1f))
+        val shadowDrop=if(skin.keyShadow==0)0 else max(1,kotlin.math.round(d).toInt())
         val bottom = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((5 * d).toInt(), (4 * d).toInt(), (5 * d).toInt(), (6 * d).toInt())
+            setPadding((5 * d).toInt(), (4 * d).toInt(), (5 * d).toInt(), (6 * d).toInt()-shadowDrop)
         }
-        val keyH = (44 * d).toInt()
+        val keyH = (44 * d).toInt()+shadowDrop
         fun modKey(label: String?, icon: Int, w: Float, f: () -> Unit, repeat: Boolean = false): View {
             val v: View = if (icon != 0) IconButton(context, icon, skin.modFg, 22f) {} else TextView(context).apply {
                 text = label; textSize = 16f; gravity = Gravity.CENTER; setTextColor(skin.modFg)
+                if(label=="123")typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
             }
-            v.background = roundBg(skin.modBg, skin.radius * d)
+            v.background = skin.raisedKeyBackground(skin.modBg,d)
             if (repeat) v.repeatOnHold(f) else v.setOnClickListener { f() }
             bottom.addView(v, lp(0, keyH, w).apply { marginEnd = (5 * d).toInt() })
             return v
@@ -141,7 +143,8 @@ class SymbolBoard(
         val tabs=CategoryLabels(initialCats.map {it.first},curCat) {pager.select(it)}
         val scroller=HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled=false
-            background=roundBg(skin.modBg,skin.radius*d)
+            background=skin.raisedKeyBackground(skin.modBg,d)
+            clipToOutline=true
         }
         fun centered(index:Int):Float {
             val center=tabs.centerOf(index)
@@ -165,15 +168,17 @@ class SymbolBoard(
     /** Fixed label widths; the pill, underline and scrolling share the page's progress. */
     private inner class CategoryLabels(names:List<String>,selected:Int,onPick:(Int)->Unit):LinearLayout(context) {
         private val fill=Paint(Paint.ANTI_ALIAS_FLAG)
+        private val contour=Path()
+        private val corners=FloatArray(8)
         private var from=selected
         private var to=selected
         private var fraction=0f
         init {
             orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setWillNotDraw(false)
-            val measure=Paint(Paint.ANTI_ALIAS_FLAG).apply {textSize=15.5f*d;typeface=Typeface.DEFAULT_BOLD}
+            val measure=Paint(Paint.ANTI_ALIAS_FLAG).apply {textSize=15.5f*d;typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)}
             names.forEachIndexed {i,name ->
                 addView(TextView(context).apply {
-                    text=name;textSize=15.5f;gravity=Gravity.CENTER
+                    text=name;textSize=15.5f;gravity=Gravity.CENTER;typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
                     setTextColor(if(i==selected) skin.candFg else skin.barFg)
                     setOnClickListener {onPick(i)}
                 },lp(kotlin.math.ceil(measure.measureText(name)+30*d).toInt(),(44*d).toInt()))
@@ -195,7 +200,8 @@ class SymbolBoard(
             val left=start.left+(end.left-start.left)*fraction
             val right=start.right+(end.right-start.right)*fraction
             fill.color=withAlpha(skin.candFg,22)
-            c.drawRoundRect(RectF(left,0f,right,height.toFloat()),skin.radius*d,skin.radius*d,fill)
+            skin.keyPath(contour,RectF(left,0f,right,height.toFloat()),d,corners)
+            c.drawPath(contour,fill)
             fill.color=skin.candHi
             val center=(left+right)/2f
             c.drawRoundRect(RectF(center-10*d,height-4*d,center+10*d,height-2*d),d,d,fill)
@@ -204,6 +210,8 @@ class SymbolBoard(
 
     private inner class SymGrid(var items: List<String>) : View(context) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val contour=Path()
+        private val corners=FloatArray(8)
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
         private val cols get() = if (items.any { it.length > 3 }) 3 else 7
         private val pad get() = 5 * d
@@ -240,15 +248,15 @@ class SymbolBoard(
                 c.drawText("还没有用过的符号", width / 2f, 40 * d, text)
                 return
             }
-            val rad = skin.radius * d
             for ((i, s) in items.withIndex()) {
                 val r = cell(i)
+                skin.keyPath(contour,r,d,corners)
                 if (skin.keyShadow != 0) {
                     fill.color = skin.keyShadow
-                    c.drawRoundRect(RectF(r.left, r.top + d, r.right, r.bottom + d), rad, rad, fill)
+                    c.save();c.translate(0f,d);c.drawPath(contour,fill);c.restore()
                 }
                 fill.color = if (i == pressed) skin.keyDown else skin.keyBg
-                c.drawRoundRect(r, rad, rad, fill)
+                c.drawPath(contour,fill)
                 text.color = skin.keyFg
                 text.textSize = (if (s.length > 6) 13 else if (s.length > 2) 16 else 21) * d
                 val fm = text.fontMetrics

@@ -24,7 +24,7 @@ object KeyboardResponseProbe {
         var targetDraw=0L
         var revision=-1
     }
-    fun run(i:Instrumentation,ime:KongyeIME,kb:KeyboardView,bar:CandidateBar,rows:JSONArray,data:JSONObject,repair:Boolean,tapRefresh:Boolean,prefix:Boolean) {
+    fun run(i:Instrumentation,ime:KongyeIME,kb:KeyboardView,bar:CandidateBar,rows:JSONArray,data:JSONObject,repair:Boolean,tapRefresh:Boolean,prefix:Boolean,backlog:Boolean,frame:Boolean,reverseFrames:Boolean,sampleFrames:Boolean) {
         fun ui(f:()->Unit) {
             var failure:Throwable?=null
             i.runOnMainSync {
@@ -71,7 +71,34 @@ object KeyboardResponseProbe {
         else mapOf("tingbuchuali" to "听不出来","dabuchuali" to "打不出来","yiubuyiudnakane" to "有不有点卡呢",
             "weihsi" to "卫视","jignshen" to "精神","nihao" to "你好","laos" to "老师","shoyui" to "手艺")
         val timeline=ConcurrentHashMap<Int,ConcurrentHashMap<String,Long>>()
+        // Read the engine mirror at the serial worker boundary, before candidatesLive.
+        // A cancelled repair can leave a different spelling. Never count it as a prefix.
+        val mirror=if(backlog)FcitxEngine::class.java.getDeclaredField("input").apply {isAccessible=true} else null
+        val sent=if(backlog)FcitxEngine::class.java.getDeclaredField("sentEvents").apply {isAccessible=true} else null
+        val eventBase=ConcurrentHashMap<Int,Int>()
+        val eventCount=ConcurrentHashMap<Int,Int>()
+        val before=ConcurrentHashMap<Int,String>()
+        val atFirst=ConcurrentHashMap<Int,String>()
+        val bursts=if(frame)listOf("sj","yw","jintian","shijian") else listOf("sj","yw","shyju","wtkl","wutangkl","laos","jintian","jitnian","tingbuchuali","tingbuchulai")
+        val gaps=if(frame)List(16){35L} else listOf(35L,16L,70L,0L,0L,70L,16L,35L).flatMap {listOf(it,it)}
+        val currentSample=java.util.concurrent.atomic.AtomicReference<Stroke?>(null)
+        val drew=ConcurrentHashMap.newKeySet<Int>()
+        val stacks=ConcurrentHashMap<Int,ConcurrentHashMap<String,java.util.concurrent.atomic.AtomicInteger>>()
         var active:Stroke?=null
+        @Suppress("UNCHECKED_CAST")
+        val pendingFrame=if(frame)KongyeIME::class.java.getDeclaredField("candidateFrame").apply {isAccessible=true}.get(ime)
+            as java.util.concurrent.atomic.AtomicReference<*> else null
+        val pendingAtPost=ConcurrentHashMap<Int,ConcurrentHashMap<String,Boolean>>()
+        val frameTimes=mutableListOf<LongArray>()
+        var collectFrames=false
+        var clock:Choreographer?=null
+        val frameCallback=object:Choreographer.FrameCallback {
+            override fun doFrame(at:Long) {
+                if(!collectFrames)return
+                active?.let {frameTimes.add(longArrayOf(System.nanoTime(),at,it.revision.toLong(),if(pendingFrame?.get()!=null)1L else 0L))}
+                clock?.postFrameCallback(this)
+            }
+        }
         lateinit var tab:PinyinTab
         val listener=ViewTreeObserver.OnDrawListener {
             val s=active ?: return@OnDrawListener
@@ -82,7 +109,7 @@ object KeyboardResponseProbe {
             if(!bar.isShown || resolved.get(ime)!=raw.get(ime))return@OnDrawListener
             val first=(words.get(ime) as List<*>).firstOrNull() as? Cand ?: return@OnDrawListener
             if(((shown.get(bar) as List<*>).firstOrNull() as? CandItem)?.w!=first.w)return@OnDrawListener
-            if(s.primary==0L){s.primary=now;s.firstWord=first.w;if(repair && s.input in slips)s.head=(words.get(ime) as List<*>).take(3).filterIsInstance<Cand>()}
+            if(s.primary==0L){drew.add(s.revision);s.primary=now;s.firstWord=first.w;if(repair && !backlog && s.input in slips)s.head=(words.get(ime) as List<*>).take(3).filterIsInstance<Cand>()}
             val target=slips[s.input]
             if(target!=null && s.targetDraw==0L && (shown.get(bar) as List<*>).take(3).any{(it as CandItem).w==target})s.targetDraw=now
             if(!busy.getBoolean(ime)){s.complete=now;s.finalWord=first.w}
@@ -100,6 +127,18 @@ object KeyboardResponseProbe {
                         timeline[revision]=ConcurrentHashMap()
                     }
                 }
+                if(mirror!=null && revision in timeline.keys) {
+                    if(stage=="worker") {
+                        before[revision]=mirror.get(FcitxEngine) as String
+                        eventBase[revision]=sent!!.getInt(FcitxEngine)
+                    }
+                    if(stage=="firstReady") {
+                        atFirst[revision]=mirror.get(FcitxEngine) as String
+                        eventCount[revision]=sent!!.getInt(FcitxEngine)-eventBase.getValue(revision)
+                    }
+                }
+                if(frame && (stage=="firstPost" || stage=="finalPost"))
+                    pendingAtPost.getOrPut(revision){ConcurrentHashMap()}[stage]=pendingFrame!!.get()!=null
                 timeline[revision]?.put(stage,now)
             }
         }
@@ -108,14 +147,56 @@ object KeyboardResponseProbe {
         // Keep a category, never the stack or any editor contents.
         val sampler=if(tapRefresh && !prefix && android.os.Build.HARDWARE=="ranchu")
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor() else null
+        val frameSampler=if(sampleFrames)java.util.concurrent.Executors.newSingleThreadScheduledExecutor() else null
+        val mainThread=android.os.Looper.getMainLooper().thread
+        frameSampler?.scheduleAtFixedRate({
+            val s=currentSample.get()
+            val applied=s?.let {timeline[it.revision]?.get("firstApply")}
+            if(s!=null && applied!=null && s.revision !in drew && System.nanoTime()-applied>=16_000_000L) {
+                val frames=mainThread.stackTrace
+                val category=when {
+                    frames.any {it.className==CandidateBar::class.java.name} -> "CandidateBar"
+                    frames.any {it.className==PinyinTab::class.java.name} -> "PinyinTab"
+                    frames.any {it.className=="android.view.View" && it.methodName.startsWith("measure")} -> "measure"
+                    frames.any {it.className=="android.view.View" && it.methodName=="layout"} -> "layout"
+                    frames.any {it.className.startsWith("android.graphics.") || it.className.startsWith("android.view.ThreadedRenderer")} -> "graphics"
+                    frames.any {it.className==KongyeIME::class.java.name} -> "IME"
+                    frames.any {it.className=="android.os.MessageQueue"} -> "queue"
+                    else -> "other"
+                }
+                stacks.getOrPut(s.revision){ConcurrentHashMap()}.getOrPut(category){java.util.concurrent.atomic.AtomicInteger()}.incrementAndGet()
+            }
+        },4,4,java.util.concurrent.TimeUnit.MILLISECONDS)
         try {
-            repeat(if(prefix)6 else if(tapRefresh)8 else 2) { pass->
+            repeat(if(backlog)gaps.size else if(prefix)6 else if(tapRefresh)8 else 2) { pass->
                 val tapSecond=tapRefresh && !prefix && pass>=4
-                val gap=if(prefix)listOf(0L,35L,70L,0L,35L,70L)[pass] else if(tapRefresh && pass%4 in 1..2)70L else 35L
+                val gap=if(backlog)gaps[pass] else if(prefix)listOf(0L,35L,70L,0L,35L,70L)[pass] else if(tapRefresh && pass%4 in 1..2)70L else 35L
                 val hold=pass%2==0
-                val corpus=if(tapSecond)listOf("tingbuchuali") else if(repair)slips.keys.toList() else texts
-                for(text in if(tapRefresh && pass>=2)corpus.reversed() else corpus) {
+                val corpus=if(backlog)bursts else if(tapSecond)listOf("tingbuchuali") else if(repair)slips.keys.toList() else texts
+                if(backlog) {
+                    // Switch only between blocks. Reverse both flag and word order
+                    // in the second half. Move native reconfiguration outside timing.
+                    val enabled=(pass%2==0)==(pass<8)
+                    ui {
+                        active=null
+                        ime.onKey(Key(Kind.RESET))
+                        check(Prefs.of(ime).edit().putBoolean(V3Prefs.CORRECTION_ENABLED,enabled).commit())
+                        SpellingAssist.configure(ime)
+                        check(SpellingAssist.correctionFlags==if(enabled)15 else 0)
+                    }
+                    FcitxEngine.primaryCandidates(listOf("a")) {true}
+                    if(frame)ui {
+                        clock=Choreographer.getInstance()
+                        collectFrames=(if(pass<8)pass/2%2==0 else pass/2%2!=0) xor reverseFrames
+                        clock!!.removeFrameCallback(frameCallback)
+                        if(collectFrames)clock!!.postFrameCallback(frameCallback)
+                    }
+                }
+                for(text in if((backlog && pass>=8) || (tapRefresh && pass>=2))corpus.reversed() else corpus) {
                     ui { active=null;ime.onKey(Key(Kind.RESET)) }
+                    // RESET only clears the IME composition. Start each independent
+                    // spelling empty, without touching the engine between its letters.
+                    if(backlog)FcitxEngine.clear()
                     fun typeAt(index:Int) {
                             val k=board().first {it.kind==Kind.LETTER && it.letters==text[index].toString()}
                             val s=Stroke(text.take(index+1),System.nanoTime())
@@ -124,6 +205,7 @@ object KeyboardResponseProbe {
                             s.dispatch=System.nanoTime()-s.start
                             check(current()==s.input)
                             strokes.add(s)
+                            if(sampleFrames)currentSample.set(s)
                     }
                     if(gap==0L)ui { for(index in text.indices)typeAt(index) }
                     else for(index in text.indices) {
@@ -254,13 +336,18 @@ object KeyboardResponseProbe {
                         if(!ready)SystemClock.sleep(8)
                     }
                     check(ready){"Matching spelling/candidate draw timed out"}
-                    rows.put(JSONObject().put("length",text.length).put("finalFirstMs",active!!.primary/1e6)
+                    if(backlog)rows.put(JSONObject().put("flags",SpellingAssist.correctionFlags).put("input",text).put("pass",pass).put("gap",gap)
+                        .put("end",strokes.size).apply {if(frame)put("clock",collectFrames)})
+                    else rows.put(JSONObject().put("length",text.length).put("finalFirstMs",active!!.primary/1e6)
                         .put("finalCompleteMs",active!!.complete/1e6))
                 }
             }
         } finally {
             sampler?.shutdownNow()
+            currentSample.set(null);frameSampler?.shutdownNow()
+            frameSampler?.awaitTermination(3,java.util.concurrent.TimeUnit.SECONDS)
             i.runOnMainSync {
+                collectFrames=false;clock?.removeFrameCallback(frameCallback)
                 ime.testQueryObserver=null
                 kb.viewTreeObserver.removeOnDrawListener(listener)
             }
@@ -269,8 +356,20 @@ object KeyboardResponseProbe {
         for(s in strokes) {
             val row=JSONObject().put("length",s.input.length).put("dispatch",s.dispatch)
                 .put("spelling",s.spelling).put("primary",s.primary).put("complete",s.complete)
-                .put("input",s.input).put("firstWord",s.firstWord).put("finalWord",s.finalWord)
+                .put("input",s.input)
                 .put("targetDraw",s.targetDraw)
+            if(!backlog)row.put("firstWord",s.firstWord).put("finalWord",s.finalWord)
+            else {
+                row.put("revision",s.revision).put("startNs",s.start-strokes.first().start)
+                before[s.revision]?.let { prior ->
+                    row.put("prefix",if(s.input.startsWith(prior))prior.length else -1)
+                }
+                if(sampleFrames)row.put("postApplySamples",JSONObject().apply {
+                    stacks[s.revision]?.forEach {(kind,count)->put(kind,count.get())}
+                })
+                pendingAtPost[s.revision]?.forEach {(stage,pending)->row.put(stage+"HadPending",pending)}
+                atFirst[s.revision]?.let { row.put("matched",s.input==it).put("events",eventCount.getValue(s.revision)) }
+            }
             if(s.head.isNotEmpty())row.put("head",JSONArray(s.head.map{listOf(it.w,it.n,it.py,it.correction,it.abbr,it.nativeChoice?.raw)}))
             checkNotNull(timeline[s.revision]){"Missing query submission"}.forEach { (stage,time) ->
                 row.put(stage,time-s.start)
@@ -278,6 +377,17 @@ object KeyboardResponseProbe {
             pipeline.put(row)
         }
         data.put("pipelineNs",pipeline)
+        if(backlog) {
+            data.put("strokeCount",strokes.size).put("gapsMs",JSONArray(gaps))
+                .put("fuzzyCount",Lexicon.fuzzyRules.size).put("vu",Prefs.FUZZY_V_U in Lexicon.fuzzyRules)
+            if(sampleFrames)data.put("samplerMs",4)
+            if(frame)data.put("clockFrames",JSONArray(frameTimes.map {v->v.toMutableList().apply {
+                this[0]-=strokes.first().start;this[1]-=strokes.first().start
+            }}))
+            check(FcitxEngine.ready && FcitxEngine.nativeBatchEnabled && FcitxEngine.batchPrimaryPrefix)
+            ui {ime.onKey(Key(Kind.RESET));check(current().isEmpty())}
+            return
+        }
         if(tapRefresh) {
             data.put("strokeCount",strokes.size).put("gapsMs",JSONArray(if(prefix)listOf(0,35,70) else listOf(35,70)))
             if(!prefix) {
