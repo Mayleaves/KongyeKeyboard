@@ -226,3 +226,6 @@
 -keepclassmembers,allowobfuscation class com.kongye.keyboard.SymbolBoard {
     public <init>(...);
 }
+
+# The companion release tests exercise the same explicit phrase dictionary.
+-keep class com.kongye.keyboard.InputPhrases { *; }

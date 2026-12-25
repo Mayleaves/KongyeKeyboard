@@ -113,6 +113,11 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("sms-freshness".equals(mode)) {SmsFreshnessRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("sms-priority".equals(mode)) {SmsPriorityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fast-typing".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("layer-record".equals(mode) || "warm-repeat".equals(mode) || "warm-neutral".equals(mode) || "warm-complete".equals(mode)) {
+                require(!phoneUiAuthorized,"Emulator only");
+                FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,false,false,true,true,false,false,"layer-record".equals(mode)?4:"warm-complete".equals(mode)?3:"warm-neutral".equals(mode)?2:1);
+                finish(Activity.RESULT_OK,new Bundle());return;
+            }
             if ("live-frame-sample".equals(mode)) {
                 require(!phoneUiAuthorized,"Emulator only");
                 FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,false,false,true,true,false,true);
@@ -191,6 +196,8 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("repair-backfill-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runBackfill(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("repair-backfill".equals(mode)) {RepairBackfillRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("repair-coverage-probe".equals(mode)) {RepairCoverageProbe.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("requested-phrases-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runRequestedPhrases(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("requested-phrases-probe".equals(mode)) {RepairCoverageProbe.INSTANCE.run(this,corpusRunToken,false,false,false,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("reported-coverage-probe".equals(mode)) {RepairCoverageProbe.INSTANCE.run(this,corpusRunToken,true);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("sentence-coverage-probe".equals(mode)) {RepairCoverageProbe.INSTANCE.run(this,corpusRunToken,false,true,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("candidate-quality-ui".equals(mode)) {FastSpellingUiRegression.INSTANCE.runCandidateQuality(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}

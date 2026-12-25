@@ -216,11 +216,11 @@ class StatsReportActivity : ComponentActivity() {
         header.addView(backChip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)))
         header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val styleButton = TextView(this).apply {
-            text = "样式"; textSize = 13.5f; gravity = Gravity.CENTER; setTextColor(accent)
+            text = "样式"; textSize = 13.5f; gravity = Gravity.CENTER; setTextColor(muted)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             isClickable = true; isFocusable = true; contentDescription = "报告样式"; includeFontPadding = false
             ContextCompat.getDrawable(this@StatsReportActivity, R.drawable.ic_palette)?.mutate()?.let { icon ->
-                icon.setTint(accent)
+                icon.setTint(muted)
                 icon.setBounds(0, 0, dp(15), dp(15))
                 setCompoundDrawablesRelative(icon, null, null, null)
                 compoundDrawablePadding = dp(5)
@@ -228,10 +228,10 @@ class StatsReportActivity : ComponentActivity() {
             setPadding(dp(13), 0, dp(14), 0)
             val pill = GradientDrawable().apply {
                 cornerRadius = dp(50).toFloat()
-                setColor(Color.argb(if (dark) 36 else 20, Color.red(accent), Color.green(accent), Color.blue(accent)))
-                setStroke(dp(1), Color.argb(if (dark) 80 else 52, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                setColor(Color.argb(if (dark) 36 else 20, Color.red(muted), Color.green(muted), Color.blue(muted)))
+                setStroke(dp(1), Color.argb(if (dark) 80 else 52, Color.red(muted), Color.green(muted), Color.blue(muted)))
             }
-            background = RippleDrawable(ColorStateList.valueOf(Color.argb(32, Color.red(accent), Color.green(accent), Color.blue(accent))), pill, null)
+            background = RippleDrawable(ColorStateList.valueOf(Color.argb(32, Color.red(muted), Color.green(muted), Color.blue(muted))), pill, null)
         }
         header.addView(styleButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)))
         root.addView(header)

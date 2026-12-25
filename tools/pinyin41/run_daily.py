@@ -11,6 +11,7 @@ from statistics import median
 import subprocess
 import sys
 import uuid
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'tools'))
@@ -24,10 +25,10 @@ PACKAGE = 'com.kongye.keyboard'
 RUNNER = PACKAGE+'.test/'+PACKAGE+'.OfflineResourcesCheck'
 
 
-def check_backlog(data, frames=False, reverse=False, sample=False):
+def check_backlog(data, frames=False, reverse=False, sample=False, warm=False):
     """Keep skipped workers and cancelled callbacks in the denominator."""
     texts = ('sj yw jintian shijian' if frames else 'sj yw shyju wtkl wutangkl laos jintian jitnian tingbuchuali tingbuchulai').split()
-    gaps = [35]*16 if frames else [g for g in (35,16,70,0,0,70,16,35) for _ in range(2)]
+    gaps = [35]*(8 if warm else 16) if frames else [g for g in (35,16,70,0,0,70,16,35) for _ in range(2)]
     cases = data.get('cases', [])
     rows = data.get('response', {}).get('pipelineNs', [])
     if len(cases) != len(gaps)*len(texts) or len(rows) != len(gaps)*sum(map(len,texts)):
@@ -38,9 +39,12 @@ def check_backlog(data, frames=False, reverse=False, sample=False):
         text = texts[pos if run < 8 else -1-pos]
         group = rows[cursor:cursor+len(text)]
         cursor += len(text)
-        flags = 15 if (run%2==0)==(run<8) else 0
+        flags = 15 if warm or (run%2==0)==(run<8) else 0
         expected=dict(input=text,gap=gaps[run],end=cursor,flags=flags,**{'pass':run})
-        if frames:expected['clock']=((run//2%2==0) if run<8 else (run//2%2!=0)) != reverse
+        if frames:expected['clock']=False if warm else ((run//2%2==0) if run<8 else (run//2%2!=0)) != reverse
+        if warm:
+            if not re.fullmatch('[a-f0-9]{64}',case.get('pageHash','')):return False
+            expected['pageHash']=case['pageHash']
         if case != expected:
             return False
         for n, row in enumerate(group,1):
@@ -58,7 +62,7 @@ def check_backlog(data, frames=False, reverse=False, sample=False):
         clocks={row['revision']:case['clock'] for case in cases
                 for row in rows[case['end']-len(case['input']):case['end']]}
         samples=data['response'].get('clockFrames',[])
-        if not samples or any(len(v)!=4 or not clocks.get(v[2]) or v[3] not in (0,1) for v in samples):
+        if (not samples and not warm) or any(len(v)!=4 or not clocks.get(v[2]) or v[3] not in (0,1) for v in samples):
             return False
         if any(a[0]>b[0] for a,b in zip(samples,samples[1:])):return False
         if any(not isinstance(row.get(stage+'HadPending'),bool) for row in rows
@@ -67,11 +71,70 @@ def check_backlog(data, frames=False, reverse=False, sample=False):
             not isinstance(row.get('postApplySamples'),dict) or any(
                 k not in {'CandidateBar','PinyinTab','measure','layout','graphics','IME','queue','other'} or not isinstance(v,int) or v<1
                 for k,v in row['postApplySamples'].items()) for row in rows)):return False
-    return (data['scenarioSet']==(('live-frame-sample' if sample else 'live-frame-reverse' if reverse else 'live-frame') if frames else 'live-backlog') and data['physicalUiAuthorized'] is False
+    if warm:
+        response=data['response']
+        if not (response.get('profilePid',0)>0 and response['profileStartNs']<=response['profileEntryNs']
+                <=response['beforeTypingNs']<=response['firstStrokeStartNs'] and response['neutralCostMs']>=0
+                and response['neutral']==(data['scenarioSet'] in {'warm-complete','warm-neutral'}) and not samples):
+            return False
+    if data['scenarioSet']=='layer-record':
+        spans=data['response'].get('layerSpans',[])
+        if (not spans or data['response'].get('layersRestored') is not True
+            or data['response'].get('layerRecording')!='test-wrapper-rerecord-v2' or any(
+            len(v)!=7 or v[0] not in ('candidate','pinyin') or v[1] not in ('measure','draw')
+            or v[2]<0 or v[4]<v[3] or min(v[5:])<0 for v in spans)
+            or {(v[0],v[1]) for v in spans}!={('candidate','measure'),('candidate','draw'),('pinyin','measure'),('pinyin','draw')}):
+            return False
+        # Parent display-list reuse produced only revision-0 candidate events in
+        # the first experiment. A generic nonempty list cannot prove coverage.
+        base=data['response']['firstStrokeStartNs']
+        for case in cases:
+            end=rows[case['end']-1]
+            for label in ('candidate','pinyin'):
+                if not any(v[0]==label and v[1]=='draw' and v[2]==end['revision']
+                           and v[3]>=base+end['startNs']+end['finalApply']
+                           and min(v[5:])>0 for v in spans):
+                    return False
+    if data['scenarioSet']=='warm-complete':
+        m=data['response'].get('neutralFrame',{})
+        if not (m.get('vsyncNs',0)==data['response'].get('neutralVsyncNs',-1)>0
+                and m.get('totalNs',0)>0 and m.get('callbackNs',0)<=data['response']['beforeTypingNs']):
+            return False
+    return (data['scenarioSet']==(('layer-record' if data['response'].get('layerSpans') else 'warm-complete' if data['response'].get('neutralFrame') else 'warm-neutral' if data['response'].get('neutral') else 'warm-repeat') if warm else ('live-frame-sample' if sample else 'live-frame-reverse' if reverse else 'live-frame') if frames else 'live-backlog') and data['physicalUiAuthorized'] is False
             and data['correctionFlagsAtStart']==15 and data['nativeBatchEnabled'] is True
             and data['statsDataPreserved'] is True and rows[0]['startNs']==0
             and all(a['revision'] < b['revision'] and a['startNs'] < b['startNs']
                     for a,b in zip(rows,rows[1:])))
+
+
+def verify_system_trace(path,data):
+    """Match the trace to all submitted generations and every completed case."""
+    marks={}
+    header=[]
+    with path.open(encoding='utf8',errors='replace') as stream:
+        for line in stream:
+            if len(header)<12:header.append(line)
+            m=re.search(r'B\|(\d+)\|KQ/(\d+)/([A-Za-z]+)',line)
+            if m:
+                pid,revision,stage=m.groups()
+                marks.setdefault(stage,set()).add((int(pid),int(revision)))
+    rows=data.get('response',{}).get('pipelineNs',[])
+    expected={row['revision'] for row in rows}
+    submit=marks.get('submit',set())
+    pids={pid for pid,_ in submit}
+    counts=re.search(r'entries-in-buffer/entries-written:\s*(\d+)/(\d+)',''.join(header))
+    if (not rows or len(pids)!=1 or not counts or counts[1]!=counts[2]
+            or {r for _,r in submit}!=expected):
+        raise ValueError('Incomplete or mismatched system trace')
+    pid=next(iter(pids))
+    if data.get('response',{}).get('profilePid',pid)!=pid:
+        raise ValueError('System trace process differs from warm profile')
+    last={rows[case['end']-1]['revision'] for case in data['cases']}
+    for stage in ('finalApply','finalDraw'):
+        if not {(pid,r) for r in last} <= marks.get(stage,set()):
+            raise ValueError('Trace misses completed '+stage)
+    return {'pid':pid,'matchedGenerations':len(expected),'matchedFinalCases':len(last),
+            'bufferEntries':int(counts[1]),'entriesWritten':int(counts[2])}
 
 
 def query_stages(rows):
@@ -108,7 +171,7 @@ EXTRA_MODES.update({'intent-engine','first-restore','primary-prefix'})
 EXTRA_MODES.add('note-delete')
 EXTRA_MODES.add('engine-startup')
 EXTRA_MODES.add('candidate-latency')
-EXTRA_MODES.update({'candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe'})
+EXTRA_MODES.update({'candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe'})
 EXTRA_MODES.add('parallel-sentence')
 EXTRA_MODES.add('repair-order')
 EXTRA_MODES.add('repair-reuse')
@@ -121,7 +184,7 @@ EXTRA_MODES.add('reported-input')
 EXTRA_MODES.add('english-priority')
 EXTRA_MODES.add('swap-preview')
 EXTRA_MODES.add('repair-coverage-probe')
-EXTRA_MODES.add('reported-coverage-probe')
+EXTRA_MODES.update({'reported-coverage-probe','requested-phrases-probe','requested-phrases-ui'})
 EXTRA_MODES.add('sentence-coverage-probe')
 EXTRA_MODES.update({'guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'})
 EXTRA_MODES.update({'reported-slips-ui','floating-spelling-edge','single-edit-priority'})
@@ -144,7 +207,7 @@ EXTRA_MODES.update(SMS_SOURCE_MODES)
 TOUCH_PAIR_COUNTS={'touch-pairs':252,'touch-pairs-check':216,'touch-intents':216}
 LIVE_TOUCH_MODES={'touch-ime'}|set(TOUCH_PAIR_COUNTS)
 SHADOW_MODES={'touch-shadow'}|LIVE_TOUCH_MODES
-PROBE_MODES=SHADOW_MODES|{'live-frame-sample','live-frame-reverse','live-frame','live-backlog','keyboard-response','repair-response','tap-refresh','tap-prefix'}
+PROBE_MODES=SHADOW_MODES|{'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog','keyboard-response','repair-response','tap-refresh','tap-prefix'}
 EXTRA_MODES.update(PROBE_MODES)
 EXTRA_MODES.add('bundled-batch')
 EXTRA_MODES.update({'startup-readiness','startup-fallback'})
@@ -221,10 +284,15 @@ def main():
     p.add_argument('--modes', nargs='*', choices=sorted(EXTRA_MODES), default=['pinyin-adversarial','pinyin-400'])
     p.add_argument('--build', action='store_true')
     p.add_argument('--install', action='store_true')
+    p.add_argument('--system-trace',action='store_true',help='Dedicated emulator frame modes only; capture atrace until cleanup')
     p.add_argument('--phone-checkpoint',action='store_true',help='Durably checkpoint current phone settings before testing or APK installation and restore after the run')
     p.add_argument('--phone-ui',action='store_true',help='Use only after explicit user authorization; enables confined phone UI tests')
     p.add_argument('--require-native-batch',action='store_true',help='Require real batch hits in fast-typing profiles')
     args = p.parse_args()
+    if args.system_trace and (not re.fullmatch(r'emulator-\d+',args.serial) or args.phone_ui or args.splits
+            or len(args.modes)!=1 or args.modes[0] not in {'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame','live-frame-reverse'}):
+        p.error('System trace requires one frame mode on the dedicated emulator, no corpus')
+
     if INITIAL_MODES.intersection(args.modes) and (not re.fullmatch(r'emulator-\d+', args.serial) or args.phone_ui):
         p.error('Initial replay experiment requires the dedicated emulator')
     if UPDATE_MODES.intersection(args.modes) and (not re.fullmatch(r'emulator-\d+', args.serial) or args.phone_ui):
@@ -235,7 +303,7 @@ def main():
         p.error('Split geometry checks require the private physical-device checkpoint')
     if {'candidate-strip','short-exact','syllable-first','phrase-coverage','daily-phrases','number-symbols'}.intersection(args.modes) and not re.fullmatch(r'emulator-\d+',args.serial) and not (args.phone_ui and args.phone_checkpoint):
         p.error('These candidate checks require the private physical-device checkpoint')
-    if {'short-exact-ui','short-exact-probe','number-symbols-ui','syllable-first-ui','syllable-probe','daily-phrases-ui','phrase-coverage-ui','phrase-coverage-probe','daily-phrases-probe'}.intersection(args.modes) and (not re.fullmatch(r'emulator-\d+',args.serial) or args.phone_ui):
+    if {'requested-phrases-probe','requested-phrases-ui','short-exact-ui','short-exact-probe','number-symbols-ui','syllable-first-ui','syllable-probe','daily-phrases-ui','phrase-coverage-ui','phrase-coverage-probe','daily-phrases-probe'}.intersection(args.modes) and (not re.fullmatch(r'emulator-\d+',args.serial) or args.phone_ui):
         p.error('Number symbols UI, short phrase UI and diagnosis require the dedicated emulator')
     if (SMS_SOURCE_MODES|PROBE_MODES).intersection(args.modes) and (not re.fullmatch(r'emulator-\d+',args.serial) or args.phone_ui):
         p.error('Synthetic SMS and touch shadow are restricted to the dedicated emulator')
@@ -256,6 +324,10 @@ def main():
             (folder/'summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
         save()
         print('Report directory: '+str(folder), flush=True)
+        system_trace_started=False
+        system_trace_process=None
+        system_trace_output=None
+        system_trace_errors=None
         provenance_started=False
         provenance_ime=None
         checkpoint_token=uuid.uuid4().hex
@@ -299,7 +371,7 @@ def main():
             test_apk = ROOT/'app/build/outputs/apk/androidTest/release/app-release-androidTest.apk'
             summary['apkSha256']=digest(apk)
             summary['testApkSha256']=digest(test_apk)
-            if {'live-frame-sample','live-frame-reverse','live-frame','live-backlog'}.intersection(args.modes) or INITIAL_MODES.intersection(args.modes) or LIVE_TOUCH_MODES.intersection(args.modes):
+            if {'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog'}.intersection(args.modes) or INITIAL_MODES.intersection(args.modes) or LIVE_TOUCH_MODES.intersection(args.modes):
                 code,hardware=execute([ADB,'-s',args.serial,'shell','getprop','ro.hardware'],folder/'touch-hardware.log')
                 if code or hardware.strip()!='ranchu' or not model.strip().startswith('sdk_'):
                     raise RuntimeError('Live touch replay requires the dedicated SDK emulator')
@@ -313,7 +385,7 @@ def main():
                 for name,path in ([('app',apk)] if args.phone_checkpoint else [('app',apk),('tests',test_apk)]):
                     code,text=execute([ADB,'-s',args.serial,'install','-r',path],folder/f'install-{name}.log')
                     if code or 'Success' not in text: raise RuntimeError('Install failed: '+name)
-            if LIVE_TOUCH_MODES.intersection(args.modes) or INITIAL_MODES.intersection(args.modes) or {'live-frame-sample','live-frame-reverse','live-frame','live-backlog','tap-prefix','tap-refresh','repair-response','english-priority','english-priority-ui','intent-engine','first-restore','primary-prefix','split-gap','candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe'}.intersection(args.modes):
+            if LIVE_TOUCH_MODES.intersection(args.modes) or INITIAL_MODES.intersection(args.modes) or {'requested-phrases-probe','requested-phrases-ui','layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog','tap-prefix','tap-refresh','repair-response','english-priority','english-priority-ui','intent-engine','first-restore','primary-prefix','split-gap','candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe'}.intersection(args.modes):
                 for package,key in [(PACKAGE,'apkSha256'),(PACKAGE+'.test','testApkSha256')]:
                     code,paths=execute([ADB,'-s',args.serial,'shell','pm','path',package],folder/f'path-{package}.log')
                     path=paths.strip().removeprefix('package:')
@@ -338,6 +410,19 @@ def main():
                 if code or not latin:raise RuntimeError('No isolated alternative IME available')
                 code,_=execute([ADB,'-s',args.serial,'shell','ime','set',latin],folder/'provenance-ime-isolate.log')
                 if code:raise RuntimeError('Cannot isolate emulator IME')
+            if args.system_trace:
+                if model.strip()!='sdk_gphone64_x86_64':
+                    raise RuntimeError('System trace requires dedicated SDK emulator')
+                _,hardware=execute([ADB,'-s',args.serial,'shell','getprop','ro.hardware'],folder/'trace-hardware.log')
+                if hardware.strip()!='ranchu':raise RuntimeError('Trace hardware check failed')
+                system_trace_output=(folder/'system-trace.txt').open('wb')
+                system_trace_errors=(folder/'trace-process.log').open('wb')
+                system_trace_process=subprocess.Popen([str(ADB),'-s',args.serial,'exec-out','atrace',
+                    '-t','45','-b','8192','-a',PACKAGE,'gfx','view','dalvik'],
+                    stdout=system_trace_output,stderr=system_trace_errors)
+                system_trace_started=True
+                time.sleep(2)
+                if system_trace_process.poll() is not None:raise RuntimeError('Bounded trace ended before test')
             for split in args.splits:
                 token=uuid.uuid4().hex
                 print('Running '+split,flush=True)
@@ -371,7 +456,7 @@ def main():
                     summary['runs'].append({'name':mode,'kind':'regression','status':'SKIPPED','reason':'Requires dedicated emulator for learning/UI interaction'})
                     print('Skipped dedicated-emulator mode '+mode,flush=True);save();continue
                 print('Running '+mode,flush=True)
-                if mode in LIVE_TOUCH_MODES or mode in {'live-frame-sample','live-frame-reverse','live-frame','live-backlog','daily-phrases-ui','phrase-coverage-ui','syllable-first-ui','number-symbols-ui','short-exact-ui','phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','reported-input','english-priority-ui','repair-backfill','repair-backfill-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'} or mode in HOMOPHONE_UI_MODES:
+                if mode in LIVE_TOUCH_MODES or mode in {'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog','requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','syllable-first-ui','number-symbols-ui','short-exact-ui','phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','reported-input','english-priority-ui','repair-backfill','repair-backfill-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'} or mode in HOMOPHONE_UI_MODES:
                     # The preceding instrumentation can leave its test editor
                     # focused. Close only that fixture before starting a fresh
                     # instrumentation process, so old focus callbacks cannot
@@ -518,9 +603,9 @@ def main():
                         record['passed'] &= (len(pipeline)==response.get('strokeCount') and bool(pipeline)
                             and all(row.get('submit',0)>0 for row in pipeline)
                             and any(row.get('finalApply',0)>0 and row.get('complete',0)>0 for row in pipeline))
-                    if mode in {'live-frame-sample','live-frame-reverse','live-frame','live-backlog'}:
+                    if mode in {'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog'}:
                         record['statsDataPreserved']=data.get('statsDataPreserved')
-                        record['passed'] &= check_backlog(data, mode.startswith('live-frame'), mode=='live-frame-reverse',mode=='live-frame-sample')
+                        record['passed'] &= check_backlog(data, (mode=='layer-record' or mode.startswith(('live-frame','warm-'))), mode=='live-frame-reverse',mode=='live-frame-sample',(mode=='layer-record' or mode.startswith('warm-')))
                     if mode in {'tap-refresh','tap-prefix'}:
                         rows=data['cases']
                         record['statsDataPreserved']=data.get('statsDataPreserved')
@@ -579,7 +664,7 @@ def main():
                         record['passed'] &= fresh and data.get('passed') is True and data['settingsPreserved'] and data['personalDataPreserved']
                         if not fresh:record['error']='Stale or incomplete phone smoke report'
                     else:record.update(passed=False,error='No phone UI report')
-                if mode in PERSONAL_PROVENANCE_MODES or mode in {'swap-preview','phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','secondary-ranking-probe','fan-candidates','reported-input','english-priority','english-priority-ui','repair-coverage-probe','reported-coverage-probe','sentence-coverage-probe','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','spelling-generation-probe','repair-backfill','repair-backfill-ui','bundled-batch'}:
+                if mode in PERSONAL_PROVENANCE_MODES or mode in {'swap-preview','phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-readiness','startup-fallback','candidate-latency','candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe','startup-commit','native-prefix','parallel-sentence','handwriting-rotation','handwriting-resize','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','secondary-ranking-probe','fan-candidates','reported-input','english-priority','english-priority-ui','repair-coverage-probe','reported-coverage-probe','requested-phrases-probe','sentence-coverage-probe','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','spelling-generation-probe','repair-backfill','repair-backfill-ui','bundled-batch'}:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():
@@ -606,6 +691,21 @@ def main():
                             record['passed'] &= len(data['cases'])==144 and all(row.get('passed') is True for row in data['cases'])
                         if mode=='english-priority-ui' and args.serial.startswith('emulator-'):
                             record['passed'] &= len(data['cases'])==27 and all(row.get('passed') is True for row in data['cases'])
+                        if mode=='requested-phrases-probe':
+                            rows=data['cases']
+                            expected={(raw,mask,abbr) for raw in ('bzhan','shabuhui','sjabuhui')
+                                      for mask in (0,1,14,15) for abbr in (True,False)}
+                            record['passed'] &= len(rows)==24 and {(r['input'],r['mask'],r['abbr']) for r in rows}==expected
+                            required=[r for r in rows if r['input']!='sjabuhui' or r['mask']&1]
+                            record['acceptedTargetRows']=len(required)
+                            record['passed'] &= len(required)==20 and all(
+                                all(1<=r[k]<=2 for k in ('primaryRank','liveRank','expandedRank'))
+                                and all(any(c['word']==r['target'] and c['n']==len(r['input'])
+                                            and c.get('py')==(None if r['input']=='bzhan' else 'sha bu hui')
+                                            for c in r[stage]) for stage in ('primary','live','expanded'))
+                                for r in required)
+                        if mode=='requested-phrases-ui':
+                            record['passed'] &= len(data['cases'])==24 and all(row.get('passed') is True for row in data['cases']) and data.get('statsDataPreserved') is True
                         if mode in {'number-symbols','number-symbols-ui'}:
                             record['passed'] &= (len(data['cases'])==(60 if mode=='number-symbols' else 50)
                                 and all(row.get('passed') is True for row in data['cases'])
@@ -635,8 +735,8 @@ def main():
                             record['statsDataPreserved']=data.get('statsDataPreserved')
                             record['passed'] &= (data.get('statsDataPreserved') is True and data.get('diagnostic')==(mode=='syllable-probe')
                                 and len(data['cases'])==80 and (mode=='syllable-probe' or all(row.get('passed') is True for row in data['cases'])))
-                        if mode in {'daily-phrases-ui','phrase-coverage-ui','syllable-first-ui','short-exact-ui'}:
-                            record['passed'] &= (len(data['cases'])=={'daily-phrases-ui':48,'phrase-coverage-ui':64,'syllable-first-ui':40,'short-exact-ui':32}[mode] and all(row.get('passed') is True and
+                        if mode in {'requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','syllable-first-ui','short-exact-ui'}:
+                            record['passed'] &= (len(data['cases'])=={'requested-phrases-ui':24,'daily-phrases-ui':48,'phrase-coverage-ui':64,'syllable-first-ui':40,'short-exact-ui':32}[mode] and all(row.get('passed') is True and
                                 row.get('completeCommit') is True and row.get('rawPreserved') is True for row in data['cases']))
                         if mode in {'short-exact','short-exact-probe'}:
                             record['diagnostic']=data.get('diagnostic')
@@ -731,6 +831,24 @@ def main():
         except Exception as error:
             summary.update(status=summary['status'] if summary['status']=='DEVICE_UNAVAILABLE' else 'ERROR',error=str(error))
         finally:
+            if system_trace_started:
+                try:
+                    code=system_trace_process.wait(timeout=55)
+                    system_trace_output.close();system_trace_errors.close()
+                    trace=folder/'system-trace.txt'
+                    with trace.open('rb') as stream:header=stream.read(1024)
+                    summary['systemTrace']={'file':trace.name,'bytes':trace.stat().st_size,'sha256':digest(trace),
+                        'seconds':45,'categories':['gfx','view','dalvik'],
+                        'complete':code==0 and trace.stat().st_size>1000 and b'TRACE:' in header}
+                    if not summary['systemTrace']['complete']:raise RuntimeError('System trace not captured')
+                    captured=json.loads((folder/(args.modes[0]+'.json')).read_text('utf8'))
+                    summary['systemTrace']['markers']=verify_system_trace(trace,captured)
+                except Exception as error:
+                    if system_trace_process and system_trace_process.poll() is None:
+                        system_trace_process.kill();system_trace_process.wait(timeout=5)
+                    if system_trace_output:system_trace_output.close()
+                    if system_trace_errors:system_trace_errors.close()
+                    summary['status']='FAILED';summary['systemTraceError']=str(error)
             if provenance_started:
                 try:
                     for package in (PACKAGE+'.test',PACKAGE):

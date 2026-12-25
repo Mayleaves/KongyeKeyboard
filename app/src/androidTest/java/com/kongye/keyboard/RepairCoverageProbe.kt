@@ -12,16 +12,17 @@ import org.json.JSONObject
 
 /** Trace generation, merged coverage and canonical native pages; not a target-rank benchmark. */
 object RepairCoverageProbe {
-    @JvmOverloads fun run(i:Instrumentation,token:String,reportedOnly:Boolean=false,sentenceOnly:Boolean=false,authorized:Boolean=false) {
+    @JvmOverloads fun run(i:Instrumentation,token:String,reportedOnly:Boolean=false,sentenceOnly:Boolean=false,authorized:Boolean=false,requestsOnly:Boolean=false) {
         check(android.os.Build.MODEL.startsWith("sdk_")||authorized)
+        if(requestsOnly)check(android.os.Build.HARDWARE=="ranchu")
         val ctx=i.targetContext;val saved=Prefs.of(ctx).all.toMap()
         fun hash(name:String):String {val f=File(ctx.filesDir,name);return if(f.exists())MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString(""){"%02x".format(it.toInt()and 255)}else "missing"}
         val personal=hash("user_lexicon.txt");val stats=hash("typing-stats.json")
         val oldFlags=SpellingAssist.correctionFlags;val oldFuzzy=Lexicon.fuzzyRules;val oldLearning=Lexicon.learningEnabled
         val rows=JSONArray();var error=""
-        val mode=if(sentenceOnly)"sentence-coverage-probe"else if(reportedOnly)"reported-coverage-probe"else "repair-coverage-probe"
-        val expected=if(sentenceOnly)10 else if(reportedOnly)16 else 34
-        val probes=if(sentenceOnly)listOf(listOf("tingbuchuali","听不出来","tingbuchulai"),listOf("zhaobuchuali","找不出来","zhaobuchulai"),listOf("shuobuchuali","说不出来","shuobuchulai"),listOf("xiangbuchuali","想不出来","xiangbuchulai"),listOf("dabuchuali","打不出来","dabuchulai"))else if(reportedOnly)listOf(listOf("nhao","你好","nihao"),listOf("dabuchuali","打不出来","dabuchulai"))else listOf(listOf("shoyui","手艺","shouyi"),listOf("kaoshi","开水","kaishui"),listOf("kanjie","连接","lianjie"),
+        val mode=if(requestsOnly)"requested-phrases-probe"else if(sentenceOnly)"sentence-coverage-probe"else if(reportedOnly)"reported-coverage-probe"else "repair-coverage-probe"
+        val expected=if(requestsOnly)24 else if(sentenceOnly)10 else if(reportedOnly)16 else 34
+        val probes=if(requestsOnly)listOf(listOf("bzhan","B站","bzhan"),listOf("shabuhui","啥不会","shabuhui"),listOf("sjabuhui","啥不会","shabuhui"))else if(sentenceOnly)listOf(listOf("tingbuchuali","听不出来","tingbuchulai"),listOf("zhaobuchuali","找不出来","zhaobuchulai"),listOf("shuobuchuali","说不出来","shuobuchulai"),listOf("xiangbuchuali","想不出来","xiangbuchulai"),listOf("dabuchuali","打不出来","dabuchulai"))else if(reportedOnly)listOf(listOf("nhao","你好","nihao"),listOf("dabuchuali","打不出来","dabuchulai"))else listOf(listOf("shoyui","手艺","shouyi"),listOf("kaoshi","开水","kaishui"),listOf("kanjie","连接","lianjie"),
             listOf("tuoix","拖鞋","tuoxie"),listOf("bianij","边际","bianji"),
             listOf("weihsi","卫视","weishi"),listOf("snhengyi","生意","shengyi"),listOf("jignshen","精神","jingshen"),
             listOf("shoufa","手法","shoufa"),
@@ -31,18 +32,42 @@ object RepairCoverageProbe {
         try {
             EngineStartup.start(ctx);EngineStartup.awaitCandidates(listOf("mno"),false){true};PinyinEngine.initialize(ctx)
             check(PinyinEngine.ready&&FcitxEngine.ready);Lexicon.learningEnabled=false;Lexicon.fuzzyRules=emptySet()
+            if(requestsOnly) {
+                for(mask in listOf(0,1,14,15)) {
+                    SpellingAssist.correctionFlags=mask
+                    for(raw in listOf("sjabuhui","sgabuhui")) {
+                        val page=listOf(Cand("原首项",raw.length,null,0f))
+                        val next=InputPhrases.include(raw.map(Char::toString),page)
+                        if(mask and 1!=0)check(next.size==2 && next[0]===page[0] &&
+                            next[1].w=="啥不会" && next[1].py=="sha bu hui" && next[1].correction &&
+                            next[1].n==raw.length && next[1].mask?.any {it}==true)
+                        else check(next===page)
+                    }
+                    for(raw in listOf("bzh","bzhanx","b'zhan","sha'bu'hui","shabuhuix","shabuhuo","nihao")) {
+                        val page=listOf(Cand("原首项",raw.count {it!='\''},null,0f))
+                        // shabuhuo is itself a one-neighbor variant, so use only
+                        // non-near flags for that dedicated negative control.
+                        if(raw=="shabuhuo" && mask and 1!=0)continue
+                        check(InputPhrases.include(raw.map(Char::toString),page)===page)
+                    }
+                }
+                val grouped=listOf("as","hj","a","b","u","h","u","i")
+                val original=listOf(Cand("分组键原首项",8,null,0f))
+                check(InputPhrases.include(grouped,original)===original)
+            }
             val owner=FcitxEngine::class.java.getDeclaredField("owner").apply{isAccessible=true}.get(FcitxEngine)as ExecutorService
-            for(abbr in if(reportedOnly)listOf(true,false)else listOf(true))for(mask in if(reportedOnly)listOf(0,3,8,15)else listOf(3,15))for(p in probes) {
+            for(abbr in if(reportedOnly||requestsOnly)listOf(true,false)else listOf(true))for(mask in if(requestsOnly)listOf(0,1,14,15)else if(reportedOnly)listOf(0,3,8,15)else listOf(3,15))for(p in probes) {
                 val raw=p[0];val target=p[1];val canonical=p[2];SpellingAssist.correctionFlags=mask;PinyinEngine.endInput()
                 val variants=SpellingAssist.repairs(raw);val swaps=SpellingAssist.transpositions(raw);val start=SystemClock.elapsedRealtime()
-                val live=PinyinEngine.candidatesLive(raw.map(Char::toString),abbr,{SystemClock.elapsedRealtime()-start<30000}){}
+                val primary=ArrayList<Cand>()
+                val live=PinyinEngine.candidatesLive(raw.map(Char::toString),abbr,{SystemClock.elapsedRealtime()-start<30000}){primary.clear();primary.addAll(it)}
                 val guarded=FcitxEngine.lastGuardedSwapSpellings.toList();val work=FcitxEngine.lastRepairWork
                 val expanded=PinyinEngine.expandedCandidates(raw.map(Char::toString)){SystemClock.elapsedRealtime()-start<30000}
                 PinyinEngine.endInput();val direct=FcitxEngine.primaryCandidates(canonical.map(Char::toString)){true}
                 val native=owner.submit<Pair<String,List<String>>> {Fcitx.preedit to Fcitx.getFcitxCandidates(0,48).orEmpty().map{it.text}}.get()
                 fun rank(cs:List<Cand>,n:Int)=cs.indexOfFirst{it.w==target&&it.n==n}.let{if(it<0)0 else it+1}
                 rows.put(JSONObject().put("input",raw).put("target",target).put("canonical",canonical).put("mask",mask).put("abbr",abbr).put("expandedPath","native-abbreviation").put("variants",JSONArray(variants)).put("transpositions",JSONArray(swaps))
-                    .put("liveRank",rank(live,raw.length)).put("expandedRank",rank(expanded,raw.length)).put("canonicalRank",rank(direct,canonical.length))
+                    .put("primary",words(primary)).put("primaryRank",rank(primary,raw.length)).put("liveRank",rank(live,raw.length)).put("expandedRank",rank(expanded,raw.length)).put("canonicalRank",rank(direct,canonical.length))
                     .put("guarded",JSONArray(guarded)).put("work",work.toString()).put("live",words(live)).put("expanded",words(expanded)).put("canonicalPage",words(direct)).put("nativePreedit",native.first).put("nativeWords",JSONArray(native.second))
                     .put("nativeTargetRank",native.second.indexOf(target)+1).put("retainedFrequency",Lexicon.spellingWordFrequency(canonical,target)).put("knownTarget",Lexicon.knownWord(target)))
             }

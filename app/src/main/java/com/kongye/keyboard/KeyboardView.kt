@@ -569,7 +569,7 @@ class KeyboardView(context: Context) : View(context) {
             Kind.SYM, Kind.NUM, Kind.ABC, Kind.SEP, Kind.RESET -> {
                 if (k.icon != 0) icons.draw(c, k.icon, cx, cy, 22f, fg)
                 else drawText(c, k.label, cx, cy, if (k.label.any { it.code > 0x2E80 }) 16f else 15f, fg,
-                    medium=k.kind==Kind.NUM && k.label=="123")
+                    medium = (k.kind == Kind.NUM && k.label == "123") || (k.kind == Kind.SYM && k.label == "!@#"))
                 k.hint?.let { drawHint(c, it, r.right - 5 * d, r.top + 3 * d, Paint.Align.RIGHT, 10f, s.hintFg) }
             }
             Kind.LANG -> drawLang(c, cx, cy, fg)

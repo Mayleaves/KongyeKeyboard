@@ -203,6 +203,7 @@ object Lexicon {
         learningEnabled=Prefs.of(ctx).getBoolean(Prefs.LEARN,true)
         if (ready) return
         loadFrom(ctx.assets.open("lexicon.txt"), File(ctx.filesDir, "user_lexicon.txt"), deferCorrections)
+        InputPhrases.load(ctx)
     }
 
     @Synchronized fun loadReadings(file: File) {

@@ -24,7 +24,8 @@ object KeyboardResponseProbe {
         var targetDraw=0L
         var revision=-1
     }
-    fun run(i:Instrumentation,ime:KongyeIME,kb:KeyboardView,bar:CandidateBar,rows:JSONArray,data:JSONObject,repair:Boolean,tapRefresh:Boolean,prefix:Boolean,backlog:Boolean,frame:Boolean,reverseFrames:Boolean,sampleFrames:Boolean) {
+    fun run(i:Instrumentation,ime:KongyeIME,kb:KeyboardView,bar:CandidateBar,rows:JSONArray,data:JSONObject,repair:Boolean,tapRefresh:Boolean,prefix:Boolean,backlog:Boolean,frame:Boolean,reverseFrames:Boolean,sampleFrames:Boolean,warmProfile:Int) {
+        val profileEntry=System.nanoTime()
         fun ui(f:()->Unit) {
             var failure:Throwable?=null
             i.runOnMainSync {
@@ -80,7 +81,7 @@ object KeyboardResponseProbe {
         val before=ConcurrentHashMap<Int,String>()
         val atFirst=ConcurrentHashMap<Int,String>()
         val bursts=if(frame)listOf("sj","yw","jintian","shijian") else listOf("sj","yw","shyju","wtkl","wutangkl","laos","jintian","jitnian","tingbuchuali","tingbuchulai")
-        val gaps=if(frame)List(16){35L} else listOf(35L,16L,70L,0L,0L,70L,16L,35L).flatMap {listOf(it,it)}
+        val gaps=if(warmProfile>0)List(8){35L} else if(frame)List(16){35L} else listOf(35L,16L,70L,0L,0L,70L,16L,35L).flatMap {listOf(it,it)}
         val currentSample=java.util.concurrent.atomic.AtomicReference<Stroke?>(null)
         val drew=ConcurrentHashMap.newKeySet<Int>()
         val stacks=ConcurrentHashMap<Int,ConcurrentHashMap<String,java.util.concurrent.atomic.AtomicInteger>>()
@@ -99,6 +100,54 @@ object KeyboardResponseProbe {
                 clock?.postFrameCallback(this)
             }
         }
+        fun trace(revision:Int,stage:String) {
+            if(frame && android.os.Trace.isEnabled()) {
+                android.os.Trace.beginSection("KQ/"+revision+"/"+stage)
+                android.os.Trace.endSection()
+            }
+        }
+        val layerHosts=mutableListOf<View>()
+        val preDraw=ViewTreeObserver.OnPreDrawListener {
+            active?.let {
+                trace(it.revision,"preDraw")
+                // Hardware display lists can skip an unchanged parent while recording
+                // a dirty child. Force ONLY the test wrappers to record this traversal.
+                // These inclusive intervals are not pure child onDraw CPU timings.
+                layerHosts.forEach {host->host.invalidate()}
+            }
+            true
+        }
+        val layerSpans=mutableListOf<List<Any>>()
+        val restoreLayers=mutableListOf<()->Unit>()
+        fun wrapLayer(view:View,label:String,full:Boolean=false) {
+            val parent=view.parent as android.view.ViewGroup
+            val index=parent.indexOfChild(view)
+            val original=view.layoutParams
+            val host=object:android.widget.FrameLayout(view.context) {
+                fun measured(phase:String,block:()->Unit) {
+                    val rev=active?.revision ?: 0
+                    val start=System.nanoTime()
+                    val traceOn=android.os.Trace.isEnabled()
+                    if(traceOn)android.os.Trace.beginSection("KL/"+rev+"/"+label+"/"+phase)
+                    try {block()} finally {
+                        if(traceOn)android.os.Trace.endSection()
+                        layerSpans.add(listOf(label,phase,rev,start,System.nanoTime(),view.measuredWidth,view.measuredHeight))
+                    }
+                }
+                override fun onMeasure(w:Int,h:Int)=measured("measure"){super.onMeasure(w,h)}
+                override fun dispatchDraw(canvas:android.graphics.Canvas)=measured("draw"){super.dispatchDraw(canvas)}
+            }.apply {clipChildren=false;clipToPadding=false}
+            parent.removeView(view)
+            parent.addView(host,index,if(full)android.widget.FrameLayout.LayoutParams(-1,-1) else original)
+            host.addView(view,original)
+            layerHosts.add(host)
+            restoreLayers.add {
+                check(view.parent===host && host.parent===parent)
+                host.removeView(view);parent.removeView(host)
+                parent.addView(view,index,original)
+                check(view.parent===parent && parent.indexOfChild(view)==index && view.layoutParams===original)
+            }
+        }
         lateinit var tab:PinyinTab
         val listener=ViewTreeObserver.OnDrawListener {
             val s=active ?: return@OnDrawListener
@@ -109,6 +158,7 @@ object KeyboardResponseProbe {
             if(!bar.isShown || resolved.get(ime)!=raw.get(ime))return@OnDrawListener
             val first=(words.get(ime) as List<*>).firstOrNull() as? Cand ?: return@OnDrawListener
             if(((shown.get(bar) as List<*>).firstOrNull() as? CandItem)?.w!=first.w)return@OnDrawListener
+            trace(s.revision,if(!busy.getBoolean(ime))"finalDraw" else "firstDraw")
             if(s.primary==0L){drew.add(s.revision);s.primary=now;s.firstWord=first.w;if(repair && !backlog && s.input in slips)s.head=(words.get(ime) as List<*>).take(3).filterIsInstance<Cand>()}
             val target=slips[s.input]
             if(target!=null && s.targetDraw==0L && (shown.get(bar) as List<*>).take(3).any{(it as CandItem).w==target})s.targetDraw=now
@@ -117,7 +167,12 @@ object KeyboardResponseProbe {
         ui {
             check(android.animation.ValueAnimator.areAnimatorsEnabled() && kb.zh)
             tab=tree(col.rootView).filterIsInstance<PinyinTab>().single()
+            if(warmProfile==4) {
+                wrapLayer(bar,"candidate")
+                wrapLayer(tab,"pinyin",true)
+            }
             kb.viewTreeObserver.addOnDrawListener(listener)
+            if(frame)kb.viewTreeObserver.addOnPreDrawListener(preDraw)
             ime.testQueryObserver={revision,stage->
                 val now=System.nanoTime()
                 // Only submit runs synchronously inside the key dispatch.
@@ -140,6 +195,7 @@ object KeyboardResponseProbe {
                 if(frame && (stage=="firstPost" || stage=="finalPost"))
                     pendingAtPost.getOrPut(revision){ConcurrentHashMap()}[stage]=pendingFrame!!.get()!=null
                 timeline[revision]?.put(stage,now)
+                trace(revision,stage)
             }
         }
         val texts=listOf("nihaojintian","tingbuchulai","jintiandehuiyiyijingjieshule","woxiangxiandazheduanhuaranhouzaijixuxiegechangjuzi")
@@ -173,10 +229,10 @@ object KeyboardResponseProbe {
                 val gap=if(backlog)gaps[pass] else if(prefix)listOf(0L,35L,70L,0L,35L,70L)[pass] else if(tapRefresh && pass%4 in 1..2)70L else 35L
                 val hold=pass%2==0
                 val corpus=if(backlog)bursts else if(tapSecond)listOf("tingbuchuali") else if(repair)slips.keys.toList() else texts
-                if(backlog) {
+                if(backlog && (warmProfile==0 || pass==0)) {
                     // Switch only between blocks. Reverse both flag and word order
                     // in the second half. Move native reconfiguration outside timing.
-                    val enabled=(pass%2==0)==(pass<8)
+                    val enabled=warmProfile>0 || (pass%2==0)==(pass<8)
                     ui {
                         active=null
                         ime.onKey(Key(Kind.RESET))
@@ -187,10 +243,65 @@ object KeyboardResponseProbe {
                     FcitxEngine.primaryCandidates(listOf("a")) {true}
                     if(frame)ui {
                         clock=Choreographer.getInstance()
-                        collectFrames=(if(pass<8)pass/2%2==0 else pass/2%2!=0) xor reverseFrames
+                        collectFrames=warmProfile==0 && ((if(pass<8)pass/2%2==0 else pass/2%2!=0) xor reverseFrames)
                         clock!!.removeFrameCallback(frameCallback)
                         if(collectFrames)clock!!.postFrameCallback(frameCallback)
                     }
+                }
+                if(warmProfile>0 && pass==0) {
+                    data.put("profilePid",android.os.Process.myPid())
+                        .put("neutral",warmProfile in 2..3).put("profileEntryNs",profileEntry)
+                    val start=System.nanoTime()
+                    val drawn=java.util.concurrent.CountDownLatch(1)
+                    val completed=java.util.concurrent.CountDownLatch(1)
+                    val targetVsync=java.util.concurrent.atomic.AtomicLong(0)
+                    val completion=java.util.concurrent.atomic.AtomicReference<JSONObject?>(null)
+                    val metricsThread=if(warmProfile==3)android.os.HandlerThread("Neutral frame metrics").apply {start()} else null
+                    val window=checkNotNull(ime.window.window)
+                    val metrics=Window.OnFrameMetricsAvailableListener {_,m,dropped->
+                        val vsync=m.getMetric(FrameMetrics.VSYNC_TIMESTAMP)
+                        if(vsync==targetVsync.get() && vsync>0) {
+                            completion.set(JSONObject().put("vsyncNs",vsync).put("callbackNs",System.nanoTime())
+                                .put("totalNs",m.getMetric(FrameMetrics.TOTAL_DURATION))
+                                .put("drawNs",m.getMetric(FrameMetrics.DRAW_DURATION))
+                                .put("syncNs",m.getMetric(FrameMetrics.SYNC_DURATION))
+                                .put("gpuNs",m.getMetric(FrameMetrics.GPU_DURATION)).put("dropped",dropped))
+                            completed.countDown()
+                        }
+                    }
+                    var neutralClock:Choreographer?=null
+                    val neutralFrame=Choreographer.FrameCallback {at ->
+                        targetVsync.set(at);kb.invalidate();bar.invalidate()
+                    }
+                    val emptyFrame=ViewTreeObserver.OnDrawListener {
+                        if(warmProfile==2 || targetVsync.get()>0) {trace(0,"neutralDraw");drawn.countDown()}
+                    }
+                    try {
+                        if(warmProfile in 2..3) {
+                            ui {
+                                check(current().isEmpty())
+                                if(metricsThread!=null)window.addOnFrameMetricsAvailableListener(metrics,android.os.Handler(metricsThread.looper))
+                                kb.viewTreeObserver.addOnDrawListener(emptyFrame)
+                                if(warmProfile==3) {
+                                    neutralClock=Choreographer.getInstance();neutralClock!!.postFrameCallback(neutralFrame)
+                                } else {kb.invalidate();bar.invalidate()}
+                            }
+                            check(drawn.await(10,java.util.concurrent.TimeUnit.SECONDS)) {"Neutral frame not drawn"}
+                            if(warmProfile==3) {
+                                check(completed.await(10,java.util.concurrent.TimeUnit.SECONDS)) {"Neutral frame completion missing"}
+                                data.put("neutralFrame",completion.get()).put("neutralVsyncNs",targetVsync.get())
+                            }
+                        }
+                    } finally {
+                        ui {
+                            if(warmProfile in 2..3)kb.viewTreeObserver.removeOnDrawListener(emptyFrame)
+                            neutralClock?.removeFrameCallback(neutralFrame)
+                            if(metricsThread!=null)window.removeOnFrameMetricsAvailableListener(metrics)
+                        }
+                        metricsThread?.quitSafely();metricsThread?.join(3000)
+                    }
+                    data.put("neutralCostMs",(System.nanoTime()-start)/1e6)
+                        .put("beforeTypingNs",System.nanoTime())
                 }
                 for(text in if((backlog && pass>=8) || (tapRefresh && pass>=2))corpus.reversed() else corpus) {
                     ui { active=null;ime.onKey(Key(Kind.RESET)) }
@@ -336,8 +447,14 @@ object KeyboardResponseProbe {
                         if(!ready)SystemClock.sleep(8)
                     }
                     check(ready){"Matching spelling/candidate draw timed out"}
+                    var pageHash=""
+                    if(warmProfile>0)ui {
+                        val page=(words.get(ime) as List<*>).filterIsInstance<Cand>().take(12)
+                        val bytes=JSONArray(page.map {listOf(it.w,it.n,it.py,it.nativeChoice?.raw)}).toString().toByteArray()
+                        pageHash=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it.toInt() and 255)}
+                    }
                     if(backlog)rows.put(JSONObject().put("flags",SpellingAssist.correctionFlags).put("input",text).put("pass",pass).put("gap",gap)
-                        .put("end",strokes.size).apply {if(frame)put("clock",collectFrames)})
+                        .put("end",strokes.size).apply {if(frame)put("clock",collectFrames);if(warmProfile>0)put("pageHash",pageHash)})
                     else rows.put(JSONObject().put("length",text.length).put("finalFirstMs",active!!.primary/1e6)
                         .put("finalCompleteMs",active!!.complete/1e6))
                 }
@@ -350,6 +467,9 @@ object KeyboardResponseProbe {
                 collectFrames=false;clock?.removeFrameCallback(frameCallback)
                 ime.testQueryObserver=null
                 kb.viewTreeObserver.removeOnDrawListener(listener)
+                if(frame)kb.viewTreeObserver.removeOnPreDrawListener(preDraw)
+                restoreLayers.asReversed().forEach {it()}
+
             }
         }
         val pipeline=JSONArray()
@@ -377,6 +497,9 @@ object KeyboardResponseProbe {
             pipeline.put(row)
         }
         data.put("pipelineNs",pipeline)
+        if(warmProfile>0)data.put("firstStrokeStartNs",strokes.first().start)
+        if(warmProfile==4)data.put("layerSpans",JSONArray(layerSpans)).put("layersRestored",restoreLayers.size==2).put("layerRecording","test-wrapper-rerecord-v2")
+
         if(backlog) {
             data.put("strokeCount",strokes.size).put("gapsMs",JSONArray(gaps))
                 .put("fuzzyCount",Lexicon.fuzzyRules.size).put("vu",Prefs.FUZZY_V_U in Lexicon.fuzzyRules)
