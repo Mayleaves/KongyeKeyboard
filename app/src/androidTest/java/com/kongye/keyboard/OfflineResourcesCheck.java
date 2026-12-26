@@ -57,6 +57,11 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if(mode.startsWith("phone-checkpoint-")){DeviceStateCheckpoint.run(this,corpusRunToken,mode.substring("phone-checkpoint-".length()),phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if(mode.startsWith("personal-provenance-")){PersonalProvenanceRegression.INSTANCE.run(this,corpusRunToken,mode);finish(Activity.RESULT_OK,new Bundle());return;}
             Context ctx = getTargetContext();
+            if ("floating-viewport".equals(mode)) {
+                require(!phoneUiAuthorized, "Emulator only");
+                FloatingViewportRegression.INSTANCE.run(this, corpusRunToken);
+                finish(Activity.RESULT_OK, new Bundle());return;
+            }
             if ("first-restore".equals(mode) || "primary-prefix".equals(mode) ||
                     "initial-burst".equals(mode) || "initial-pairs".equals(mode) || "initial-order".equals(mode)) {
                 FirstRestoreProbe.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized,checkpointToken,mode);
@@ -113,9 +118,12 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("sms-freshness".equals(mode)) {SmsFreshnessRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("sms-priority".equals(mode)) {SmsPriorityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fast-typing".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
-            if ("layer-record".equals(mode) || "warm-repeat".equals(mode) || "warm-neutral".equals(mode) || "warm-complete".equals(mode)) {
+            if ("layer-record".equals(mode) || "warm-repeat".equals(mode) || "warm-neutral".equals(mode) ||
+                    "warm-complete".equals(mode) || "apply-sample".equals(mode) || "apply-control".equals(mode)) {
                 require(!phoneUiAuthorized,"Emulator only");
-                FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,false,false,true,true,false,false,"layer-record".equals(mode)?4:"warm-complete".equals(mode)?3:"warm-neutral".equals(mode)?2:1);
+                int profile = "apply-sample".equals(mode) ? 6 : "apply-control".equals(mode) ? 5 :
+                        "layer-record".equals(mode) ? 4 : "warm-complete".equals(mode) ? 3 : "warm-neutral".equals(mode) ? 2 : 1;
+                FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,false,false,true,true,false,false,profile);
                 finish(Activity.RESULT_OK,new Bundle());return;
             }
             if ("live-frame-sample".equals(mode)) {

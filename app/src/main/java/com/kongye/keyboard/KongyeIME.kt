@@ -835,7 +835,9 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         outInsets.contentTopInsets = top
         outInsets.visibleTopInsets = top
         outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
-        outInsets.touchableRegion.set(loc[0], loc[1], loc[0] + col.width, loc[1] + col.height)
+        // The top spacer is transparent. Only the bubble itself captures touches there.
+        val bodyTop = loc[1] + if (floating) col.paddingTop else 0
+        outInsets.touchableRegion.set(loc[0], bodyTop, loc[0] + col.width, loc[1] + col.height)
         fullHandOverlay?.let {overlay->
             val p=IntArray(2);overlay.getLocationInWindow(p)
             outInsets.touchableRegion.op(p[0],p[1],p[0]+overlay.width,p[1]+overlay.height,Region.Op.UNION)
@@ -859,10 +861,12 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     private fun positionTab() {
         if (!::tab.isInitialized) return
         val r=root ?: return
-        // At the screen's top edge the external bubble has no room above the
-        // keyboard. Reserve space inside its header instead of covering words.
+        // Keep the bubble above the candidates without changing the saved drag origin.
         val reserved=if(floating&&tab.visibility==View.VISIBLE&&col.y<tab.height)tab.height else 0
-        if(col.paddingTop!=reserved)col.setPadding(col.paddingLeft,reserved,col.paddingRight,col.paddingBottom)
+        if (col.paddingTop != reserved) {
+            col.setPadding(col.paddingLeft, reserved, col.paddingRight, col.paddingBottom)
+            col.invalidateOutline()
+        }
         val density=resources.displayMetrics.density
         val inset=(if(floating) 19f else 8f)*density
         tab.x=(col.x+col.paddingLeft+inset).coerceIn(0f,(r.width-tab.width).toFloat().coerceAtLeast(0f))
@@ -1473,17 +1477,28 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
         bottomStrip.extra = (b * dd).toInt()
     }
 
+    // Move the rounded clip and its shadow together. Padding for a top-edge spelling
+    // bubble is outside the keyboard surface, even when the skin is translucent.
+    private val floatingOutline = object : android.view.ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: android.graphics.Outline) {
+            val radius = (view.background as? GradientDrawable)?.cornerRadius ?: 0f
+            outline.setRoundRect(0, view.paddingTop, view.width, view.height, radius)
+        }
+    }
+
     private fun applyFloatBackground(r: Root) {
         r.background = null
         r.invalidate()
         if (floating) {
             col.background = skinBg().apply { cornerRadius = 18 * resources.displayMetrics.density }
+            col.outlineProvider = floatingOutline
             col.elevation = 14 * resources.displayMetrics.density
             col.clipToOutline = true
         } else {
             col.background = if(V3Prefs.enabled(this,V3Prefs.FILL_GAPS))skinBg() else null
             col.elevation = 0f
             col.clipToOutline = false
+            col.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
         }
         val overlayElevation=if(floating)col.elevation+2*resources.displayMetrics.density else 0f
         if(::tab.isInitialized)tab.elevation=overlayElevation
@@ -1532,6 +1547,7 @@ class KongyeIME : InputMethodService(), KeyboardView.Listener, CandidateBar.List
     }
 
     private fun setFloating(on: Boolean) {
+        // Keep the current editor connected. UU closes its input panel if we hide the IME.
         finishQuickFloatAdjustment()
         floating = on
         val edit=prefs.edit()

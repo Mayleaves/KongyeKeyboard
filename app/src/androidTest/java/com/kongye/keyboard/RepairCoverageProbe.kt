@@ -21,14 +21,16 @@ object RepairCoverageProbe {
         val oldFlags=SpellingAssist.correctionFlags;val oldFuzzy=Lexicon.fuzzyRules;val oldLearning=Lexicon.learningEnabled
         val rows=JSONArray();var error=""
         val mode=if(requestsOnly)"requested-phrases-probe"else if(sentenceOnly)"sentence-coverage-probe"else if(reportedOnly)"reported-coverage-probe"else "repair-coverage-probe"
-        val expected=if(requestsOnly)24 else if(sentenceOnly)10 else if(reportedOnly)16 else 34
-        val probes=if(requestsOnly)listOf(listOf("bzhan","B站","bzhan"),listOf("shabuhui","啥不会","shabuhui"),listOf("sjabuhui","啥不会","shabuhui"))else if(sentenceOnly)listOf(listOf("tingbuchuali","听不出来","tingbuchulai"),listOf("zhaobuchuali","找不出来","zhaobuchulai"),listOf("shuobuchuali","说不出来","shuobuchulai"),listOf("xiangbuchuali","想不出来","xiangbuchulai"),listOf("dabuchuali","打不出来","dabuchulai"))else if(reportedOnly)listOf(listOf("nhao","你好","nihao"),listOf("dabuchuali","打不出来","dabuchulai"))else listOf(listOf("shoyui","手艺","shouyi"),listOf("kaoshi","开水","kaishui"),listOf("kanjie","连接","lianjie"),
+        val expected=if(requestsOnly)56 else if(sentenceOnly)10 else if(reportedOnly)16 else 34
+        val probes=if(requestsOnly)listOf(listOf("bzhan","B站","bzhan"),listOf("shabuhui","啥不会","shabuhui"),listOf("sjabuhui","啥不会","shabuhui"),
+            listOf("uuyuancheng","UU远程","uuyuancheng"),listOf("uuyc","UU远程","uuyuancheng"),
+            listOf("uuyuanc","UU远程","uuyuancheng"),listOf("uuycheng","UU远程","uuyuancheng"))else if(sentenceOnly)listOf(listOf("tingbuchuali","听不出来","tingbuchulai"),listOf("zhaobuchuali","找不出来","zhaobuchulai"),listOf("shuobuchuali","说不出来","shuobuchulai"),listOf("xiangbuchuali","想不出来","xiangbuchulai"),listOf("dabuchuali","打不出来","dabuchulai"))else if(reportedOnly)listOf(listOf("nhao","你好","nihao"),listOf("dabuchuali","打不出来","dabuchulai"))else listOf(listOf("shoyui","手艺","shouyi"),listOf("kaoshi","开水","kaishui"),listOf("kanjie","连接","lianjie"),
             listOf("tuoix","拖鞋","tuoxie"),listOf("bianij","边际","bianji"),
             listOf("weihsi","卫视","weishi"),listOf("snhengyi","生意","shengyi"),listOf("jignshen","精神","jingshen"),
             listOf("shoufa","手法","shoufa"),
             listOf("byui","布衣","buyi"),listOf("jianiy","简易","jianyi"),listOf("yihsi","仪式","yishi"),listOf("jiehsi","结实","jieshi"),
             listOf("shlili","示例","shili"),listOf("qianiy","歉意","qianyi"),listOf("qunali","权利","quanli"),listOf("dihzi","抵制","dizhi"))
-        fun words(list:List<Cand>)=JSONArray().apply{list.take(70).forEach{c->put(JSONObject().put("word",c.w).put("n",c.n).put("py",c.py).put("correction",c.correction).put("secondary",c.secondaryRepair).put("schema",c.nativeChoice?.schema).put("raw",c.nativeChoice?.raw).put("source",c.nativeChoice?.source).put("knownWord",Lexicon.knownWord(c.w)))}}
+        fun words(list:List<Cand>)=JSONArray().apply{list.take(70).forEach{c->put(JSONObject().put("word",c.w).put("n",c.n).put("py",c.py).put("abbr",c.abbr).put("correction",c.correction).put("secondary",c.secondaryRepair).put("schema",c.nativeChoice?.schema).put("raw",c.nativeChoice?.raw).put("source",c.nativeChoice?.source).put("knownWord",Lexicon.knownWord(c.w)))}}
         try {
             EngineStartup.start(ctx);EngineStartup.awaitCandidates(listOf("mno"),false){true};PinyinEngine.initialize(ctx)
             check(PinyinEngine.ready&&FcitxEngine.ready);Lexicon.learningEnabled=false;Lexicon.fuzzyRules=emptySet()
@@ -43,7 +45,23 @@ object RepairCoverageProbe {
                             next[1].n==raw.length && next[1].mask?.any {it}==true)
                         else check(next===page)
                     }
-                    for(raw in listOf("bzh","bzhanx","b'zhan","sha'bu'hui","shabuhuix","shabuhuo","nihao")) {
+                    for(raw in listOf("uuyuancheng","uuyc","uuyuanc","uuycheng")) {
+                        val original=listOf(Cand("原首项",raw.length,null,0f),Cand("第三项",raw.length,null,0f))
+                        val keys=raw.map(Char::toString)
+                        val short=raw!="uuyuancheng"
+                        for(abbr in listOf(false,true)) {
+                            val merged=InputPhrases.include(keys,original,abbr)
+                            if(short&&!abbr)check(merged===original)
+                            else {
+                                check(merged.size==3 && merged[0]===original[0] && merged[2]===original[1])
+                                val item=merged[1]
+                                check(item.w=="UU远程" && item.n==raw.length && item.py==null &&
+                                    !item.correction && item.abbr==short && item.nativeChoice==null)
+                                check(InputPhrases.include(keys,merged,abbr).count {it.w=="UU远程"}==1)
+                            }
+                        }
+                    }
+                    for(raw in listOf("uu","uuy","uuycx","uuyuanchengx","uuyuanchen","uuyuan'cheng","uuyv","uuyuanchenh","bzh","bzhanx","b'zhan","sha'bu'hui","shabuhuix","shabuhuo","nihao")) {
                         val page=listOf(Cand("原首项",raw.count {it!='\''},null,0f))
                         // shabuhuo is itself a one-neighbor variant, so use only
                         // non-near flags for that dedicated negative control.
@@ -54,6 +72,7 @@ object RepairCoverageProbe {
                 val grouped=listOf("as","hj","a","b","u","h","u","i")
                 val original=listOf(Cand("分组键原首项",8,null,0f))
                 check(InputPhrases.include(grouped,original)===original)
+                check(InputPhrases.include(listOf("uu","y","c"),original)===original)
             }
             val owner=FcitxEngine::class.java.getDeclaredField("owner").apply{isAccessible=true}.get(FcitxEngine)as ExecutorService
             for(abbr in if(reportedOnly||requestsOnly)listOf(true,false)else listOf(true))for(mask in if(requestsOnly)listOf(0,1,14,15)else if(reportedOnly)listOf(0,3,8,15)else listOf(3,15))for(p in probes) {

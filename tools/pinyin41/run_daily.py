@@ -25,6 +25,127 @@ PACKAGE = 'com.kongye.keyboard'
 RUNNER = PACKAGE+'.test/'+PACKAGE+'.OfflineResourcesCheck'
 
 
+UU_SHORT_CODES = {'uuyc', 'uuyuanc', 'uuycheng'}
+REQUESTED_PHRASES = {
+    'bzhan': 'B站', 'shabuhui': '啥不会', 'sjabuhui': '啥不会',
+    'uuyuancheng': 'UU远程', **dict.fromkeys(UU_SHORT_CODES, 'UU远程'),
+}
+
+
+def check_requested_page(row, stage):
+    raw = row['input']
+    target = REQUESTED_PHRASES.get(raw)
+    if not target or row.get('target') != target:
+        return False
+    # The probe also asks the native abbreviation path for an independent
+    # expanded page. The IME never calls that path with abbreviations off.
+    page = row[stage]
+    rank = row[stage+'Rank']
+    hits = [(idx, c) for idx, c in enumerate(page, 1) if c['word'] == target]
+    if raw in UU_SHORT_CODES and not row['abbr'] and stage != 'expanded':
+        return rank == 0 and not hits
+    if raw == 'sjabuhui' and not row['mask'] & 1:
+        # The existing full-spelling engine can independently offer the word.
+        return True
+    if not 1 <= rank <= 2:
+        return False
+    if target == 'UU远程':
+        if len(hits) != 1 or hits[0][0] != rank:
+            return False
+        c = hits[0][1]
+        literal = (all(c.get(k) is None for k in ('py', 'schema', 'raw', 'source'))
+                   and c.get('abbr') is (raw in UU_SHORT_CODES))
+        native = (c.get('schema') == 'fcitx/pinyin' and c.get('source') == c.get('raw') == raw
+                  and c.get('py') == 'U U yuan cheng' and c.get('abbr') is False)
+        return c['n'] == len(raw) and c.get('correction') is False and (literal or native)
+    return any(idx == rank and c['n'] == len(raw)
+               and c.get('py') == (None if raw == 'bzhan' else 'sha bu hui') for idx, c in hits)
+
+
+APPLY_MODES = {'apply-sample', 'apply-control'}
+WARM_MODES = APPLY_MODES | {'layer-record', 'warm-complete', 'warm-neutral', 'warm-repeat'}
+BACKLOG_MODES = WARM_MODES | {'live-frame-sample', 'live-frame-reverse', 'live-frame', 'live-backlog'}
+APPLY_CATEGORIES = {
+    'candidateMeasure', 'candidateLayout', 'candidateOther', 'pinyin', 'compose', 'ime',
+    'hostLayout', 'renderer', 'queue', 'observer', 'other',
+}
+APPLY_DETAILS = {
+    'englishLoad', 'englishRecognize', 'englishOther', 'expressions', 'candidatePinyin',
+    'symbols', 'unicode', 'preferences', 'io', 'font', 'classLoad', 'none',
+}
+
+
+def valid_apply_site(site):
+    if not isinstance(site, list) or len(site) != 3:
+        return False
+    detail, method, line = site
+    if (not isinstance(detail, str) or detail not in APPLY_DETAILS
+            or not isinstance(method, str) or type(line) is not int or line < -2):
+        return False
+    return bool(re.fullmatch(r'[A-Za-z0-9_$<>-]{1,100}', method)) if method else line == -1
+
+
+def check_apply_windows(data):
+    """Validate the first actual apply through preDraw for each completed input."""
+    response = data['response']
+    probe = response.get('applyProbe')
+    enabled = data['scenarioSet'] == 'apply-sample'
+    if (not isinstance(probe, dict) or probe.get('enabled') is not enabled
+            or probe.get('finished') is not True or type(response.get('profilePid')) is not int
+            or response.get('neutral') is not False or 'neutralFrame' in response or 'layerSpans' in response):
+        return False
+    version = probe.get('version')
+    if type(version) is not int or version not in (1, 2):
+        return False
+    if version == 2 and any(type(probe.get(k)) is not bool for k in ('mixed', 'recognizeEnglish')):
+        return False
+    if version == 1 and ('mixed' in probe or 'recognizeEnglish' in probe):
+        return False
+    for key, expected in (('limit', 16), ('budgetNs', 32_000_000), ('delayNs', 1_000_000)):
+        if type(probe.get(key)) is not int or probe[key] != expected:
+            return False
+    windows = probe.get('windows')
+    if not isinstance(windows, list) or len(windows) != len(data['cases']):
+        return False
+    contained = 0
+    for case, window in zip(data['cases'], windows):
+        end = response['pipelineNs'][case['end'] - 1]
+        # The scheduled final frame can replace the first batch before it runs.
+        stage = 'firstApply' if 'firstApply' in end else 'finalApply'
+        if (not isinstance(window, dict) or window.get('stage') != stage
+                or any(type(window.get(k)) is not int for k in ('revision', 'openNs', 'preDrawNs', 'cpuNs'))
+                or not window['revision'] == end['revision'] > 0 or window['cpuNs'] < 0
+                or not 0 < window['openNs'] == end[stage] <= window['preDrawNs'] <= end['primary'] <= end['complete']
+                or not end[stage] <= end['finalApply'] <= end['complete']):
+            return False
+        attempts = window.get('attempts')
+        if (not isinstance(attempts, list) or len(attempts) > probe['limit']
+                or (attempts and (not enabled or case['pass'] != 0))):
+            return False
+        if version == 2:
+            sites = window.get('sites')
+            if (not isinstance(sites, list) or len(sites) != len(attempts)
+                    or not all(valid_apply_site(site) for site in sites)):
+                return False
+        elif 'sites' in window:
+            return False
+        previous = window['openNs']
+        for attempt in attempts:
+            if not isinstance(attempt, list) or len(attempt) != 3:
+                return False
+            begin, finish, category = attempt
+            if (type(begin) is not int or type(finish) is not int or not previous <= begin <= finish
+                    or begin >= window['openNs'] + probe['budgetNs']
+                    or not isinstance(category, str) or category not in APPLY_CATEGORIES):
+                return False
+            previous = finish
+            # A concurrent read can straddle preDraw. Keep it for overhead accounting,
+            # but never use it as evidence of what ran inside the window.
+            if finish <= window['preDrawNs']:
+                contained += 1
+    return not enabled or contained > 0
+
+
 def check_backlog(data, frames=False, reverse=False, sample=False, warm=False):
     """Keep skipped workers and cancelled callbacks in the denominator."""
     texts = ('sj yw jintian shijian' if frames else 'sj yw shyju wtkl wutangkl laos jintian jitnian tingbuchuali tingbuchulai').split()
@@ -100,7 +221,19 @@ def check_backlog(data, frames=False, reverse=False, sample=False, warm=False):
         if not (m.get('vsyncNs',0)==data['response'].get('neutralVsyncNs',-1)>0
                 and m.get('totalNs',0)>0 and m.get('callbackNs',0)<=data['response']['beforeTypingNs']):
             return False
-    return (data['scenarioSet']==(('layer-record' if data['response'].get('layerSpans') else 'warm-complete' if data['response'].get('neutralFrame') else 'warm-neutral' if data['response'].get('neutral') else 'warm-repeat') if warm else ('live-frame-sample' if sample else 'live-frame-reverse' if reverse else 'live-frame') if frames else 'live-backlog') and data['physicalUiAuthorized'] is False
+    if data['scenarioSet'] in APPLY_MODES:
+        if not (frames and warm and not sample and not reverse and check_apply_windows(data)):
+            return False
+    else:
+        if 'applyProbe' in data['response']:
+            return False
+        expected_mode = (('layer-record' if response.get('layerSpans') else 'warm-complete' if response.get('neutralFrame')
+                          else 'warm-neutral' if response.get('neutral') else 'warm-repeat') if warm
+                         else ('live-frame-sample' if sample else 'live-frame-reverse' if reverse else 'live-frame')
+                         if frames else 'live-backlog')
+        if data['scenarioSet'] != expected_mode:
+            return False
+    return (data['physicalUiAuthorized'] is False
             and data['correctionFlagsAtStart']==15 and data['nativeBatchEnabled'] is True
             and data['statsDataPreserved'] is True and rows[0]['startNs']==0
             and all(a['revision'] < b['revision'] and a['startNs'] < b['startNs']
@@ -207,7 +340,7 @@ EXTRA_MODES.update(SMS_SOURCE_MODES)
 TOUCH_PAIR_COUNTS={'touch-pairs':252,'touch-pairs-check':216,'touch-intents':216}
 LIVE_TOUCH_MODES={'touch-ime'}|set(TOUCH_PAIR_COUNTS)
 SHADOW_MODES={'touch-shadow'}|LIVE_TOUCH_MODES
-PROBE_MODES=SHADOW_MODES|{'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog','keyboard-response','repair-response','tap-refresh','tap-prefix'}
+PROBE_MODES=SHADOW_MODES|BACKLOG_MODES|{'keyboard-response','repair-response','tap-refresh','tap-prefix'}
 EXTRA_MODES.update(PROBE_MODES)
 EXTRA_MODES.add('bundled-batch')
 EXTRA_MODES.update({'startup-readiness','startup-fallback'})
@@ -371,7 +504,7 @@ def main():
             test_apk = ROOT/'app/build/outputs/apk/androidTest/release/app-release-androidTest.apk'
             summary['apkSha256']=digest(apk)
             summary['testApkSha256']=digest(test_apk)
-            if {'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog'}.intersection(args.modes) or INITIAL_MODES.intersection(args.modes) or LIVE_TOUCH_MODES.intersection(args.modes):
+            if BACKLOG_MODES.intersection(args.modes) or INITIAL_MODES.intersection(args.modes) or LIVE_TOUCH_MODES.intersection(args.modes):
                 code,hardware=execute([ADB,'-s',args.serial,'shell','getprop','ro.hardware'],folder/'touch-hardware.log')
                 if code or hardware.strip()!='ranchu' or not model.strip().startswith('sdk_'):
                     raise RuntimeError('Live touch replay requires the dedicated SDK emulator')
@@ -385,7 +518,7 @@ def main():
                 for name,path in ([('app',apk)] if args.phone_checkpoint else [('app',apk),('tests',test_apk)]):
                     code,text=execute([ADB,'-s',args.serial,'install','-r',path],folder/f'install-{name}.log')
                     if code or 'Success' not in text: raise RuntimeError('Install failed: '+name)
-            if LIVE_TOUCH_MODES.intersection(args.modes) or INITIAL_MODES.intersection(args.modes) or {'requested-phrases-probe','requested-phrases-ui','layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog','tap-prefix','tap-refresh','repair-response','english-priority','english-priority-ui','intent-engine','first-restore','primary-prefix','split-gap','candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe'}.intersection(args.modes):
+            if (LIVE_TOUCH_MODES | INITIAL_MODES | BACKLOG_MODES).intersection(args.modes) or {'requested-phrases-probe','requested-phrases-ui','tap-prefix','tap-refresh','repair-response','english-priority','english-priority-ui','intent-engine','first-restore','primary-prefix','split-gap','candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe'}.intersection(args.modes):
                 for package,key in [(PACKAGE,'apkSha256'),(PACKAGE+'.test','testApkSha256')]:
                     code,paths=execute([ADB,'-s',args.serial,'shell','pm','path',package],folder/f'path-{package}.log')
                     path=paths.strip().removeprefix('package:')
@@ -456,7 +589,7 @@ def main():
                     summary['runs'].append({'name':mode,'kind':'regression','status':'SKIPPED','reason':'Requires dedicated emulator for learning/UI interaction'})
                     print('Skipped dedicated-emulator mode '+mode,flush=True);save();continue
                 print('Running '+mode,flush=True)
-                if mode in LIVE_TOUCH_MODES or mode in {'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog','requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','syllable-first-ui','number-symbols-ui','short-exact-ui','phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','reported-input','english-priority-ui','repair-backfill','repair-backfill-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'} or mode in HOMOPHONE_UI_MODES:
+                if mode in LIVE_TOUCH_MODES or mode in BACKLOG_MODES or mode in {'requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','syllable-first-ui','number-symbols-ui','short-exact-ui','phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','reported-input','english-priority-ui','repair-backfill','repair-backfill-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'} or mode in HOMOPHONE_UI_MODES:
                     # The preceding instrumentation can leave its test editor
                     # focused. Close only that fixture before starting a fresh
                     # instrumentation process, so old focus callbacks cannot
@@ -597,15 +730,21 @@ def main():
                         record.pop('statsDataPreserved')
                         response=data.get('response',{})
                         # Keep individual timestamps in the probe report only.
-                        record['response']={k:v for k,v in response.items() if k!='pipelineNs'}
+                        record['response']={k:v for k,v in response.items() if k not in ('pipelineNs','applyProbe')}
                         pipeline=response.get('pipelineNs',[])
                         record['response']['stages']=query_stages(pipeline)
                         record['passed'] &= (len(pipeline)==response.get('strokeCount') and bool(pipeline)
                             and all(row.get('submit',0)>0 for row in pipeline)
                             and any(row.get('finalApply',0)>0 and row.get('complete',0)>0 for row in pipeline))
-                    if mode in {'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame-sample','live-frame-reverse','live-frame','live-backlog'}:
+                    if mode in BACKLOG_MODES:
                         record['statsDataPreserved']=data.get('statsDataPreserved')
-                        record['passed'] &= check_backlog(data, (mode=='layer-record' or mode.startswith(('live-frame','warm-'))), mode=='live-frame-reverse',mode=='live-frame-sample',(mode=='layer-record' or mode.startswith('warm-')))
+                        record['passed'] &= (data.get('scenarioSet') == mode and check_backlog(
+                            data, frames=mode != 'live-backlog', reverse=mode == 'live-frame-reverse',
+                            sample=mode == 'live-frame-sample', warm=mode in WARM_MODES))
+                    if mode in APPLY_MODES:
+                        # Archived v1 reports remain readable, but a new run must include method sites.
+                        probe = response.get('applyProbe')
+                        record['passed'] &= isinstance(probe, dict) and probe.get('version') == 2
                     if mode in {'tap-refresh','tap-prefix'}:
                         rows=data['cases']
                         record['statsDataPreserved']=data.get('statsDataPreserved')
@@ -693,19 +832,26 @@ def main():
                             record['passed'] &= len(data['cases'])==27 and all(row.get('passed') is True for row in data['cases'])
                         if mode=='requested-phrases-probe':
                             rows=data['cases']
-                            expected={(raw,mask,abbr) for raw in ('bzhan','shabuhui','sjabuhui')
+                            expected={(raw,mask,abbr) for raw in REQUESTED_PHRASES
                                       for mask in (0,1,14,15) for abbr in (True,False)}
-                            record['passed'] &= len(rows)==24 and {(r['input'],r['mask'],r['abbr']) for r in rows}==expected
-                            required=[r for r in rows if r['input']!='sjabuhui' or r['mask']&1]
-                            record['acceptedTargetRows']=len(required)
-                            record['passed'] &= len(required)==20 and all(
-                                all(1<=r[k]<=2 for k in ('primaryRank','liveRank','expandedRank'))
-                                and all(any(c['word']==r['target'] and c['n']==len(r['input'])
-                                            and c.get('py')==(None if r['input']=='bzhan' else 'sha bu hui')
-                                            for c in r[stage]) for stage in ('primary','live','expanded'))
-                                for r in required)
+                            record['acceptedTargetRows']=sum(
+                                (r['input']!='sjabuhui' or bool(r['mask']&1)) and
+                                (r['input'] not in UU_SHORT_CODES or r['abbr']) for r in rows)
+                            record['passed'] &= (len(rows)==len(expected)
+                                and {(r['input'],r['mask'],r['abbr']) for r in rows}==expected
+                                and all(check_requested_page(r,stage)
+                                        for r in rows for stage in ('primary','live','expanded')))
                         if mode=='requested-phrases-ui':
-                            record['passed'] &= len(data['cases'])==24 and all(row.get('passed') is True for row in data['cases']) and data.get('statsDataPreserved') is True
+                            rows=data['cases']
+                            expected={(raw,mask,fuzzy,expanded) for raw in REQUESTED_PHRASES
+                                      for mask in ((1,15) if raw=='sjabuhui' else (0,15))
+                                      for fuzzy in (False,True) for expanded in (False,True)}
+                            record['passed'] &= (len(rows)==len(expected)
+                                and {(r['input'],r['mask'],r['fuzzyProfile'],r['expanded']) for r in rows}==expected
+                                and data.get('statsDataPreserved') is True
+                                and all(r['target']==REQUESTED_PHRASES[r['input']] and r['confirmation']=='touch'
+                                        and r['visibleControlTouch'] is True and r['ordinaryRank'] in (1,2)
+                                        and r['selectedRank'] in (1,2) for r in rows))
                         if mode in {'number-symbols','number-symbols-ui'}:
                             record['passed'] &= (len(data['cases'])==(60 if mode=='number-symbols' else 50)
                                 and all(row.get('passed') is True for row in data['cases'])
@@ -736,7 +882,7 @@ def main():
                             record['passed'] &= (data.get('statsDataPreserved') is True and data.get('diagnostic')==(mode=='syllable-probe')
                                 and len(data['cases'])==80 and (mode=='syllable-probe' or all(row.get('passed') is True for row in data['cases'])))
                         if mode in {'requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','syllable-first-ui','short-exact-ui'}:
-                            record['passed'] &= (len(data['cases'])=={'requested-phrases-ui':24,'daily-phrases-ui':48,'phrase-coverage-ui':64,'syllable-first-ui':40,'short-exact-ui':32}[mode] and all(row.get('passed') is True and
+                            record['passed'] &= (len(data['cases'])=={'requested-phrases-ui':len(REQUESTED_PHRASES)*8,'daily-phrases-ui':48,'phrase-coverage-ui':64,'syllable-first-ui':40,'short-exact-ui':32}[mode] and all(row.get('passed') is True and
                                 row.get('completeCommit') is True and row.get('rawPreserved') is True for row in data['cases']))
                         if mode in {'short-exact','short-exact-probe'}:
                             record['diagnostic']=data.get('diagnostic')

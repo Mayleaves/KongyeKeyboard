@@ -141,18 +141,18 @@ object PinyinEngine {
             !ready -> Lexicon.candidates(keys, abbr)
             else -> queryReady(keys, abbr, {true}, {})
         }
-        return InputPhrases.include(keys,page)
+        return InputPhrases.include(keys,page,abbr)
     }
 
     fun candidatesLive(keys: List<String>, abbr: Boolean, current: () -> Boolean, onPrimary: (List<Cand>) -> Unit): List<Cand> {
         EngineStartup.awaitCandidates(keys,abbr,current)
-        val primary:(List<Cand>)->Unit={onPrimary(InputPhrases.include(keys,it))}
+        val primary:(List<Cand>)->Unit={onPrimary(InputPhrases.include(keys,it,abbr))}
         val page=when {
             FcitxEngine.ready && layout(keys)=="26" && abbr -> nativeCandidates(keys,current,false,primary)
             !ready -> Lexicon.candidates(keys, abbr)
             else -> queryReady(keys, abbr, current, primary)
         }
-        return InputPhrases.include(keys,page)
+        return InputPhrases.include(keys,page,abbr)
     }
 
     fun expandedCandidates(keys: List<String>, current: () -> Boolean) =

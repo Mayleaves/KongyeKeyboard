@@ -106,9 +106,11 @@ object KeyboardResponseProbe {
                 android.os.Trace.endSection()
             }
         }
+        val applyProbe = if (warmProfile in 5..6) ApplyWindowProbe(warmProfile == 6) else null
         val layerHosts=mutableListOf<View>()
         val preDraw=ViewTreeObserver.OnPreDrawListener {
             active?.let {
+                applyProbe?.onPreDraw(it.revision)
                 trace(it.revision,"preDraw")
                 // Hardware display lists can skip an unchanged parent while recording
                 // a dirty child. Force ONLY the test wrappers to record this traversal.
@@ -175,6 +177,8 @@ object KeyboardResponseProbe {
             if(frame)kb.viewTreeObserver.addOnPreDrawListener(preDraw)
             ime.testQueryObserver={revision,stage->
                 val now=System.nanoTime()
+                if (applyProbe != null && (stage == "firstApply" || stage == "finalApply"))
+                    applyProbe.onApply(revision, stage, now)
                 // Only submit runs synchronously inside the key dispatch.
                 if(stage=="submit")active?.let {
                     if(it.dispatch==0L) {
@@ -224,6 +228,7 @@ object KeyboardResponseProbe {
             }
         },4,4,java.util.concurrent.TimeUnit.MILLISECONDS)
         try {
+            applyProbe?.start()
             repeat(if(backlog)gaps.size else if(prefix)6 else if(tapRefresh)8 else 2) { pass->
                 val tapSecond=tapRefresh && !prefix && pass>=4
                 val gap=if(backlog)gaps[pass] else if(prefix)listOf(0L,35L,70L,0L,35L,70L)[pass] else if(tapRefresh && pass%4 in 1..2)70L else 35L
@@ -315,6 +320,7 @@ object KeyboardResponseProbe {
                             tap(k)
                             s.dispatch=System.nanoTime()-s.start
                             check(current()==s.input)
+                            if (index == text.lastIndex) applyProbe?.arm(s.revision, s.start, pass)
                             strokes.add(s)
                             if(sampleFrames)currentSample.set(s)
                     }
@@ -463,15 +469,19 @@ object KeyboardResponseProbe {
             sampler?.shutdownNow()
             currentSample.set(null);frameSampler?.shutdownNow()
             frameSampler?.awaitTermination(3,java.util.concurrent.TimeUnit.SECONDS)
-            i.runOnMainSync {
-                collectFrames=false;clock?.removeFrameCallback(frameCallback)
-                ime.testQueryObserver=null
-                kb.viewTreeObserver.removeOnDrawListener(listener)
-                if(frame)kb.viewTreeObserver.removeOnPreDrawListener(preDraw)
-                restoreLayers.asReversed().forEach {it()}
-
+            try {
+                i.runOnMainSync {
+                    collectFrames=false;clock?.removeFrameCallback(frameCallback)
+                    ime.testQueryObserver=null
+                    kb.viewTreeObserver.removeOnDrawListener(listener)
+                    if(frame)kb.viewTreeObserver.removeOnPreDrawListener(preDraw)
+                    restoreLayers.asReversed().forEach {it()}
+                }
+            } finally {
+                applyProbe?.finish()
             }
         }
+        if (applyProbe != null) data.put("applyProbe", applyProbe.report(ime))
         val pipeline=JSONArray()
         for(s in strokes) {
             val row=JSONObject().put("length",s.input.length).put("dispatch",s.dispatch)

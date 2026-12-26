@@ -15,7 +15,16 @@ import java.security.MessageDigest
 object FastTypingRegression {
     @JvmOverloads
     fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false,homophoneInputs:Boolean=false,response:Boolean=false,slips:Boolean=false,tapRefresh:Boolean=false,prefix:Boolean=false,backlog:Boolean=false,frame:Boolean=false,reverseFrames:Boolean=false,sampleFrames:Boolean=false,warmProfile:Int=0) {
-        if(warmProfile!=0)check(frame && !reverseFrames && !sampleFrames && warmProfile in 1..4)
+        if(warmProfile!=0)check(frame && !reverseFrames && !sampleFrames && warmProfile in 1..6)
+        val profileName = when (warmProfile) {
+            1 -> "warm-repeat"
+            2 -> "warm-neutral"
+            3 -> "warm-complete"
+            4 -> "layer-record"
+            5 -> "apply-control"
+            6 -> "apply-sample"
+            else -> null
+        }
         if(sampleFrames)check(frame)
         if(reverseFrames)check(frame)
         if(frame)check(backlog)
@@ -192,7 +201,7 @@ object FastTypingRegression {
                 val e=prefs.edit().clear();saved.forEach {(k,v)->when(v){is String->e.putString(k,v);is Boolean->e.putBoolean(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Float->e.putFloat(k,v);is Set<*> -> @Suppress("UNCHECKED_CAST")e.putStringSet(k,v as Set<String>)}};e.commit()
                 if(homophoneInputs || slips)SpellingAssist.configure(ctx)
             }
-            File(ctx.getExternalFilesDir(null),if(warmProfile>0)(if(warmProfile==4)"layer-record" else if(warmProfile==3)"warm-complete" else if(warmProfile==2)"warm-neutral" else "warm-repeat") else if(frame)(if(sampleFrames)"live-frame-sample" else if(reverseFrames)"live-frame-reverse" else "live-frame") else if(backlog)"live-backlog" else if(prefix)"tap-prefix" else if(tapRefresh)"tap-refresh" else if(slips)"repair-response" else if(response)"keyboard-response" else "fast-typing").apply {mkdirs()}.resolve("results.json").writeText(JSONObject()
+            File(ctx.getExternalFilesDir(null),profileName ?: if(frame)(if(sampleFrames)"live-frame-sample" else if(reverseFrames)"live-frame-reverse" else "live-frame") else if(backlog)"live-backlog" else if(prefix)"tap-prefix" else if(tapRefresh)"tap-refresh" else if(slips)"repair-response" else if(response)"keyboard-response" else "fast-typing").apply {mkdirs()}.resolve("results.json").writeText(JSONObject()
                 .put("response",if(response) responseData else null).put("statsDataPreserved",if(tapRefresh || backlog)statsHash()==stats else null)
                 .put("runToken",token).put("complete",true).put("appVersion",ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName)
                 .put("device",android.os.Build.MODEL).put("api",android.os.Build.VERSION.SDK_INT).put("passed",passed).put("failure",failure)
@@ -202,7 +211,7 @@ object FastTypingRegression {
                 .put("enginePrewarmed",warm).put("prewarmMs",prewarmMs)
                 .put("repairHomophonesEnabled",FcitxEngine.expandRepairHomophones)
                 .put("correctionFlagsAtStart",if(backlog)testedFlags else null)
-                .put("scenarioSet",if(warmProfile>0)(if(warmProfile==4)"layer-record" else if(warmProfile==3)"warm-complete" else if(warmProfile==2)"warm-neutral" else "warm-repeat") else if(frame)(if(sampleFrames)"live-frame-sample" else if(reverseFrames)"live-frame-reverse" else "live-frame") else if(backlog)"live-backlog" else if(prefix)"tap-prefix" else if(tapRefresh)"tap-refresh" else if(slips)"repair-response" else if(response)"keyboard-response" else if(homophoneInputs)"homophone-slips"else "long-sentences").put("correctionFlagsDuringInput",if(backlog)null else testedFlags)
+                .put("scenarioSet",profileName ?: if(frame)(if(sampleFrames)"live-frame-sample" else if(reverseFrames)"live-frame-reverse" else "live-frame") else if(backlog)"live-backlog" else if(prefix)"tap-prefix" else if(tapRefresh)"tap-refresh" else if(slips)"repair-response" else if(response)"keyboard-response" else if(homophoneInputs)"homophone-slips"else "long-sentences").put("correctionFlagsDuringInput",if(backlog)null else testedFlags)
                 .put("nativeBatchAvailable",FcitxEngine.nativeBatchAvailable).put("nativeBatchEnabled",FcitxEngine.nativeBatchEnabled)
                 .put("nativeBatchCalls",FcitxEngine.batchCounters()[1]-batchBefore[1])
                 .put("measurement","synthetic dispatch to first and final matching candidate draw-start; not display presentation or human touch latency")

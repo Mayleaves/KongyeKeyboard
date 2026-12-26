@@ -118,10 +118,21 @@ public final class TypingFormActivity extends android.app.Activity {
         if (getIntent().getBooleanExtra("bottom", false)) {
             // Modern edge-to-edge activities receive IME insets instead of an automatic resize.
             if (android.os.Build.VERSION.SDK_INT >= 30) {
+                boolean probe = getIntent().getBooleanExtra("viewport_probe", false);
+                int[] visibility = {0, 0};
                 root.setOnApplyWindowInsetsListener((view, insets) -> {
                     int bottom = Math.max(insets.getInsets(android.view.WindowInsets.Type.ime()).bottom,
                             insets.getInsets(android.view.WindowInsets.Type.systemBars()).bottom);
                     view.setPadding(30, 70, 30, 20 + bottom);
+                    if (probe) {
+                        int ime = android.view.WindowInsets.Type.ime();
+                        boolean shown = insets.isVisible(ime);
+                        if (!shown && visibility[0] == 1) visibility[1]++;
+                        visibility[0] = shown ? 1 : 0;
+                        title.setContentDescription("viewport/" + visibility[0] + "/" + visibility[1]
+                                + "/" + insets.getInsets(ime).bottom + "/"
+                                + insets.getInsets(android.view.WindowInsets.Type.systemBars()).bottom);
+                    }
                     return insets;
                 });
             }
