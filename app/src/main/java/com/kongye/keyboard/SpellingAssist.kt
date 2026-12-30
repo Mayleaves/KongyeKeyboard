@@ -504,12 +504,167 @@ object SpellingAssist {
         return groups.joinToString("'") {it.typed}
     }
 
+    /** A single interpretation of the typed keys supplies both the separators
+     * and marks. Offsets always refer to typed letters, never decoded letters. */
+    internal class Display(val text:String,val marks:Feedback)
+
+    /** Separators are input keys but do not consume letter offsets. Never
+     * suppress or relocate one to make a candidate's reading fit. */
+    internal fun manualDisplay(raw:String,first:Cand?,resolved:Boolean,previous:Display?):Display {
+        val letters=raw.replace("'","")
+        val frame=if(resolved)resolvedDisplay(letters,first,previous) else pendingDisplay(letters,previous)
+        val explicit=IntArray(letters.length+1)
+        var index=0
+        for(ch in raw)if(ch=='\'')explicit[index]++ else index++
+        val marks=frame.marks
+        val swaps=marks.swaps.filter {explicit[it+1]==0}
+        val text=buildString {
+            var pos=0
+            for(ch in frame.text) {
+                if(ch=='\'') {
+                    if(explicit[pos]==0)append(ch)
+                } else {
+                    repeat(explicit[pos++]){append('\'')}
+                    append(ch)
+                }
+            }
+            repeat(explicit[pos]){append('\'')}
+        }
+        return Display(text,if(swaps.size==marks.swaps.size)marks else Feedback(marks.errors,swaps))
+    }
+
+    /** A partially consumed head has no authority over the remaining letters. */
+    internal fun resolvedDisplay(raw:String,first:Cand?,previous:Display?=null):Display {
+        val spelling=first?.py
+        if(first==null || spelling.isNullOrBlank() || first.n !in 1..raw.length) {
+            return Display(Lexicon.streamingDisplay(raw),noMarks)
+        }
+        // A prefix candidate can end in the middle of a valid syllable.
+        // Its consumption hint must not split that syllable on screen.
+        if(Lexicon.isSyllablePrefix(raw) && !Lexicon.isCompleteSyllable(raw))
+            return Display(raw,noMarks)
+        val source=raw.take(first.n)
+        val rest=raw.substring(first.n)
+        val exact=spelling.replace(" ","").replace("'","")
+        if(first.abbr && !first.correction)return Display(Lexicon.streamingDisplay(raw),noMarks)
+        if(rest.isNotEmpty() && exact==source) {
+            val last=spelling.substringAfterLast(' ').substringAfterLast('\'')
+            if(Lexicon.isSyllablePrefix(last+rest.first()))
+                return Display(Lexicon.streamingDisplay(raw),noMarks)
+        }
+        val suffix=if(rest.isEmpty())"" else "'"+Lexicon.streamingDisplay(rest)
+        if(exact==source)return Display(spelling.replace(' ','\'')+suffix,noMarks)
+        if(umlautAlias(source,exact))return Display(exact+suffix,noMarks)
+        // Compare the complete reading before aligning syllables. A swap
+        // straddling a boundary is one operation, not two substitutions.
+        if(first.correction && correctionFlags and 2!=0 && source.length==exact.length) {
+            val at=source.indices.firstOrNull {source[it]!=exact[it]} ?: -1
+            if(at>=0 && at<source.lastIndex && source[at]==exact[at+1] && source[at+1]==exact[at] &&
+                source.regionMatches(at+2,exact,at+2,source.length-at-2)) {
+                var i=0
+                val text=buildString {
+                    for(ch in spelling) {
+                        if(ch==' ' || ch=='\'')append('\'') else append(source[i++])
+                    }
+                }
+                return Display(text+suffix,Feedback(BooleanArray(source.length),listOf(at)))
+            }
+        }
+        val parts=align(source,spelling) ?: return Display(Lexicon.streamingDisplay(raw),noMarks)
+        // A guessed substitution should not split the last exact syllable
+        // of the preceding input, e.g. xie'i -> xi'ei -> xie'ixe.
+        if(first.correction && parts.size>1 && previous!=null && parts[0].typed==parts[0].expected &&
+            parts[1].typed!=parts[1].expected && !isInitial(parts[1])) {
+            val literal=previous.text.substringBefore('\'')
+            if(literal.length>parts.first().typed.length && raw.startsWith(literal) &&
+                Lexicon.isCompleteSyllable(literal))return pendingDisplay(raw,previous)
+        }
+        val marks=if(correctionFlags==0)noMarks else feedback(parts,source.length)
+        val separated=if(first.abbr || parts.all {isInitial(it) || it.typed==it.expected})
+            Lexicon.streamingDisplay(raw) else parts.joinToString("'"){it.typed}+suffix
+        return Display(separated,marks)
+    }
+
+    internal val noMarks=Feedback(BooleanArray(0),emptyList())
+
+    private fun isInitial(g:Aligned)=g.typed==g.expected.take(1) ||
+        (g.typed in listOf("zh","ch","sh") && g.expected.startsWith(g.typed))
+
+    // Do not draw temporary separators inside a plausible transposition.
+    // Only the open tail may join, never two legal full syllables. Leave the
+    // actual error indicator to the decoder once it confirms the reading.
+    private fun openTail(raw:String,text:String,marks:Feedback):Display {
+        if(correctionFlags and 2!=0 && raw.length>=3 && '\'' in text) {
+            var at=text.length
+            var start=raw.length
+            var incomplete=false
+            while(at>0 && raw.length-start<6) {
+                val cut=text.lastIndexOf('\'',at-1)+1
+                start-=at-cut
+                if(raw.length-start>6 || start<0)break
+                if(!Lexicon.isCompleteSyllable(text.substring(cut,at)))incomplete=true
+                if(incomplete && at<text.length && Lexicon.isSwappedSyllable(raw.substring(start)) &&
+                    marks.swaps.none {it+1>=start} &&
+                    (start until marks.errors.size).none {marks.errors[it]}) {
+                    return Display(text.substring(0,cut)+raw.substring(start),marks)
+                }
+                at=cut-1
+            }
+        }
+        return Display(text,marks)
+    }
+
+    /** Carry whole, unchanged syllables across an append or backspace. The
+     * open end is resegmented immediately. A new reading replaces this view. */
+    internal fun pendingDisplay(raw:String,previous:Display?):Display {
+        if(Lexicon.isSyllablePrefix(raw))return Display(raw,noMarks)
+        if(previous==null || raw.isEmpty())return openTail(raw,Lexicon.streamingDisplay(raw),noMarks)
+        val marks=previous.marks
+        var offset=0
+        var kept=0
+        var through=0
+        val text=previous.text
+        while(offset<text.length) {
+            val end=text.indexOf('\'',offset).let {if(it<0)text.length else it}
+            val size=end-offset
+            if(size==0 || !raw.regionMatches(kept,text,offset,size))break
+            val next=kept+size
+            val corrected=marks.swaps.any { it>=kept && it+1<next } ||
+                (kept until min(next,marks.errors.size)).any {marks.errors[it]}
+            // Try the longer literal syllable before keeping a boundary, e.g.
+            // xi -> xie and jin -> jing. A manual separator never goes here.
+            if(next<raw.length && end==text.length && (Lexicon.isSyllablePrefix(raw.substring(kept,next+1)) ||
+                    (!corrected && !Lexicon.isCompleteSyllable(raw.substring(kept,next)) &&
+                        !(correctionFlags and 2!=0 && Lexicon.isSwappedSyllable(raw.substring(kept,next))))))break
+            kept=next
+            through=end
+            offset=end+1
+        }
+        if(kept==0)return openTail(raw,Lexicon.streamingDisplay(raw),noMarks)
+        val suffix=if(kept==raw.length)"" else "'"+Lexicon.streamingDisplay(raw.substring(kept))
+        val retained=if(marks===noMarks || kept>=marks.errors.size)marks
+            else Feedback(marks.errors.copyOf(kept),marks.swaps.filter {it+1<kept})
+        return openTail(raw,text.substring(0,through)+suffix,retained)
+    }
+
     fun feedback(raw:String,reading:String):Feedback {
         val groups=align(raw,reading) ?: return Feedback(BooleanArray(plain(raw).length),emptyList())
-        val errors=BooleanArray(plain(raw).length)
+        return feedback(groups,plain(raw).length)
+    }
+
+    private fun feedback(groups:List<Aligned>,length:Int):Feedback {
+        val errors=BooleanArray(length)
         val swaps=ArrayList<Int>()
         var offset=0
-        for(group in groups) {
+        for((index,group) in groups.withIndex()) {
+            val partTyped=group.typed
+            if(partTyped==group.expected || isInitial(group) ||
+                (index==groups.lastIndex && (group.expected.startsWith(partTyped) ||
+                    (Lexicon.isSyllablePrefix(partTyped) && !Lexicon.isCompleteSyllable(partTyped)))) ||
+                (Lexicon.fuzzyRules.isNotEmpty() && fuzzyEquivalent(partTyped,group.expected))) {
+                offset+=partTyped.length
+                continue
+            }
             val part=literalFeedback(group.typed,group.expected)
             part.errors.forEachIndexed {index,error ->errors[offset+index]=error}
             swaps.addAll(part.swaps.map {it+offset})

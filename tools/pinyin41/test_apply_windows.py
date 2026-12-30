@@ -140,8 +140,58 @@ class ApplyWindowTests(unittest.TestCase):
         probe['version'] = 1
         self.assertFalse(valid(data))
 
+    def test_english_index_state_and_order(self):
+        for mode in sorted(host.LEX_MODES):
+            data = fixture('-sample-' in mode, 2)
+            data['scenarioSet'] = mode
+            response = data['response']
+            on = mode.endswith('-on')
+            response['applyProbe'].update(mixed=False, recognizeEnglish=on)
+            response.update(englishReadyBeforeSecondKey=False,
+                            englishReadyAfterFirstWord=on, englishReadyAtEnd=on)
+            if '-yw-' in mode:
+                self.assertFalse(valid(data))
+                swap = {'s':'y', 'sj':'yw', 'y':'s', 'yw':'sj'}
+                for case in data['cases']:
+                    if case['input'] in swap:
+                        case['input'] = swap[case['input']]
+                        for row in response['pipelineNs'][case['end']-2:case['end']]:
+                            row['input'] = swap[row['input']]
+            self.assertTrue(valid(data), mode)
+            for key in ('englishReadyBeforeSecondKey', 'englishReadyAfterFirstWord', 'englishReadyAtEnd'):
+                with patch.dict(response, {key: not response[key]}):
+                    self.assertFalse(valid(data))
+            for key in ('mixed', 'recognizeEnglish'):
+                with patch.dict(response['applyProbe'], {key: not response['applyProbe'][key]}):
+                    self.assertFalse(valid(data))
+
+    def test_lex_guard_requires_real_rank_and_full_commit(self):
+        rows = []
+        for raw, words in [('fan','反饭凡番'), ('man','满慢蛮漫'), ('can','餐惨参残'),
+                           ('github',''), ('chatgpt','')]:
+            name = {'github':'GitHub', 'chatgpt':'ChatGPT'}.get(raw, raw)
+            page = [dict(word=w, n=len(raw), py=raw, correction=False, inputDisplay=None) for w in words]
+            page.append(dict(word=name, n=len(raw), py=None, correction=False, inputDisplay=raw))
+            for target in {'fan':['饭',name], 'man':['慢',name], 'can':['餐',name]}.get(raw, [name]):
+                rows.append(dict(input=raw, target=target, targetRank=next(i for i,c in enumerate(page,1)
+                                 if c['word']==target), englishRank=len(page), committed=target, page=page,
+                                 mask=15, mixed=False, recognizeEnglish=True, rawPreserved=True, passed=True,
+                                 completeCommit=True, deleted=True, confirmation='candidate' if words else 'space'))
+        data = dict(cases=rows, statsDataPreserved=True)
+        self.assertTrue(host.check_lex_guards(data))
+        for index, changes in ((0, dict(targetRank=1)), (1, dict(englishRank=4)), (2, dict(mixed=True)),
+                               (3, dict(mask=3)), (4, dict(rawPreserved=False)), (5, dict(deleted=False)),
+                               (6, dict(confirmation='candidate')), (7, dict(committed='Chat'))):
+            with patch.dict(rows[index], changes):
+                self.assertFalse(host.check_lex_guards(data))
+        for change in (dict(n=1), dict(py='man'), dict(correction=True)):
+            with patch.dict(rows[0]['page'][1], change):
+                self.assertFalse(host.check_lex_guards(data))
+        rows.pop()
+        self.assertFalse(host.check_lex_guards(data))
+
     def test_cli_rejects_before_device_access(self):
-        for mode in ('apply-control', 'apply-sample'):
+        for mode in sorted(host.APPLY_MODES | host.LEX_UI):
             self.assertIn(mode, host.PROBE_MODES)
             self.assertNotIn(mode, host.PHONE_SAFE | host.PHONE_UI)
             for args in (['--serial', 'physical-device', '--phone-ui', '--phone-checkpoint'],

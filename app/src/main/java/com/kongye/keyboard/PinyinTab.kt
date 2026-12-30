@@ -32,6 +32,8 @@ class PinyinTab(context: Context, private val onCaret: (Int) -> Unit) : View(con
     /** Used only by fixed settings comparisons; live keyboard keeps its theme color. */
     var bubbleColor:Int?=null
         set(value){field=value;invalidate()}
+    internal val resolvedBubbleColor: Int
+        get() = bubbleColor ?: withAlpha(if (skin.dark) skin.popBg else skin.kbBg, 222)
     var errorUnderlineColor = Color.rgb(230, 57, 70)
     var drawOutline=true
         set(value){field=value;invalidate()}
@@ -157,7 +159,7 @@ class PinyinTab(context: Context, private val onCaret: (Int) -> Unit) : View(con
         textPaint.textSize=size;textPaint.color=skin.candFg
         val radius=(if(expanded) 13 else 11)*d
         path.reset();path.addRoundRect(RectF(d,top,right,height+radius),floatArrayOf(radius,radius,radius,radius,0f,0f,0f,0f),Path.Direction.CW)
-        fill.color=bubbleColor ?: withAlpha(if(skin.dark) skin.popBg else Color.WHITE,222)
+        fill.color=resolvedBubbleColor
         c.drawPath(path,fill)
         stroke.strokeWidth=.8f*d;stroke.color=if(skin.dark) Color.parseColor("#777B80") else Color.parseColor("#C5C7CA")
         if(drawOutline)c.drawPath(path,stroke)

@@ -2,6 +2,7 @@ package com.kongye.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -16,8 +17,18 @@ import android.widget.OverScroller
 import kotlin.math.abs
 import kotlin.math.max
 
-/** 候选栏的一项：词，可选的拼音（音节空格隔开）和标红的字母 */
-class CandItem(val w: String, val py: String? = null, val mask: BooleanArray? = null, val consumed:Int=0)
+/** 候选词可附拼音和纠错标记。手写缺字时用单字遮罩绘制，点选仍以原词和消耗的输入长度为准。 */
+class CandItem(val w: String, val py: String? = null, val mask: BooleanArray? = null, val consumed:Int=0,
+               val glyph: Bitmap? = null) {
+    internal fun wordWidth(text: Paint) = if (glyph == null) text.measureText(w) else text.textSize
+}
+
+/** ALPHA_8 遮罩沿用当前候选文字的颜色，包括高亮时的白色。 */
+internal fun Canvas.drawCandidateGlyph(glyph: Bitmap, cx: Float, cy: Float, text: Paint, bounds: RectF) {
+    val half = text.textSize / 2
+    bounds.set(cx - half, cy - half, cx + half, cy + half)
+    drawBitmap(glyph, null, bounds, text)
+}
 
 internal const val CANDIDATE_TEXT_DP = 17f
 internal const val CANDIDATE_READING_DP = 11.5f
@@ -77,6 +88,7 @@ class CandidateBar(context: Context) : View(context) {
     // Only the composing IME supplies a page. Preserve the actual rendered
     // candidate, including its original reading and native source, on DOWN.
     internal var selectionPage:()->List<Cand>? = {null}
+    internal var onReplacedChoice:((Cand,Int)->Unit)?=null
     internal var onRetiredChoice:((Cand,Int)->Unit)?=null
     private class Drawn(val list:List<CandItem>,val starts:FloatArray,val widths:FloatArray,
         val count:Int,val scroll:Float,val revision:Int?,val choices:List<Cand>?,val since:Long)
@@ -174,7 +186,7 @@ class CandidateBar(context: Context) : View(context) {
     }
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.LEFT }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { textAlign = Paint.Align.LEFT }
     private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.LEFT }
     private val rect = RectF()
     private val red = Color.parseColor("#E5484D")
@@ -193,21 +205,31 @@ class CandidateBar(context: Context) : View(context) {
         mode = Mode.TOOLS; tools = t; activeTool = active; onLongCandidate(null); invalidate()
     }
 
-    fun showCandidates(list: List<CandItem>, expanded: Boolean) {
+    fun showCandidates(list: List<CandItem>, expanded: Boolean, handwriting: Boolean = false) {
         if(mode==Mode.SMS_CODE)requestLayout()
         val visible=list
+        var glyphChanged=false
         val same=mode==Mode.CANDS && this.expanded==expanded && items.size==visible.size && items.indices.all { i ->
+            if(items[i].glyph!==visible[i].glyph)glyphChanged=true
             items[i].w==visible[i].w && items[i].consumed==visible[i].consumed &&
                 items[i].py==visible[i].py && items[i].mask.contentEquals(visible[i].mask)
         }
-        if(same) {
+        if(same && !glyphChanged) {
             if(drawn?.revision!=selectionRevision())invalidate()
             return
         }
+        // A refinement of the same composition must not jump back to the
+        // beginning of the strip while the user is reading or dragging it.
+        val refining=same || mode==Mode.CANDS && !expanded && !this.expanded && drawn?.let {
+            it.list===items && (handwriting || it.choices!=null) && it.revision!=null && it.revision==selectionRevision()
+        }==true
+        val old=items
         contentDescription=null
         mode=Mode.CANDS;items=visible;this.expanded=expanded
         if(downMode==Mode.CANDS)pressed=currentIndex()
-        resetScroll();layoutItems();updateLongCandidate();invalidate()
+        if(!refining)resetScroll()
+        layoutItems(if(refining)old else emptyList())
+        updateLongCandidate();invalidate()
         animate().cancel();alpha=1f
     }
 
@@ -250,11 +272,17 @@ class CandidateBar(context: Context) : View(context) {
         scrollPos = 0f
     }
 
-    private fun layoutItems() {
-        starts = FloatArray(items.size)
-        widths = FloatArray(items.size)
-        measuredCount = 0
-        nextX = 4 * d
+    private fun layoutItems(previous:List<CandItem> = emptyList()) {
+        // Reuse the measured prefix only. A drawn snapshot still uses its
+        // original arrays to hit-test DOWN events queued before this change.
+        val limit=minOf(measuredCount,previous.size,items.size)
+        var kept=0
+        while(kept<limit && previous[kept].w==items[kept].w && previous[kept].py==items[kept].py &&
+            previous[kept].glyph===items[kept].glyph)kept++
+        starts=FloatArray(items.size).also {if(kept>0)starts.copyInto(it,endIndex=kept)}
+        widths=FloatArray(items.size).also {if(kept>0)widths.copyInto(it,endIndex=kept)}
+        measuredCount=kept
+        nextX=if(kept==0)4*d else starts[kept-1]+widths[kept-1]
         scrollPos = boundedScroll(scrollPos)
     }
 
@@ -266,9 +294,9 @@ class CandidateBar(context: Context) : View(context) {
         while (measuredCount < items.size && nextX <= right) {
             val i = measuredCount++
             val item = items[i]
-            val key = item.w + "\u0000" + item.py.orEmpty()
+            val key = item.w + (if (item.glyph == null) "\u0000" else "\u0001") + item.py.orEmpty()
             val w = measuredItems.getOrPut(key) {
-                text.measureText(item.w) + 2*pad + (item.py?.let {4*d + small.measureText(it)} ?: 0f)
+                item.wordWidth(text) + 2*pad + (item.py?.let {4*d + small.measureText(it)} ?: 0f)
             }
             starts[i] = nextX
             widths[i] = w
@@ -285,8 +313,7 @@ class CandidateBar(context: Context) : View(context) {
     private fun updateLongCandidate() {
         text.textSize=CANDIDATE_TEXT_DP*d
         text.typeface=Typeface.DEFAULT
-        val word=items.firstOrNull()?.w
-        onLongCandidate(word?.takeIf {mode==Mode.CANDS && width>0 && text.measureText(it)>width-expandW-2*pad})
+        onLongCandidate(items.firstOrNull()?.takeIf {mode==Mode.CANDS && width>0 && it.wordWidth(text)>width-expandW-2*pad}?.w)
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int) {
         super.onSizeChanged(w,h,oldw,oldh)
@@ -423,7 +450,8 @@ class CandidateBar(context: Context) : View(context) {
             val value=android.text.TextUtils.ellipsize(inputSpelling,android.text.TextPaint(small),viewW-16*d,android.text.TextUtils.TruncateAt.START).toString()
             c.drawText(value,scrollPos+8*d,13*d,small)
         }
-        val base = (h+spellingHeight) / 2 - (fm.ascent + fm.descent) / 2
+        val cy = (h+spellingHeight) / 2
+        val base = cy - (fm.ascent + fm.descent) / 2
         for (i in 0 until measuredCount) {
             val x = starts[i]
             val w = widths[i]
@@ -445,10 +473,11 @@ class CandidateBar(context: Context) : View(context) {
             text.color = if (kongyeHi) Color.WHITE else skin.candFg
             text.typeface = Typeface.DEFAULT
             text.textSize = CANDIDATE_TEXT_DP * d
-            c.drawText(it.w, x + pad, base, text)
+            if (it.glyph == null) c.drawText(it.w, x + pad, base, text)
+            else c.drawCandidateGlyph(it.glyph, x + pad + text.textSize / 2, cy, text, rect)
             val py = it.py ?: continue
             // 拼音：打错的字母标红
-            var px = x + pad + text.measureText(it.w) + 4 * d
+            var px = x + pad + it.wordWidth(text) + 4 * d
             small.textSize = CANDIDATE_READING_DP * d
             // Draw tone marks as a shaped string (including combining marks).
             if (it.mask == null) {
@@ -583,7 +612,14 @@ class CandidateBar(context: Context) : View(context) {
                         if(downOnExpand && e.x>=width-expandW)listener?.onExpand()
                         else if(!downOnExpand && e.x<width-expandW) {
                             val target=currentIndex()
-                            if(target>=0)listener?.onCandidate(target)
+                            val original=pressedChoice
+                            val replaced=onReplacedChoice
+                            // Even an identical label and span can have a new
+                            // pronunciation or native source after refinement.
+                            if(target>=0 && original!=null && replaced!=null &&
+                                (target!=drawnIndex || selectionPage()?.getOrNull(target)!==original)) {
+                                replaced(original,drawnIndex)
+                            } else if(target>=0)listener?.onCandidate(target)
                             else if(!expanded && pressedRevision!=null && pressedRevision==selectionRevision()) {
                                 pressedChoice?.let {onRetiredChoice?.invoke(it,drawnIndex)}
                             }

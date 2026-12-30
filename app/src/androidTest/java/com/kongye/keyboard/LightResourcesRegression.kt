@@ -14,6 +14,10 @@ import java.util.concurrent.TimeUnit
  * interrupted transfer, cancellation and bad hashes never expose partial data. */
 object LightResourcesRegression {
     fun pack(i:Instrumentation,id:String) {
+        if (id == ResourcePacks.RARE_HANDWRITING || id == "rare-handwriting-loopback") {
+            ResourcePolicyRegression.downloadRare(i, id == "rare-handwriting-loopback")
+            return
+        }
         val ctx=i.targetContext
         if(!ResourcePacks.ready(ctx,id)) {
             val latch=CountDownLatch(1);var okay=false;var message=""
@@ -56,11 +60,21 @@ object LightResourcesRegression {
     fun run(i:Instrumentation,download:Boolean) {
         val ctx=i.targetContext
         fun report(t:String)=i.sendStatus(0,Bundle().apply {putString("stream",t+"\n")})
-        val names=listOf("voice-polish/Qwen3-0.6B-Q8_0.gguf","voice-streaming/model.int8.onnx","voice-punctuation/model.int8.onnx","handwriting-neural/ochwpro.onnx")
+        check(ResourcePacks.bundled(ctx,"handwriting"))
+        check(ctx.assets.open("handwriting-neural/ochwpro.onnx").use {it.readBytes().size}==7001270)
+        val rareId=ResourcePacks.RARE_HANDWRITING
+        val rarePart=ResourcePacks.pack(ctx,rareId).files.single()
+        check(!ResourcePacks.bundled(ctx,rareId) && rarePart.name=="rare-handwriting.kyhw")
+        check(rarePart.url.startsWith("https://") && rarePart.url.endsWith("/" + rarePart.name))
+        check(rarePart.path=="private:resources/$rareId/"+rarePart.name)
+        check(rarePart.bytes>0 && ResourceTransfer.validSha256(rarePart.sha256))
+        val names=listOf("voice-polish/Qwen3-0.6B-Q8_0.gguf","voice-streaming/model.int8.onnx","voice-punctuation/model.int8.onnx",rarePart.name)
         for(name in names)check(runCatching {ctx.assets.open(name).use {it.read()}}.isFailure) {"Model still bundled: $name"}
         var baseEntries=0
         java.util.zip.ZipInputStream(ctx.assets.open("rime-data.zip")).use {z->while(true){val entry=z.nextEntry ?: break;check(!entry.name.endsWith(".gram"));baseEntries++}}
-        check(baseEntries>10);check(ResourcePacks.catalog(ctx).size==7)
+        check(baseEntries>10)
+        val ids=ResourcePacks.catalog(ctx).map { it.id }
+        check(ids.size==8 && ids.toSet()==setOf("grammar","streaming","punctuation","mandarin","sichuan","handwriting","polish",rareId))
         Lexicon.load(ctx);PinyinEngine.initialize(ctx)
         check(PinyinEngine.ready) {PinyinEngine.failure.orEmpty()}
         check(FcitxEngine.ready) {FcitxEngine.failure.orEmpty()}
@@ -123,6 +137,62 @@ object LightResourcesRegression {
             check(importedBytes == part.bytes && imported.readBytes().contentEquals(data))
             check(File(dir, "offline.gram.sha256").readText() == "${part.bytes}:$sha")
             report("Offline grammar import rejects incorrect hashes and installs verified files")
+
+            val local = rarePart.copy(url = part.url, bytes = part.bytes, sha256 = sha)
+            val handwriting = File(dir, local.name)
+            val stamp = File(dir, local.name + ".sha256")
+            val piece = File(dir, local.name + ".part")
+            fun fetchRare(expected: ResourcePacks.Part = local, cancel: Boolean = false) {
+                val token = ResourceTransfer.Control()
+                ResourceTransfer.fetch(expected, handwriting, token, rareHandwriting = true) {
+                    if (cancel && it > 32000) token.cancel()
+                }
+            }
+            fun install(bytes: ByteArray, cancel: Boolean = false): Long {
+                val token = ResourceTransfer.Control()
+                return ResourceTransfer.importRareHandwriting(bytes.inputStream(), handwriting, local, token) {
+                    if (cancel) token.cancel()
+                }
+            }
+            fun verifyInstalled() {
+                check(handwriting.readBytes().contentEquals(data) && stamp.readText() == sha)
+                check(!piece.exists() && !File(dir, piece.name + ".sha256").exists())
+                check(dir.listFiles().orEmpty().none { it.name.endsWith(".import") })
+            }
+            check(runCatching { fetchRare(cancel = true) }.isFailure)
+            check(!handwriting.exists() && !stamp.exists() && piece.length() in 1 until local.bytes)
+            ranged = false
+            fetchRare()
+            check(ranged)
+            verifyInstalled()
+            check(handwriting.delete() && stamp.delete())
+            check(runCatching { fetchRare(local.copy(sha256 = "0".repeat(64))) }.isFailure)
+            check(!handwriting.exists() && !stamp.exists() && !piece.exists())
+            check(runCatching { fetchRare(local.copy(bytes = local.bytes - 1)) }.isFailure)
+            check(!handwriting.exists() && !stamp.exists())
+            // A file import is still allowed after a paused download.
+            piece.writeBytes(data.copyOf(8192))
+            File(dir, piece.name + ".sha256").writeText(sha)
+            check(install(data) == local.bytes)
+            verifyInstalled()
+            for (badInput in listOf(data.copyOf(data.size - 1), ByteArray(data.size), data + 0.toByte())) {
+                check(runCatching { install(badInput) }.isFailure)
+                verifyInstalled()
+            }
+            check(runCatching { install(data, cancel = true) }.exceptionOrNull() is java.util.concurrent.CancellationException)
+            verifyInstalled()
+            check(install(data) == local.bytes)
+            verifyInstalled()
+            // Force a stamp rename failure after the payload rename, then verify rollback and recovery.
+            val older = data.copyOf(128)
+            handwriting.writeBytes(older)
+            check(stamp.delete() && stamp.mkdir())
+            check(runCatching { fetchRare() }.isFailure && handwriting.readBytes().contentEquals(older))
+            check(runCatching { install(data) }.isFailure && handwriting.readBytes().contentEquals(older))
+            check(stamp.delete() && install(data) == local.bytes)
+            verifyInstalled()
+            report("Rare handwriting download, cancellation, resume, bad hash and size, file import after pause and rollback passed")
+            report("Rare handwriting file import, size and hash validation, cancellation, reinstall and rollback passed")
         } finally {server.close();worker.join(1000);dir.deleteRecursively()}
         if(download) {
             val done=CountDownLatch(1);var okay=false;var message=""

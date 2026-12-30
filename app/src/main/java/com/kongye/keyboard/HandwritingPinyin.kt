@@ -27,17 +27,32 @@ object HandwritingPinyin {
         }
         phrases = words; readings = data
     }
-    fun label(text: String): String {
-        if (text.codePointCount(0, text.length) > 1) phrases[text]?.let { return it }
+    internal fun hasReading(character:String) = character in readings || RareHandwriting.reading(character) != null
+
+    // Look up the intact code point first, even on Android versions whose
+    // Unicode tables predate the character. The fallback index uses Char keys.
+    private fun readingOf(char: String): String? {
+        readings[char]?.let { return it }
+        RareHandwriting.reading(char)?.let { return it }
+        if (char.length != 1 || Character.UnicodeScript.of(char[0].code) != Character.UnicodeScript.HAN) return null
+        return Lexicon.pinyinOf(char).takeIf { it.isNotBlank() && it != char }
+    }
+
+    fun candidateLabel(text: String): String? {
+        if (text.isEmpty()) return null
+        if (Character.charCount(text.codePointAt(0)) == text.length) return readingOf(text)
+        phrases[text]?.let { return it }
         val out = ArrayList<String>()
         var at = 0
         while (at < text.length) {
             val point = text.codePointAt(at)
             val char = String(Character.toChars(point))
-            val py = readings[char] ?: Lexicon.pinyinOf(char)
-            out.add(if (text.codePointCount(0, text.length) > 1 && " / " in py) "($py)" else py)
+            val py = readingOf(char) ?: return null
+            out.add(if (" / " in py) "($py)" else py)
             at += Character.charCount(point)
         }
         return out.joinToString(" ")
     }
+
+    fun label(text: String): String = candidateLabel(text).orEmpty()
 }

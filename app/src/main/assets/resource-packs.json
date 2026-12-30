@@ -2,6 +2,20 @@
   "version": 1,
   "packs": [
     {
+      "id": "rare-handwriting",
+      "title": "生僻字手写增强包",
+      "summary": "按笔顺和字形补充手写候选，离线查看生僻字读音。",
+      "files": [
+        {
+          "name": "rare-handwriting.kyhw",
+          "url": "https://github.com/Mayleaves/KongyeKeyboard/releases/download/rare-handwriting-dc65af471e10/rare-handwriting.kyhw",
+          "path": "private:resources/rare-handwriting/rare-handwriting.kyhw",
+          "bytes": 26040936,
+          "sha256": "dc65af471e10eae49a420bfd611f2db7862a290e3ca09524b5ff51d2973ec123"
+        }
+      ]
+    },
+    {
       "id": "grammar",
       "title": "整句增强词库",
       "summary": "用于九键、14 键和 Rime 整句排序；基础拼音可直接使用。",

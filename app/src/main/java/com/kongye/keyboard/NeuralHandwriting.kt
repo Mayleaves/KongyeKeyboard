@@ -189,7 +189,7 @@ object OpenHandwriting {
         } finally { attention.close(); input.close() }
     }
 
-    private fun uniformStrokes(strokes:List<List<FloatArray>>):List<List<FloatArray>> = strokes.map {stroke->
+    internal fun uniformStrokes(strokes:List<List<FloatArray>>, samples:Int=65):List<List<FloatArray>> = strokes.map {stroke->
         if(stroke.size<2)stroke else {
             val distances=DoubleArray(stroke.size)
             for(n in 1 until stroke.size)distances[n]=distances[n-1]+kotlin.math.hypot(
@@ -197,10 +197,10 @@ object OpenHandwriting {
             val total=distances.last()
             if(total<.001)listOf(stroke.first()) else {
                 var segment=1
-                // More than 40 points selects the existing 16-point long-stroke
-                // inference path, still capped to 200 total model points.
-                (0..64).map {n->
-                    val at=total*n/64
+                // Whole gestures use the long-stroke path, enclosed parts use
+                // the regular eight-point path. Both keep the same endpoints.
+                (0 until samples).map {n->
+                    val at=total*n/(samples-1)
                     while(segment<stroke.lastIndex && distances[segment]<at)segment++
                     val span=distances[segment]-distances[segment-1]
                     val t=if(span<=0)0f else ((at-distances[segment-1])/span).toFloat()
@@ -213,6 +213,7 @@ object OpenHandwriting {
 
     fun release() {
         if (Looper.myLooper() != Looper.getMainLooper()) { main.post { release() }; return }
+        RareHandwriting.invalidate()
         generation++; request++; ready = false; loading = false; fallback = false; waiters.clear(); chars = emptyList()
         val old = session; session = null
         worker.execute {old?.close();HandwritingComponents.release()}

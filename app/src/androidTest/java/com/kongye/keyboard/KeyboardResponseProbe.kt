@@ -24,7 +24,7 @@ object KeyboardResponseProbe {
         var targetDraw=0L
         var revision=-1
     }
-    fun run(i:Instrumentation,ime:KongyeIME,kb:KeyboardView,bar:CandidateBar,rows:JSONArray,data:JSONObject,repair:Boolean,tapRefresh:Boolean,prefix:Boolean,backlog:Boolean,frame:Boolean,reverseFrames:Boolean,sampleFrames:Boolean,warmProfile:Int) {
+    fun run(i:Instrumentation,ime:KongyeIME,kb:KeyboardView,bar:CandidateBar,rows:JSONArray,data:JSONObject,repair:Boolean,tapRefresh:Boolean,prefix:Boolean,backlog:Boolean,frame:Boolean,reverseFrames:Boolean,sampleFrames:Boolean,warmProfile:Int,lexMode:String?) {
         val profileEntry=System.nanoTime()
         fun ui(f:()->Unit) {
             var failure:Throwable?=null
@@ -80,7 +80,12 @@ object KeyboardResponseProbe {
         val eventCount=ConcurrentHashMap<Int,Int>()
         val before=ConcurrentHashMap<Int,String>()
         val atFirst=ConcurrentHashMap<Int,String>()
-        val bursts=if(frame)listOf("sj","yw","jintian","shijian") else listOf("sj","yw","shyju","wtkl","wutangkl","laos","jintian","jitnian","tingbuchuali","tingbuchulai")
+        val bursts=if(lexMode?.contains("-yw-")==true)listOf("yw","sj","jintian","shijian")
+            else if(frame)listOf("sj","yw","jintian","shijian") else listOf("sj","yw","shyju","wtkl","wutangkl","laos","jintian","jitnian","tingbuchuali","tingbuchulai")
+        // Observe only whether the volatile English index is populated. Never invoke
+        // load, clear the index, or inspect it during a measured apply/draw interval.
+        val indexField=if(lexMode!=null)EnglishInput::class.java.getDeclaredField("vocabulary").apply { isAccessible=true } else null
+        fun indexReady()=(indexField!!.get(null) as Map<*,*>).isNotEmpty()
         val gaps=if(warmProfile>0)List(8){35L} else if(frame)List(16){35L} else listOf(35L,16L,70L,0L,0L,70L,16L,35L).flatMap {listOf(it,it)}
         val currentSample=java.util.concurrent.atomic.AtomicReference<Stroke?>(null)
         val drew=ConcurrentHashMap.newKeySet<Int>()
@@ -314,6 +319,9 @@ object KeyboardResponseProbe {
                     // spelling empty, without touching the engine between its letters.
                     if(backlog)FcitxEngine.clear()
                     fun typeAt(index:Int) {
+                            if(lexMode!=null && strokes.size==1) {
+                                data.put("englishReadyBeforeSecondKey",indexReady())
+                            }
                             val k=board().first {it.kind==Kind.LETTER && it.letters==text[index].toString()}
                             val s=Stroke(text.take(index+1),System.nanoTime())
                             active=s
@@ -455,6 +463,8 @@ object KeyboardResponseProbe {
                     check(ready){"Matching spelling/candidate draw timed out"}
                     var pageHash=""
                     if(warmProfile>0)ui {
+                        if(lexMode!=null && pass==0 && text==bursts.first())
+                            data.put("englishReadyAfterFirstWord",indexReady())
                         val page=(words.get(ime) as List<*>).filterIsInstance<Cand>().take(12)
                         val bytes=JSONArray(page.map {listOf(it.w,it.n,it.py,it.nativeChoice?.raw)}).toString().toByteArray()
                         pageHash=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it.toInt() and 255)}
@@ -482,6 +492,12 @@ object KeyboardResponseProbe {
             }
         }
         if (applyProbe != null) data.put("applyProbe", applyProbe.report(ime))
+        if(lexMode!=null) {
+            data.put("englishReadyAtEnd",indexReady())
+            check(!data.getBoolean("englishReadyBeforeSecondKey") &&
+                data.getBoolean("englishReadyAfterFirstWord")==lexMode.endsWith("-on") &&
+                data.getBoolean("englishReadyAtEnd")==lexMode.endsWith("-on"))
+        }
         val pipeline=JSONArray()
         for(s in strokes) {
             val row=JSONObject().put("length",s.input.length).put("dispatch",s.dispatch)

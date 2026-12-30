@@ -343,6 +343,12 @@ class SettingsActivity : ComponentActivity() {
     private val grammarPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) ResourcePacks.importGrammar(this, uri)
     }
+    private val rareHandwritingPicker = registerForActivityResult(object : ActivityResultContracts.OpenDocument() {
+        override fun createIntent(context: Context, input: Array<String>): Intent =
+            super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+    }) { uri ->
+        if (uri != null) ResourcePacks.importRareHandwriting(this, uri)
+    }
     private var checkingUpdate by mutableStateOf(false)
     private val updateDialogVisible=mutableStateOf(false)
     private val downloadState=mutableStateOf("")
@@ -772,6 +778,77 @@ class SettingsActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun ResourceDownloadAction(pal: Pal, id: String, resume: Boolean) {
+        ResourceAction(pal, if (resume) "继续" else "下载", if (pal == DARK) Color(0xFF9ABFEA) else Color(0xFF356A9C)) {
+            ResourcePacks.start(applicationContext, id)
+        }
+    }
+
+    @Composable
+    private fun ResourceProgress(pal: Pal, state: ResourcePacks.State) {
+        val fraction = if (state.total > 0) (state.downloaded.toFloat() / state.total).coerceIn(0f, 1f) else 0f
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(pal.track)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) }) {
+            Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(pal.accent))
+        }
+        BasicText("${(fraction * 100).toInt()}% · ${"%.1f".format(state.downloaded / 1000000.0)} MB",
+            style = TextStyle(color = pal.text2, fontSize = 12.sp), modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
+    }
+
+    @Composable
+    private fun RareHandwritingCard(pal: Pal, manage: (() -> Unit)? = null, remove: ((ResourcePacks.Pack) -> Unit)? = null) {
+        val id = ResourcePacks.RARE_HANDWRITING
+        val pack = remember { ResourcePacks.pack(this, id) }
+        val state by ResourcePacks.observe(id).collectAsState()
+        val ready = remember(state.busy, state.message) { ResourcePacks.ready(this, id) }
+        val occupied = remember(state.busy, state.message) { ResourcePacks.installedBytes(this, id) }
+        Card(pal, Modifier.noticeAttention(pal, id)) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(pack.title, style = TextStyle(color = pal.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                    modifier = Modifier.weight(1f).padding(top = 6.dp))
+                if (manage != null) ResourceAction(pal, "管理", onClick = manage)
+            }
+            BasicText(pack.summary, style = TextStyle(color = pal.text2, fontSize = 13.sp, lineHeight = 19.sp),
+                modifier = Modifier.padding(top = 6.dp))
+            val status = when {
+                state.removing -> "正在删除…"
+                state.busy -> state.message
+                ready -> "已安装"
+                else -> "未安装"
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText("约 ${"%.1f".format(pack.bytes / 1000000.0)} MB · $status",
+                    style = TextStyle(color = if (ready) pal.ok else pal.text2, fontSize = 12.sp, lineHeight = 18.sp),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp))
+                if (state.busy) {
+                    if (!state.removing) ResourceAction(pal, "取消") { ResourcePacks.cancel(id) }
+                } else {
+                    if (remove != null && occupied > 0) {
+                        ResourceAction(pal, "删除", if (pal == DARK) Color(0xFFE1A29A) else Color(0xFFAD5149)) { remove(pack) }
+                    }
+                    if (!ready) ResourceDownloadAction(pal, id, resume = occupied > 0)
+                }
+            }
+            if (state.busy) {
+                if (!state.removing) ResourceProgress(pal, state)
+            } else {
+                if (state.message.isNotBlank()) {
+                    BasicText(state.message, style = TextStyle(color = pal.text2, fontSize = 12.sp, lineHeight = 18.sp),
+                        modifier = Modifier.padding(bottom = 8.dp))
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText("本地文件  " + pack.files.single().name,
+                        style = TextStyle(color = pal.text2, fontSize = 12.sp, lineHeight = 18.sp),
+                        modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    ResourceAction(pal, if (ready) "重新导入" else "从文件导入") {
+                        rareHandwritingPicker.launch(arrayOf("*/*"))
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
     private fun ResourcesPage(pal:Pal) {
         var pendingRemoval by remember {mutableStateOf<ResourcePacks.Pack?>(null)}
         var pendingLanguageRemoval by remember {mutableStateOf<LanguageResources.Pack?>(null)}
@@ -786,7 +863,8 @@ class SettingsActivity : ComponentActivity() {
             BasicText("手写模型约 7 MB · 已内置",style=TextStyle(color=pal.ok,fontSize=12.sp),modifier=Modifier.padding(top=8.dp,bottom=12.dp))
         }
         StatsHeading(pal,"可选增强资源")
-        val packs=remember {ResourcePacks.catalog(this).filterNot {ResourcePacks.bundled(this,it.id)}}
+        RareHandwritingCard(pal, remove = { pendingRemoval = it })
+        val packs=remember {ResourcePacks.catalog(this).filterNot {it.id==ResourcePacks.RARE_HANDWRITING || ResourcePacks.bundled(this,it.id)}}
         packs.forEach {pack->
             val state=ResourcePacks.state(pack.id)
             val bundled=ResourcePacks.bundled(this,pack.id)
@@ -806,7 +884,7 @@ class SettingsActivity : ComponentActivity() {
                             state.busy->ResourceAction(pal,"取消") {ResourcePacks.cancel(pack.id)}
                             else->{
                                 if(occupied>0)ResourceAction(pal,"删除",if(pal==DARK)Color(0xFFE1A29A) else Color(0xFFAD5149)) {pendingRemoval=pack}
-                                if(!ready)ResourceAction(pal,if(occupied>0)"继续" else "下载",if(pal==DARK)Color(0xFF9ABFEA) else Color(0xFF356A9C)) {ResourcePacks.start(applicationContext,pack.id)}
+                                if(!ready)ResourceDownloadAction(pal,pack.id,resume=occupied>0)
                             }
                         }
                     }
@@ -815,12 +893,7 @@ class SettingsActivity : ComponentActivity() {
                     ResourceAction(pal,"从文件导入") { grammarPicker.launch(arrayOf("*/*")) }
                 }
                 if(state.busy) {
-                    val fraction=if(state.total>0)(state.downloaded.toFloat()/state.total).coerceIn(0f,1f) else 0f
-                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(pal.track)) {
-                        Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(pal.accent))
-                    }
-                    BasicText("${(fraction*100).toInt()}% · ${"%.1f".format(state.downloaded/1000000.0)} MB",
-                        style=TextStyle(color=pal.text2,fontSize=12.sp),modifier=Modifier.padding(top=6.dp,bottom=8.dp))
+                    ResourceProgress(pal, state)
                 } else if(state.message.isNotBlank())BasicText(state.message,style=TextStyle(color=if(ready)pal.ok else pal.text2,fontSize=12.sp),modifier=Modifier.padding(bottom=8.dp))
             }
         }
@@ -856,7 +929,8 @@ class SettingsActivity : ComponentActivity() {
             androidx.compose.ui.window.Dialog(onDismissRequest={pendingRemoval=null},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
                 Column(Modifier.widthIn(max=420.dp).fillMaxWidth(.9f).clip(RoundedCornerShape(14.dp)).background(pal.card).padding(24.dp)) {
                     BasicText("删除"+pack.title+"？",style=TextStyle(color=pal.ink,fontSize=19.sp,fontWeight=FontWeight.Bold))
-                    BasicText("将释放约 "+String.format("%.1f",ResourcePacks.installedBytes(this@SettingsActivity,pack.id)/1000000.0)+" MB，可随时重新下载。基础词库和学习记录保留。",
+                    val note = if (pack.id == ResourcePacks.RARE_HANDWRITING) "内置手写和读音保留。需要时可重新下载或从文件导入。" else "可随时重新下载。基础词库和学习记录保留。"
+                    BasicText("将释放约 "+String.format("%.1f",ResourcePacks.installedBytes(this@SettingsActivity,pack.id)/1000000.0)+" MB。"+note,
                         style=TextStyle(color=pal.text2,fontSize=15.sp,lineHeight=23.sp),modifier=Modifier.padding(top=20.dp,bottom=24.dp))
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                         BasicText("取消",style=TextStyle(color=pal.text2,fontSize=14.sp),modifier=Modifier.clip(RoundedCornerShape(10.dp)).clickable {pendingRemoval=null}.padding(top=10.dp,bottom=10.dp,end=12.dp))
@@ -1692,7 +1766,7 @@ class SettingsActivity : ComponentActivity() {
         Page.SMS->"自动复制新短信中的验证码"
         Page.TRANSLATION->"选择翻译目标语言"
         Page.STATS->"查看与清除输入统计"
-        Page.RESOURCES->"下载、继续或删除离线资源"
+        Page.RESOURCES->"导入、下载或删除离线资源"
         Page.BACKUP->"导出或恢复设置、词库与个人数据"
         Page.POLISH->"润色方式、模型与联网配置"
         Page.FLICKS->"字母、逗号和句号的符号与编辑动作"
@@ -2301,6 +2375,10 @@ class SettingsActivity : ComponentActivity() {
             }
             Page.HAND -> {
                 SettingsToggle(pal,"显示带声调读音",V3Prefs.HAND_TONE,true,tick,"显示单字读音，多音字显示多种读音")
+                RareHandwritingCard(pal, manage = {
+                    noticeFocus.value = NoticeFocus(Page.RESOURCES, ResourcePacks.RARE_HANDWRITING, ++noticeSerial)
+                    go(Page.RESOURCES)
+                })
                 Card(pal) {ActionRow(pal,"笔迹识别模型",if(ResourcePacks.bundled(this@SettingsActivity,"handwriting")) "已内置，离线可用，无需另外下载" else if(ResourcePacks.ready(this@SettingsActivity,"handwriting")) "已下载，离线可用" else "下载后使用神经网络识别；未下载时使用基础备用识别","管理") {go(Page.RESOURCES)}}
             }
             Page.DISPLAY -> {

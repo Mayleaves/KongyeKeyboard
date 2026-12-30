@@ -62,7 +62,18 @@ def check_requested_page(row, stage):
                and c.get('py') == (None if raw == 'bzhan' else 'sha bu hui') for idx, c in hits)
 
 
-APPLY_MODES = {'apply-sample', 'apply-control'}
+LEX_MODES = {f'lex-{group}-{first}-{state}'
+             for group in ('control', 'sample') for first in ('sj', 'yw') for state in ('on', 'off')}
+LOOKUP_MODES = {'lex-verify'} | {f'lex-{arm}-{seed}' for arm in ('table', 'bytes')
+                                 for seed in ('sj', 'yw', 'fan', 'github', 'memory')}
+SHARED_LOOKUP_MODES = {'lex-shared-verify'} | {
+    f'lex-shared-{arm}-{seed}' for arm in ('table', 'index')
+    for seed in ('sj', 'yw', 'fan', 'github', 'git', 'helo', 'memory')}
+LOOKUP_MODES.update(SHARED_LOOKUP_MODES)
+LEX_UI = LEX_MODES | LOOKUP_MODES | {'lex-guards'}
+FLOW_MODES = {'flow-35','flow-50','flow-70','flow-actions'}
+DEDICATED_PROBES = LEX_UI | FLOW_MODES
+APPLY_MODES = {'apply-sample', 'apply-control'} | LEX_MODES
 WARM_MODES = APPLY_MODES | {'layer-record', 'warm-complete', 'warm-neutral', 'warm-repeat'}
 BACKLOG_MODES = WARM_MODES | {'live-frame-sample', 'live-frame-reverse', 'live-frame', 'live-backlog'}
 APPLY_CATEGORIES = {
@@ -85,11 +96,229 @@ def valid_apply_site(site):
     return bool(re.fullmatch(r'[A-Za-z0-9_$<>-]{1,100}', method)) if method else line == -1
 
 
+def check_lex_guards(data):
+    expected = {('fan','饭'), ('man','慢'), ('can','餐'), ('github','GitHub'), ('chatgpt','ChatGPT')}
+    expected.update((word, word) for word in ('fan', 'man', 'can'))
+    rows = data.get('cases', [])
+    if (len(rows) != len(expected) or data.get('statsDataPreserved') is not True
+            or {(r.get('input'), r.get('target')) for r in rows} != expected):
+        return False
+    for row in rows:
+        raw, target = row['input'], row['target']
+        space = raw in ('github', 'chatgpt')
+        page = row.get('page', [])
+        at, english = row.get('targetRank'), row.get('englishRank')
+        if (not all(type(k) is int and 1 <= k <= len(page) for k in (at, english))
+                or row.get('committed') != target or row.get('mask') != 15
+                or row.get('mixed') is not False or row.get('recognizeEnglish') is not True
+                or row.get('confirmation') != ('space' if space else 'candidate')
+                or any(row.get(k) is not True for k in ('passed', 'rawPreserved', 'completeCommit', 'deleted'))):
+            return False
+        chosen, literal = page[at-1], page[english-1]
+        if (chosen['word'] != target or literal['word'] != (target if space else raw)
+                or literal['inputDisplay'] != raw or literal['py']
+                or any(c['n'] != len(raw) or c['correction'] is not False for c in (chosen, literal))):
+            return False
+        if space:
+            if at != 1 or english != 1:
+                return False
+        elif ((raw == target and at != english) or (raw != target and chosen['py'] != raw)
+              or sum(c['n'] == len(raw) and c['py'] == raw and not c['correction']
+                     and any('一' <= ch <= '鿿' for ch in c['word']) for c in page[:english-1]) < 3):
+            return False
+    return True
+
+
+def check_lookup_parity(row):
+    """Check exhaustive membership coverage separately from the seven real engine pages."""
+    counts = ('assetCount', 'commonCount', 'brandCount', 'vocabularyCount',
+              'twoLetterHits', 'twoLetterMisses', 'missCount')
+    if not all(type(row.get(k)) is int and row[k] > 0 for k in counts):
+        return False
+    signatures = [row.get(k) for k in ('positiveSha256', 'negativeSha256')]
+    if (not all(isinstance(s, str) and re.fullmatch('[a-f0-9]{64}', s) for s in signatures)
+            or signatures[0] == signatures[1]):
+        return False
+    source = (ROOT/'app/src/main/assets/glide-english.tsv').read_bytes().splitlines()
+    if (row['assetCount'] != len(source) or row['missCount'] <= len(source)
+            or not len(source) < row['vocabularyCount'] <= sum(row[k] for k in counts[:3])
+            or row['twoLetterHits'] + row['twoLetterMisses'] != 26**2
+            or row['twoLetterHits'] < sum(line[2:3] == b'\t' for line in source)):
+        return False
+    expected = {'fan': ('recognize', 'fan'), 'man': ('recognize', 'man'), 'can': ('recognize', 'can'),
+                'github': ('recognize', 'GitHub'), 'chatgpt': ('recognize', 'ChatGPT'),
+                'nihaohello': ('mixed', '你好hello'), 'helo': ('correction', 'hello')}
+    pages = row.get('productionPages')
+    if not isinstance(pages, list) or len(pages) != len(expected):
+        return False
+    for item in pages:
+        if not isinstance(item, dict) or item.get('passed') is not True:
+            return False
+        raw, route = item.get('input'), item.get('route')
+        if not isinstance(raw, str) or expected.pop(raw, None) != (route, item.get('expected')):
+            return False
+        page, rank = item.get('page'), item.get('rank')
+        if (not isinstance(page, list) or type(rank) is not int or not 1 <= rank <= len(page)
+                or not all(isinstance(c, dict) and type(c.get('rank')) is int and c['rank'] == i
+                           for i, c in enumerate(page, 1))):
+            return False
+        selected = page[rank-1]
+        if (selected.get('word') != item['expected'] or selected.get('n') != len(raw)
+                or (route == 'mixed' and rank != 1)):
+            return False
+        if route == 'recognize':
+            if (selected.get('inputDisplay') != raw or selected.get('py')
+                    or selected.get('correction') is not False):
+                return False
+            if raw == item['expected']:
+                if rank < 4 or not all(c.get('n') == len(raw) and c.get('py') == raw
+                        and c.get('correction') is False and isinstance(c.get('word'), str)
+                        and any('一' <= ch <= '鿿' for ch in c['word']) for c in page[:3]):
+                    return False
+            elif rank != 1:
+                return False
+    return True
+
+
+# Pin the input corpus and ordering for this paired experiment. An asset or
+# fixture change needs a fresh reference run before accepting new timings.
+SHARED_REFERENCE = {
+    'assetCount': 21212, 'commonCount': 17, 'brandCount': 14, 'vocabularyCount': 21222,
+    'twoLetterHits': 55, 'twoLetterMisses': 621, 'missCount': 97109, 'orderedCount': 21222,
+    'positiveSha256': 'f78e7102e15b6224b580934764d919595959c1a8eaaafe9ab3d518a08d2a9a2a',
+    'negativeSha256': '362010c43d18d0a8220321c09238ead998dbe7a67e8715bc459f9660542b61d7',
+    'orderedSha256': 'd7431d113d4fddc722f83dccaa4a882cf0f2eaabb98c3237b5299a936e61f189',
+    'dataBytes': 407494, 'prefixCount': 53314, 'nearbyCount': 197, 'candidateCount': 498,
+    'contractionCount': 12, 'mixedCount': 10, 'recognizeCount': 41, 'mismatchCount': 0,
+}
+SHARED_CORRECT = ['halo', 'held', 'hell', 'helm', 'help', 'hero', 'hello', 'helo']
+
+
+def check_shared_parity(row):
+    if (any(type(row.get(k)) is not type(v) or row[k] != v for k, v in SHARED_REFERENCE.items())
+            or row.get('mismatches') != []):
+        return False
+    # The seven examples arrive in different orders. The mixed case also
+    # has a larger synthetic base page on the adapter side.
+    ranks = []
+    for key in ('productionPages', 'adapterPages'):
+        pages = row.get(key)
+        if not check_lookup_parity({**row, 'productionPages': pages}):
+            return False
+        ranks.append({item['input']: item['rank'] for item in pages})
+        for item in pages:
+            page = item['page']
+            selected = page[item['rank'] - 1]
+            if type(selected.get('n')) is not int or selected.get('correction') is not False:
+                return False
+            if item['input'] == 'helo' and (
+                    [c.get('word') for c in page] != SHARED_CORRECT
+                    or any(type(c.get('n')) is not int or c['n'] != 4 for c in page)):
+                return False
+    return ranks[0] == ranks[1]
+
+
+def check_shared_measurement(row, mode):
+    _, _, arm, seed = mode.split('-')
+    raw = 'sj' if seed in ('git', 'helo', 'memory') else seed
+    order = {'git': ('prefix', 'exact', 'correct'), 'helo': ('correct', 'exact', 'prefix')
+             }.get(seed, ('exact', 'prefix', 'correct'))
+    words = SHARED_REFERENCE['vocabularyCount']
+    retained = words if arm == 'table' else 0
+    expected = dict(arm=arm, seed=seed, cold=True, exactInput=raw, hit=raw in ('fan', 'github'),
+                    recognition=True, correction=True, mixed=False, words=words,
+                    fullAtEnd=retained, lengthAtEnd=retained,
+                    arrayBytes=SHARED_REFERENCE['dataBytes'] if arm == 'index' else 0,
+                    prefix=['git', 'github', 'gitlab'], correct=SHARED_CORRECT)
+    phases = row.get('phases')
+    memory = seed == 'memory'
+    if (any(type(row.get(k)) is not type(v) or row[k] != v for k, v in expected.items())
+            or not isinstance(phases, list) or len(phases) != len(order)):
+        return False
+
+    def positive(item, keys):
+        return all(type(item.get(k)) is int and item[k] > 0 for k in keys)
+
+    for phase, kind in zip(phases, order):
+        if (not isinstance(phase, dict) or phase.get('kind') != kind
+                or type(phase.get('tableEntries')) is not int or phase['tableEntries'] != retained):
+            return False
+        if memory:
+            if 'wallNs' in phase or 'cpuNs' in phase:
+                return False
+        # A short follow-up may finish between thread CPU clock ticks. Keep
+        # that raw zero as unresolved, never treat it as zero work.
+        elif (not positive(phase, ('wallNs',)) or type(phase.get('cpuNs')) is not int
+              or phase['cpuNs'] < 0 or (kind == order[0] and phase['cpuNs'] == 0)):
+            return False
+    startup = ('processToEntryNs', 'entryToReadyNs')
+    if memory:
+        samples = row.get('memory')
+        return (not any(k in row for k in startup + ('warmOps', 'pageOps', 'warm'))
+                and isinstance(samples, list) and len(samples) == 4
+                and all(isinstance(s, dict) and s.get('stage') == stage
+                        and positive(s, ('javaBytes', 'nativeBytes', 'pssKb'))
+                        for s, stage in zip(samples, ('before', *order))))
+    rounds = row.get('warm')
+    return ('memory' not in row and all(type(row.get(k)) is int and row[k] >= 0 for k in startup)
+            and type(row.get('warmOps')) is int and row['warmOps'] == 128
+            and type(row.get('pageOps')) is int and row['pageOps'] == 4
+            and isinstance(rounds, list) and len(rounds) == 7
+            and all(isinstance(r, dict) and type(r.get('hits')) is int and r['hits'] == 80
+                    and positive(r, ('exactNs', 'prefixNs', 'correctNs')) for r in rounds))
+
+
+def check_lookup(data, mode):
+    """Keep cold exact lookup, the subsequent English path and memory runs distinct."""
+    rows = data.get('cases')
+    if (mode not in LOOKUP_MODES or data.get('mode') != mode or type(data.get('pid')) is not int
+            or data['pid'] <= 0 or data.get('statsDataPreserved') is not True
+            or not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
+            or rows[0].get('passed') is not True):
+        return False
+    row = rows[0]
+    if mode in SHARED_LOOKUP_MODES:
+        return check_shared_parity(row) if mode == 'lex-shared-verify' else check_shared_measurement(row, mode)
+    if mode == 'lex-verify':
+        return check_lookup_parity(row)
+
+    _, arm, seed = mode.split('-')
+    asset_bytes = (ROOT/'app/src/main/assets/glide-english.tsv').stat().st_size
+    prefix = row.get('prefix')
+    if (row.get('arm') != arm or row.get('seed') != seed or row.get('cold') is not True
+            or row.get('recognition') is not True or row.get('mixed') is not False
+            or row.get('correction') is not True or row.get('firstHit') is not (seed in ('fan', 'github'))
+            or row.get('fullAfterFirst') is not (arm == 'table') or row.get('fullAtEnd') is not True
+            or any(type(row.get(k)) is not int for k in ('tableWords', 'assetBytes', 'bytesAfterFirst', 'bytesAtEnd'))
+            or row['tableWords'] <= 0 or row['assetBytes'] != asset_bytes or row['bytesAtEnd'] != 0
+            or row['bytesAfterFirst'] != (asset_bytes if arm == 'bytes' else 0)
+            or not isinstance(prefix, list) or not prefix or prefix[0] != 'git' or 'github' not in prefix
+            or not all(isinstance(w, str) and w.startswith('git') for w in prefix)
+            or len(set(prefix)) != len(prefix)):
+        return False
+    startup = ('processToEntryNs', 'entryToReadyNs')
+    phases = ('firstNs', 'firstCpuNs', 'laterNs', 'laterCpuNs')
+    if seed == 'memory':
+        snapshots = row.get('memory')
+        return (not any(k in row for k in startup + phases + ('warmNs', 'warmOps', 'warmHits'))
+                and isinstance(snapshots, list) and len(snapshots) == 3
+                and all(isinstance(s, dict) and s.get('stage') == stage and
+                        all(type(s.get(k)) is int and s[k] > 0 for k in ('javaBytes', 'nativeBytes', 'pssKb'))
+                        for s, stage in zip(snapshots, ('before', 'exact', 'english'))))
+    warm = row.get('warmNs')
+    return ('memory' not in row and all(type(row.get(k)) is int and row[k] >= 0 for k in startup)
+            and all(type(row.get(k)) is int and row[k] > 0 for k in phases)
+            and isinstance(warm, list) and len(warm) == 7 and all(type(t) is int and t > 0 for t in warm)
+            and type(row.get('warmOps')) is int and row['warmOps'] == 128
+            and type(row.get('warmHits')) is int and row['warmHits'] == 80)
+
+
 def check_apply_windows(data):
     """Validate the first actual apply through preDraw for each completed input."""
     response = data['response']
     probe = response.get('applyProbe')
-    enabled = data['scenarioSet'] == 'apply-sample'
+    mode = data['scenarioSet']
+    enabled = mode == 'apply-sample' or (mode in LEX_MODES and mode.startswith('lex-sample-'))
     if (not isinstance(probe, dict) or probe.get('enabled') is not enabled
             or probe.get('finished') is not True or type(response.get('profilePid')) is not int
             or response.get('neutral') is not False or 'neutralFrame' in response or 'layerSpans' in response):
@@ -101,6 +330,13 @@ def check_apply_windows(data):
         return False
     if version == 1 and ('mixed' in probe or 'recognizeEnglish' in probe):
         return False
+    if mode in LEX_MODES:
+        recognize = mode.endswith('-on')
+        if (version != 2 or probe.get('mixed') is not False or probe.get('recognizeEnglish') is not recognize
+                or response.get('englishReadyBeforeSecondKey') is not False
+                or response.get('englishReadyAfterFirstWord') is not recognize
+                or response.get('englishReadyAtEnd') is not recognize):
+            return False
     for key, expected in (('limit', 16), ('budgetNs', 32_000_000), ('delayNs', 1_000_000)):
         if type(probe.get(key)) is not int or probe[key] != expected:
             return False
@@ -149,6 +385,8 @@ def check_apply_windows(data):
 def check_backlog(data, frames=False, reverse=False, sample=False, warm=False):
     """Keep skipped workers and cancelled callbacks in the denominator."""
     texts = ('sj yw jintian shijian' if frames else 'sj yw shyju wtkl wutangkl laos jintian jitnian tingbuchuali tingbuchulai').split()
+    if data.get('scenarioSet') in LEX_MODES and '-yw-' in data['scenarioSet']:
+        texts[:2] = ['yw', 'sj']
     gaps = [35]*(8 if warm else 16) if frames else [g for g in (35,16,70,0,0,70,16,35) for _ in range(2)]
     cases = data.get('cases', [])
     rows = data.get('response', {}).get('pipelineNs', [])
@@ -331,6 +569,8 @@ HOMOPHONE_UI_MODES.update({'phone-fast-typing-warm-homophones-short-off-a','phon
 EXTRA_MODES.update(HOMOPHONE_UI_MODES)
 EXTRA_MODES.add('handwriting-rotation')
 EXTRA_MODES.add('handwriting-resize')
+EXTRA_MODES.add('handwriting-components')
+EXTRA_MODES.add('rare-handwriting')
 EXTRA_MODES.add('native-prefix')
 EXTRA_MODES.add('startup-commit')
 EXTRA_MODES.add('sms-priority')
@@ -340,7 +580,7 @@ EXTRA_MODES.update(SMS_SOURCE_MODES)
 TOUCH_PAIR_COUNTS={'touch-pairs':252,'touch-pairs-check':216,'touch-intents':216}
 LIVE_TOUCH_MODES={'touch-ime'}|set(TOUCH_PAIR_COUNTS)
 SHADOW_MODES={'touch-shadow'}|LIVE_TOUCH_MODES
-PROBE_MODES=SHADOW_MODES|BACKLOG_MODES|{'keyboard-response','repair-response','tap-refresh','tap-prefix'}
+PROBE_MODES=SHADOW_MODES|BACKLOG_MODES|DEDICATED_PROBES|{'keyboard-response','repair-response','tap-refresh','tap-prefix'}
 EXTRA_MODES.update(PROBE_MODES)
 EXTRA_MODES.add('bundled-batch')
 EXTRA_MODES.update({'startup-readiness','startup-fallback'})
@@ -417,17 +657,23 @@ def main():
     p.add_argument('--modes', nargs='*', choices=sorted(EXTRA_MODES), default=['pinyin-adversarial','pinyin-400'])
     p.add_argument('--build', action='store_true')
     p.add_argument('--install', action='store_true')
+    p.add_argument('--record-flow', action='store_true', help='Record synthetic flow probes on the dedicated emulator')
     p.add_argument('--system-trace',action='store_true',help='Dedicated emulator frame modes only; capture atrace until cleanup')
     p.add_argument('--phone-checkpoint',action='store_true',help='Durably checkpoint current phone settings before testing or APK installation and restore after the run')
     p.add_argument('--phone-ui',action='store_true',help='Use only after explicit user authorization; enables confined phone UI tests')
     p.add_argument('--require-native-batch',action='store_true',help='Require real batch hits in fast-typing profiles')
     args = p.parse_args()
+    if args.record_flow and (not args.modes or args.splits or not set(args.modes) <= FLOW_MODES or
+                             len(args.modes) != len(set(args.modes))):
+        p.error('Recording requires distinct flow probes only, with --splits and no corpus')
     if args.system_trace and (not re.fullmatch(r'emulator-\d+',args.serial) or args.phone_ui or args.splits
             or len(args.modes)!=1 or args.modes[0] not in {'layer-record','warm-complete','warm-neutral','warm-repeat','live-frame','live-frame-reverse'}):
         p.error('System trace requires one frame mode on the dedicated emulator, no corpus')
 
     if INITIAL_MODES.intersection(args.modes) and (not re.fullmatch(r'emulator-\d+', args.serial) or args.phone_ui):
         p.error('Initial replay experiment requires the dedicated emulator')
+    if {'handwriting-components','rare-handwriting'}.intersection(args.modes) and (not re.fullmatch(r'emulator-\d+', args.serial) or args.phone_ui):
+        p.error('Handwriting model fixtures require the dedicated emulator')
     if UPDATE_MODES.intersection(args.modes) and (not re.fullmatch(r'emulator-\d+', args.serial) or args.phone_ui):
         p.error('Updater fixtures require the dedicated emulator')
     if {'intent-engine','first-restore','primary-prefix','english-priority','swap-preview'}.intersection(args.modes) and not re.fullmatch(r'emulator-\d+',args.serial) and not (args.phone_ui and args.phone_checkpoint):
@@ -504,7 +750,7 @@ def main():
             test_apk = ROOT/'app/build/outputs/apk/androidTest/release/app-release-androidTest.apk'
             summary['apkSha256']=digest(apk)
             summary['testApkSha256']=digest(test_apk)
-            if BACKLOG_MODES.intersection(args.modes) or INITIAL_MODES.intersection(args.modes) or LIVE_TOUCH_MODES.intersection(args.modes):
+            if (BACKLOG_MODES | DEDICATED_PROBES | INITIAL_MODES | LIVE_TOUCH_MODES).intersection(args.modes):
                 code,hardware=execute([ADB,'-s',args.serial,'shell','getprop','ro.hardware'],folder/'touch-hardware.log')
                 if code or hardware.strip()!='ranchu' or not model.strip().startswith('sdk_'):
                     raise RuntimeError('Live touch replay requires the dedicated SDK emulator')
@@ -518,7 +764,7 @@ def main():
                 for name,path in ([('app',apk)] if args.phone_checkpoint else [('app',apk),('tests',test_apk)]):
                     code,text=execute([ADB,'-s',args.serial,'install','-r',path],folder/f'install-{name}.log')
                     if code or 'Success' not in text: raise RuntimeError('Install failed: '+name)
-            if (LIVE_TOUCH_MODES | INITIAL_MODES | BACKLOG_MODES).intersection(args.modes) or {'requested-phrases-probe','requested-phrases-ui','tap-prefix','tap-refresh','repair-response','english-priority','english-priority-ui','intent-engine','first-restore','primary-prefix','split-gap','candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe'}.intersection(args.modes):
+            if (LIVE_TOUCH_MODES | INITIAL_MODES | BACKLOG_MODES | DEDICATED_PROBES).intersection(args.modes) or {'requested-phrases-probe','requested-phrases-ui','tap-prefix','tap-refresh','repair-response','english-priority','english-priority-ui','intent-engine','first-restore','primary-prefix','split-gap','candidate-strip','short-exact','short-exact-probe','short-exact-ui','number-symbols','number-symbols-ui','syllable-first-ui','syllable-first','syllable-probe','requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','phrase-coverage','phrase-coverage-probe','daily-phrases','daily-phrases-probe'}.intersection(args.modes):
                 for package,key in [(PACKAGE,'apkSha256'),(PACKAGE+'.test','testApkSha256')]:
                     code,paths=execute([ADB,'-s',args.serial,'shell','pm','path',package],folder/f'path-{package}.log')
                     path=paths.strip().removeprefix('package:')
@@ -589,7 +835,7 @@ def main():
                     summary['runs'].append({'name':mode,'kind':'regression','status':'SKIPPED','reason':'Requires dedicated emulator for learning/UI interaction'})
                     print('Skipped dedicated-emulator mode '+mode,flush=True);save();continue
                 print('Running '+mode,flush=True)
-                if mode in LIVE_TOUCH_MODES or mode in BACKLOG_MODES or mode in {'requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','syllable-first-ui','number-symbols-ui','short-exact-ui','phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','reported-input','english-priority-ui','repair-backfill','repair-backfill-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'} or mode in HOMOPHONE_UI_MODES:
+                if mode in LIVE_TOUCH_MODES or mode in BACKLOG_MODES or mode in DEDICATED_PROBES or mode in {'requested-phrases-ui','daily-phrases-ui','phrase-coverage-ui','syllable-first-ui','number-symbols-ui','short-exact-ui','phonetic-prefix','composition-restart','composition-lifecycle','composition-boundaries','fast-sequence','fast-spelling-ui','abbreviation-selection','startup-commit','parallel-sentence','handwriting-rotation','repair-order','repair-reuse','repair-ranking','low-frequency-repair','repair-homophones','reported-input','english-priority-ui','repair-backfill','repair-backfill-ui','reported-slips-ui','floating-spelling-edge','single-edit-priority','guarded-swap','sentence-swap-ui','verified-swap-priority','swap-priority-ui','phone-reported-slips-ui','compound-swap','compound-swap-ui','candidate-quality-probe','candidate-quality','candidate-quality-ui','candidate-quality-profile','colloquial-probe','complete-sentence','complete-sentence-profile','complete-sentence-ui','umlaut-alias-ui','umlaut-alias','umlaut-coverage-probe','retained-exact-ui','retained-exact','retained-compound-ui','retained-compound','retained-compound-probe','first-batch-probe','repeated-slip-probe','repeated-slip','repeated-slip-ui'} or mode in HOMOPHONE_UI_MODES:
                     # The preceding instrumentation can leave its test editor
                     # focused. Close only that fixture before starting a fresh
                     # instrumentation process, so old focus callbacks cannot
@@ -609,6 +855,10 @@ def main():
                 if mode in SMS_SOURCE_MODES:
                     from sms_source import run_source
                     code,text=run_source(command,folder/f'{mode}.log',token,mode,summary)
+                elif args.record_flow and mode in FLOW_MODES:
+                    from flow_record import record
+                    with record(ADB,args.serial,token,folder,mode):
+                        code,text=execute(command,folder/f'{mode}.log')
                 else:
                     code,text=execute(command,folder/f'{mode}.log')
                 record={'name':mode,'kind':'regression','passed':success(code,text)}
@@ -725,7 +975,18 @@ def main():
                                   personalDataPreserved=data.get('personalDataPreserved'),statsDataPreserved=data.get('statsDataPreserved'))
                     record['passed'] &= (data.get('runToken')==token and data.get('appVersion')==summary['version']
                         and all(data.get(k) is True for k in ('complete','passed','settingsPreserved','personalDataPreserved')))
-                    if mode in SHADOW_MODES:record['passed'] &= data.get('statsDataPreserved') is True
+                    if mode in FLOW_MODES:
+                        record['passed'] &= (data.get('mode') == mode and 'FLOW PROBE PASSED '+mode in text
+                            and data.get('statsDataPreserved') is True and bool(data.get('cases'))
+                            and all(r.get('passed') is True for r in data['cases']))
+                    elif mode in LOOKUP_MODES:
+                        record['passed'] &= 'LEX LOOKUP PASSED '+mode in text and check_lookup(data, mode)
+                        if record['passed'] and mode in SHARED_LOOKUP_MODES and not mode.endswith(('-verify', '-memory')):
+                            record['unresolvedCpuPhases'] = [
+                                p['kind'] for p in data['cases'][0]['phases'] if p['cpuNs'] == 0]
+                    elif mode == 'lex-guards':
+                        record['passed'] &= 'LEX GUARDS PASSED' in text and check_lex_guards(data)
+                    elif mode in SHADOW_MODES:record['passed'] &= data.get('statsDataPreserved') is True
                     else:
                         record.pop('statsDataPreserved')
                         response=data.get('response',{})
@@ -742,6 +1003,8 @@ def main():
                             data, frames=mode != 'live-backlog', reverse=mode == 'live-frame-reverse',
                             sample=mode == 'live-frame-sample', warm=mode in WARM_MODES))
                     if mode in APPLY_MODES:
+                        if mode in LEX_MODES:
+                            record['passed'] &= 'LEX WINDOW PASSED '+mode in text
                         # Archived v1 reports remain readable, but a new run must include method sites.
                         probe = response.get('applyProbe')
                         record['passed'] &= isinstance(probe, dict) and probe.get('version') == 2
@@ -853,9 +1116,25 @@ def main():
                                         and r['visibleControlTouch'] is True and r['ordinaryRank'] in (1,2)
                                         and r['selectedRank'] in (1,2) for r in rows))
                         if mode in {'number-symbols','number-symbols-ui'}:
-                            record['passed'] &= (len(data['cases'])==(60 if mode=='number-symbols' else 50)
-                                and all(row.get('passed') is True for row in data['cases'])
-                                and (mode!='number-symbols' or data.get('statsDataPreserved') is True))
+                            rows=data['cases']
+                            codes=('dengyu','denghao')
+                            equals=[r for r in rows if r['input'] in codes]
+                            record['passed'] &= all(row.get('passed') is True for row in rows)
+                            if mode=='number-symbols':
+                                expected={(code,abbr,stage) for code in codes for abbr in (False,True)
+                                          for stage in (('first','final','expanded') if abbr else ('first','final'))}
+                                record['passed'] &= (len(rows)==70 and len(equals)==10 and data.get('statsDataPreserved') is True
+                                    and {(r['input'],r['abbr'],r['stage']) for r in equals}==expected
+                                    and all(r.get('symbol')=='＝' and r.get('consumed')==len(r['input']) and 2<=r['rank']<=8
+                                            and (r['input']!='dengyu' or 1<=r['textRank']<r['rank']) for r in equals))
+                            else:
+                                taps=[r for r in equals if r.get('symbolsEnabled') is True]
+                                expected={(code,target,expanded) for code,target in
+                                          (('dengyu','＝'),('dengyu','等于'),('denghao','＝')) for expanded in (False,True)}
+                                record['passed'] &= (len(rows)==58 and len(equals)==8
+                                    and {r['input'] for r in equals if r.get('symbolsEnabled') is False}==set(codes)
+                                    and {(r['input'],r['symbol'],r['expanded']) for r in taps}==expected
+                                    and all(r.get('confirmation')=='touch' and r.get('committed')==r['symbol'] for r in taps))
                         if mode in {'daily-phrases','daily-phrases-probe'}:
                             record['statsDataPreserved']=data.get('statsDataPreserved')
                             record['diagnostic']=data.get('diagnostic')
@@ -946,7 +1225,7 @@ def main():
                         record['passed'] &= fresh and data.get('passed') is True and not data['failures'] and data['settingsPreserved'] and data['personalDataPreserved']
                         if not fresh:record['error']='Stale or incomplete startup-phase diagnostic'
                     else:record.update(passed=False,error='No startup-phase report')
-                if mode=='handwriting-symbols':
+                if mode in {'handwriting-symbols','rare-handwriting'}:
                     target=folder/f'{mode}.json'
                     pulled,_=execute([ADB,'-s',args.serial,'pull',f'/sdcard/Android/data/{PACKAGE}/files/{mode}/results.json',target],folder/f'pull-{mode}.log')
                     if pulled==0 and target.exists():
@@ -954,8 +1233,15 @@ def main():
                         fresh=data.get('runToken')==token and data.get('complete') is True and data.get('appVersion')==summary['version']
                         record.update(cases=len(data['cases']),failures=len(data['failures']))
                         record['passed'] &= fresh and not data['failures']
-                        if not fresh:record['error']='Stale or incomplete symbol report'
-                    else:record.update(passed=False,error='No symbol report')
+                        if mode=='rare-handwriting':
+                            rows=data['cases']
+                            times=[row['totalMs'] for row in rows]
+                            misses=[row['target'] for row in rows if not 1<=row['rank']<=12]
+                            record.update(top12=len(rows)-len(misses),misses=misses,p50Ms=percentile(times,.5),p95Ms=percentile(times,.95))
+                            record['passed'] &= (len({r['target'] for r in rows})==20 and record['top12']>=15
+                                                 and all(r['reading'] for r in rows) and data.get('removed') is True)
+                        if not fresh:record['error']='Stale or incomplete '+mode+' report'
+                    else:record.update(passed=False,error='No '+mode+' report')
                 if mode in {'fuzzy-switches','fuzzy-switches-no-homophones','correction-matrix','lexicon-daily'}:
                     target=folder/f'{mode}.json'
                     remote_mode='fuzzy-switches' if mode=='fuzzy-switches-no-homophones' else mode

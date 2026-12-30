@@ -19,7 +19,8 @@ def main():
         target=words.setdefault(fields[0],[])
         for value in values:
             if value and value not in target: target.append(value)
-    codes=defaultdict(list)
+    # Also offer the original single-syllable shortcuts for arithmetic.
+    codes=defaultdict(list, {"加号": ["jia"], "减号": ["jian"], "乘号": ["cheng"], "除号": ["chu"]})
     for name in ['8105','base','ext']:
         for line in (source/'cn_dicts'/f'{name}.dict.yaml').read_text(encoding='utf8').splitlines():
             fields=line.split('\t')

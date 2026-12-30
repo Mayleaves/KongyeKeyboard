@@ -1,4 +1,4 @@
-"""Build axis-aligned IDS lookup data; no recognition answers are hard-coded.
+"""Build IDS lookup data for side-by-side, stacked and enclosed components.
 
 Source: Andrew West's BabelStone IDS database. Its header explicitly permits
 personal/commercial reuse and waives rights in the presentation format.
@@ -18,6 +18,7 @@ assert hashlib.sha256(source.read_bytes()).hexdigest()==EXPECTED_SHA256, 'IDS so
 data=source.read_text('utf-8-sig')
 assert 'waive any copyright claims' in data
 arities={'⿰':2,'⿱':2,'⿲':3,'⿳':3}
+frames=('⿵門','⿵门','⿴囗')
 def valid(pattern):
     at=0;leaves=0
     def node(depth=0):
@@ -25,6 +26,8 @@ def valid(pattern):
         if at>=len(pattern) or depth>3:return False
         c=pattern[at];at+=1
         if c in arities:return all(node(depth+1) for _ in range(arities[c]))
+        if depth==0 and len(pattern)==3 and pattern.startswith(frames):
+            return node(1) and node(1)
         if '\u2ff0'<=c<='\u2fff' or c in '？{}[]()^$':return False
         if not ('\u3400'<=c<='\u9fff' or 0x20000<=ord(c)<=0x323ff):return False
         leaves+=1;return leaves<=6
@@ -43,6 +46,6 @@ target.write_text(''.join(pattern+'\t'+char+'\n' for pattern,char in sorted(rows
 notice='\n'.join(line for line in data.splitlines()[:44] if line.startswith('#'))+'\n'
 (ROOT/'app/src/main/assets/licenses/BabelStone-IDS-notice.txt').write_text(notice,encoding='utf8')
 meta={'url':SOURCE,'sha256':hashlib.sha256(source.read_bytes()).hexdigest(),'output_sha256':hashlib.sha256(target.read_bytes()).hexdigest(),
-      'transform':'Axis-aligned binary/ternary IDS trees, depth <= 3 and 2-6 leaves. Full source retained in build/handwriting-components.','rows':len(rows)}
+      'transform':'Axis-aligned binary/ternary IDS trees, depth <= 3 and 2-6 leaves, plus single-component interiors of ⿵門, ⿵门 and ⿴囗. Full source retained in build/handwriting-components.','rows':len(rows)}
 (ROOT/'app/src/main/assets/handwriting-components-sources.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
 print('Generated',len(rows),'general component patterns;',meta['sha256'])

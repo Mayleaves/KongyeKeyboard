@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.Keep
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -14,10 +16,11 @@ import java.security.MessageDigest
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 
-/** Data files are optional downloads. The rolling grammar release provides its own checksum.
+/** Optional data files can be downloaded or imported. The rolling grammar release provides its own checksum.
  * A .part file is never used by an engine. All installation and hashing is off UI. */
 @Keep
 object ResourcePacks {
+    const val RARE_HANDWRITING = "rare-handwriting"
     private const val LEGACY_GRAMMAR_BYTES = 418071596L
     private const val LEGACY_GRAMMAR_SHA256 = "3457b69f5fe0fc4f5d211c878bbfa2e2361b90639952c9845c8e31e9d047cde6"
     data class Part(val name:String,val url:String,val path:String,val bytes:Long,val sha256:String)
@@ -27,7 +30,7 @@ object ResourcePacks {
     data class State(val busy:Boolean=false,val downloaded:Long=0,val total:Long=0,val message:String="",val removing:Boolean=false)
     private val main=Handler(Looper.getMainLooper())
     private val worker=Executors.newFixedThreadPool(2) {Thread(it,"Kongye resource download")}
-    private val states=java.util.concurrent.ConcurrentHashMap<String,State>()
+    private val states=java.util.concurrent.ConcurrentHashMap<String,MutableStateFlow<State>>()
     private val jobs=HashMap<String,ResourceTransfer.Control>()
     @Volatile private var catalog:List<Pack>?=null
     fun catalog(ctx:Context):List<Pack> = catalog ?: synchronized(this) {
@@ -90,51 +93,79 @@ object ResourcePacks {
             } else bytes==part.bytes && (stamp==part.sha256 || legacy(ctx,p))
         }
     }
-    fun state(id:String)=states[id] ?: State()
+    private fun updates(id:String)=states.computeIfAbsent(id) { MutableStateFlow(State()) }
+    internal fun observe(id:String):StateFlow<State> = updates(id)
+    fun state(id:String)=updates(id).value
     fun remaining(ctx:Context,id:String)=pack(ctx,id).files.sumOf {part->
         val f=file(ctx,part);File(f.parentFile,f.name+".part").length().coerceAtMost(part.bytes)
     }
     fun cancel(id:String) {synchronized(jobs){jobs[id]?.cancel()}}
 
-    fun importGrammar(ctx: Context, uri: Uri) {
-        val id = "grammar"
+    fun importGrammar(ctx: Context, uri: Uri) = importLocal(ctx, uri, "grammar", null)
+
+    fun importRareHandwriting(ctx: Context, uri: Uri, done: ((Boolean, String) -> Unit)? = null) =
+        importLocal(ctx, uri, RARE_HANDWRITING, done)
+
+    private fun importLocal(ctx: Context, uri: Uri, id: String, done: ((Boolean, String) -> Unit)?) {
         val app = ctx.applicationContext
         val pinned = pack(app, id).files.single()
-        val legacy = pinned.copy(bytes = LEGACY_GRAMMAR_BYTES, sha256 = LEGACY_GRAMMAR_SHA256)
+        val rare = id == RARE_HANDWRITING
+        val total = if (rare) pinned.bytes else maxOf(pinned.bytes, LEGACY_GRAMMAR_BYTES)
         val control = synchronized(jobs) {
-            if (jobs.containsKey(id)) return
+            if (jobs.containsKey(id)) {
+                main.post { done?.invoke(false, "资源正在处理中，请稍后重试") }
+                return
+            }
             ResourceTransfer.Control().also { jobs[id] = it }
         }
-        states[id] = State(true, 0, legacy.bytes, "正在导入…")
+        val status = updates(id)
+        val progress = { bytes: Long -> status.value = State(true, bytes, total, "正在导入…") }
+        progress(0)
         worker.execute {
             val result = runCatching {
-                val input = checkNotNull(app.contentResolver.openInputStream(uri)) { "无法打开所选词库" }
-                input.use {
-                    ResourceTransfer.importGrammar(it, file(app, pinned), listOf(pinned, legacy), control) { bytes ->
-                        states[id] = State(true, bytes, legacy.bytes, "正在导入…")
+                control.check()
+                val dest = file(app, pinned)
+                val input = checkNotNull(app.contentResolver.openInputStream(uri)) { "无法打开所选文件" }
+                try {
+                    if (rare) {
+                        ResourceTransfer.importRareHandwriting(input, dest, pinned, control, progress)
+                            .also { RareHandwriting.invalidate() }
+                    } else {
+                        val legacy = pinned.copy(bytes = LEGACY_GRAMMAR_BYTES, sha256 = LEGACY_GRAMMAR_SHA256)
+                        ResourceTransfer.importGrammar(input, dest, listOf(pinned, legacy), control, progress)
+                            .also { PinyinEngine.reloadModel(app) }
                     }
-                }.also { PinyinEngine.reloadModel(app) }
+                } finally {
+                    runCatching { input.close() }
+                }
+            }
+            val bytes = result.getOrNull()
+            val message = when {
+                bytes != null -> "已导入，可离线使用"
+                control.cancelled -> "已取消导入"
+                rare && result.exceptionOrNull() !is IllegalStateException -> "无法读取或保存文件，请检查文件和可用空间"
+                else -> result.exceptionOrNull()?.message ?: "导入失败，请重试"
             }
             synchronized(jobs) {
-                val bytes = result.getOrNull()
-                val message = when {
-                    bytes != null -> "已导入，可离线使用"
-                    control.cancelled -> "已取消导入"
-                    else -> result.exceptionOrNull()?.message ?: "导入失败，请重试"
-                }
-                states[id] = State(false, bytes ?: 0, bytes ?: legacy.bytes, message)
+                status.value = State(false, bytes ?: 0, bytes ?: total, message)
                 jobs.remove(id)
             }
+            main.post { done?.invoke(result.isSuccess, message) }
         }
     }
 
     fun start(ctx:Context,id:String,done:((Boolean,String)->Unit)?=null) {
         val app=ctx.applicationContext;val p=pack(app,id)
+        val rare=id==RARE_HANDWRITING
+        val status=updates(id)
         val control=synchronized(jobs) {
-            if(jobs.containsKey(id))return
+            if(jobs.containsKey(id)) {
+                main.post {done?.invoke(false,"资源正在处理中，请稍后重试")}
+                return
+            }
             ResourceTransfer.Control().also {jobs[id]=it}
         }
-        states[id]=State(true,0,p.bytes,"正在连接…")
+        status.value=State(true,0,p.bytes,"正在连接…")
         worker.execute {
             var total=p.bytes
             val result=runCatching {
@@ -143,27 +174,31 @@ object ResourcePacks {
                 var completed=0L
                 for(part in files) {
                     control.check()
-                    ResourceTransfer.fetch(part,file(app,part),control,releaseAsset=id=="grammar") {n->
-                        states[id]=State(true,completed+n,total,"下载中")
+                    ResourceTransfer.fetch(part,file(app,part),control,releaseAsset=id=="grammar",rareHandwriting=rare) {n->
+                        status.value=State(true,completed+n,total,if (rare && n==part.bytes) "正在校验…" else "下载中")
                     }
                     completed+=part.bytes
                 }
                 if(id=="polish")File(file(app,p.files.first()).parentFile,"verified").writeText(p.files.first().sha256)
                 if(id in listOf("mandarin","sichuan"))File(file(app,p.files.first()).parentFile,".verified").writeText(p.files.joinToString("\n"){it.sha256})
-                control.check()
+                // After the final atomic move the pack is installed, even if
+                // a late cancel races the completion callback. Drop cached misses.
+                if(rare) RareHandwriting.invalidate() else control.check()
                 // Rime maps its grammar when sessions open. Recreate them only
                 // after the complete model was verified and atomically installed.
                 if(id=="grammar")PinyinEngine.reloadModel(app)
             }
             val message=when {
                 result.isSuccess->"已下载，可离线使用"
+                rare && control.cancelled && remaining(app,id)==0L->"已取消下载"
                 control.cancelled->"已暂停，点继续下载"
                 result.exceptionOrNull() is java.net.UnknownHostException->"无法连接，请检查网络后重试"
                 result.exceptionOrNull() is java.net.SocketTimeoutException->"连接超时，可继续下载"
+                rare && result.exceptionOrNull() !is IllegalStateException->"下载失败，请检查网络和可用空间，或从文件导入"
                 else->result.exceptionOrNull()?.message ?: "下载失败，请重试"
             }
             synchronized(jobs) {
-                states[id]=State(false,if(result.isSuccess)total else states[id]?.downloaded ?: 0,total,message)
+                status.value=State(false,if(result.isSuccess)total else status.value.downloaded,total,message)
                 jobs.remove(id)
             }
             main.post {if(result.isSuccess && id=="handwriting")OpenHandwriting.release();done?.invoke(result.isSuccess,message)}
@@ -183,10 +218,11 @@ object ResourcePacks {
     fun remove(ctx:Context,id:String,done:(Boolean,String)->Unit) {
         val app=ctx.applicationContext;val p=pack(app,id)
         synchronized(jobs) {
-            if(jobs.containsKey(id)){main.post {done(false,"请先暂停下载，等下载停止后再删除")};return}
+            if(jobs.containsKey(id)){main.post {done(false,"请等待资源处理完成或取消后再删除")};return}
             jobs[id]=ResourceTransfer.Control()
         }
-        states[id]=State(true,0,p.bytes,"正在删除…",true)
+        val status=updates(id)
+        status.value=State(true,0,p.bytes,"正在删除…",true)
         worker.execute {
             val result=runCatching {
                 val erase={eraseFiles(app,id)}
@@ -194,11 +230,15 @@ object ResourcePacks {
                     "grammar"->synchronized(PinyinEngine){erase();PinyinEngine.reloadModel(app)}
                     "streaming","punctuation","mandarin","sichuan"->OfflineVoice.withModelFilesReleased(erase)
                     "handwriting"->{OpenHandwriting.release();erase()}
+                    RARE_HANDWRITING->{erase();RareHandwriting.invalidate()}
                     else->erase()
                 }
             }
-            val message=if(result.isSuccess)"已删除，需要时可重新下载" else result.exceptionOrNull()?.message ?: "删除失败，请重试"
-            synchronized(jobs){jobs.remove(id);states[id]=State(false,0,p.bytes,message)}
+            val message=when {
+                result.isFailure->result.exceptionOrNull()?.message ?: "删除失败，请重试"
+                else->"已删除，需要时可重新下载"
+            }
+            synchronized(jobs){jobs.remove(id);status.value=State(false,0,p.bytes,message)}
             main.post {done(result.isSuccess,message)}
         }
     }
@@ -266,10 +306,19 @@ object ResourceTransfer {
     }
 
     internal fun importGrammar(input: InputStream, dest: File, approved: List<ResourcePacks.Part>,
-        control: Control, progress: (Long) -> Unit): Long {
+        control: Control, progress: (Long) -> Unit): Long =
+        importVerified(input, dest, approved, control, progress, grammar = true)
+
+    internal fun importRareHandwriting(input: InputStream, dest: File, part: ResourcePacks.Part,
+        control: Control, progress: (Long) -> Unit): Long =
+        importVerified(input, dest, listOf(part), control, progress, grammar = false)
+
+    private fun importVerified(input: InputStream, dest: File, approved: List<ResourcePacks.Part>,
+        control: Control, progress: (Long) -> Unit, grammar: Boolean): Long {
         val folder = checkNotNull(dest.parentFile)
         check(folder.mkdirs() || folder.isDirectory) { "无法准备存储目录" }
-        val temp = File.createTempFile("grammar-", ".import", folder)
+        val mismatch = if (grammar) "词库校验失败，请选择配套的 .gram 文件" else "增强包校验失败，请选择本版本配套的 .kyhw 文件"
+        val temp = File.createTempFile(dest.name + "-", ".import", folder)
         val maximum = approved.maxOf { it.bytes }
         val hash = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(256 * 1024)
@@ -281,7 +330,7 @@ object ResourceTransfer {
                     val count = input.read(buffer)
                     if (count < 0) break
                     bytes += count
-                    check(bytes <= maximum) { "词库版本不受支持，请选择配套的 .gram 文件" }
+                    check(bytes <= maximum) { mismatch }
                     hash.update(buffer, 0, count)
                     output.write(buffer, 0, count)
                     progress(bytes)
@@ -289,8 +338,8 @@ object ResourceTransfer {
             }
             control.check()
             val sha = hash.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
-            check(approved.any { it.bytes == bytes && it.sha256 == sha }) { "词库校验失败，请选择配套的 .gram 文件" }
-            install(temp, dest, "$bytes:$sha")
+            check(approved.any { it.bytes == bytes && it.sha256 == sha }) { mismatch }
+            if (grammar) install(temp, dest, "$bytes:$sha") else installRare(temp, dest, sha, control)
             val partial = File(folder, dest.name + ".part")
             partial.delete()
             File(folder, partial.name + ".sha256").delete()
@@ -300,22 +349,59 @@ object ResourceTransfer {
         }
     }
 
-    private fun install(temp: File, dest: File, stamp: String) {
+    private fun replace(temp: File, dest: File) {
         java.nio.file.Files.move(temp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
             java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    private fun install(temp: File, dest: File, stamp: String) {
+        replace(temp, dest)
         File(dest.parentFile, dest.name + ".sha256").writeText(stamp)
     }
 
-    fun fetch(part:ResourcePacks.Part,dest:File,c:Control,releaseAsset:Boolean=false,progress:(Long)->Unit) {
+    private fun installRare(temp: File, dest: File, sha: String, control: Control) {
+        val marker = File(dest.parentFile, dest.name + ".sha256")
+        // A reinstall of this version can reuse the stamp and needs only one atomic rename.
+        if (marker.isFile && marker.readText() == sha) {
+            control.check()
+            replace(temp, dest)
+            return
+        }
+        val stamp = File.createTempFile(dest.name + "-", ".import", dest.parentFile)
+        var backup: File? = null
+        try {
+            stamp.writeText(sha)
+            if (dest.isFile) {
+                backup = File.createTempFile(dest.name + "-", ".import", dest.parentFile)
+                dest.copyTo(backup, overwrite = true)
+            }
+            control.check()
+            replace(temp, dest)
+            try {
+                replace(stamp, marker)
+            } catch (failure: Exception) {
+                if (backup == null) dest.delete() else replace(backup, dest)
+                throw failure
+            }
+        } finally {
+            stamp.delete()
+            backup?.delete()
+        }
+    }
+
+    fun fetch(part:ResourcePacks.Part,dest:File,c:Control,releaseAsset:Boolean=false,
+              rareHandwriting:Boolean=false,progress:(Long)->Unit) {
         check(dest.parentFile!!.mkdirs()||dest.parentFile!!.isDirectory) {"无法准备存储目录"}
         val marker=File(dest.parentFile,dest.name+".sha256")
         val stamp=if(releaseAsset)"${part.bytes}:${part.sha256}" else part.sha256
         if(dest.length()==part.bytes && digest(dest,c)==part.sha256) {marker.writeText(stamp);progress(part.bytes);return}
         val temp=File(dest.parentFile,dest.name+".part")
-        val partialMarker=if(releaseAsset)File(dest.parentFile,temp.name+".sha256") else null
+        val partialMarker=if(releaseAsset || rareHandwriting)File(dest.parentFile,temp.name+".sha256") else null
         if(partialMarker!=null) {
             val previous=runCatching {partialMarker.readText()}.getOrDefault("")
-            if(temp.exists() && previous!=stamp)check(temp.delete()) {"无法清理旧版词库的下载进度"}
+            if(temp.exists() && previous!=stamp && (releaseAsset || previous.isNotEmpty())) {
+                check(temp.delete()) {"无法清理旧版资源的下载进度"}
+            }
             partialMarker.writeText(stamp)
         }
         if(temp.length()>part.bytes)temp.delete()
@@ -343,7 +429,7 @@ object ResourceTransfer {
         c.check()
         check(temp.length()==part.bytes) {"下载未完成，可继续下载"}
         if(digest(temp,c)!=part.sha256) {temp.delete();error("文件校验失败，请重新下载")}
-        install(temp,dest,stamp)
+        if(rareHandwriting) installRare(temp,dest,stamp,c) else install(temp,dest,stamp)
         partialMarker?.delete();progress(part.bytes)
     }
 }

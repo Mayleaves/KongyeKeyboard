@@ -14,9 +14,11 @@ import java.security.MessageDigest
  * Draw-start timing does not measure hardware presentation or human accuracy. */
 object FastTypingRegression {
     @JvmOverloads
-    fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false,homophoneInputs:Boolean=false,response:Boolean=false,slips:Boolean=false,tapRefresh:Boolean=false,prefix:Boolean=false,backlog:Boolean=false,frame:Boolean=false,reverseFrames:Boolean=false,sampleFrames:Boolean=false,warmProfile:Int=0) {
+    fun run(i:Instrumentation,token:String,warm:Boolean=false,phoneAuthorized:Boolean=false,homophoneInputs:Boolean=false,response:Boolean=false,slips:Boolean=false,tapRefresh:Boolean=false,prefix:Boolean=false,backlog:Boolean=false,frame:Boolean=false,reverseFrames:Boolean=false,sampleFrames:Boolean=false,warmProfile:Int=0,lexMode:String?=null) {
         if(warmProfile!=0)check(frame && !reverseFrames && !sampleFrames && warmProfile in 1..6)
-        val profileName = when (warmProfile) {
+        if(lexMode!=null)check(warmProfile in 5..6 && lexMode.matches(Regex("lex-(control|sample)-(sj|yw)-(on|off)")) &&
+            (warmProfile==6)==lexMode.startsWith("lex-sample-"))
+        val profileName = lexMode ?: when (warmProfile) {
             1 -> "warm-repeat"
             2 -> "warm-neutral"
             3 -> "warm-complete"
@@ -68,6 +70,10 @@ object FastTypingRegression {
         var passed=false;var failure="";var prewarmMs=0L;var batchBefore=LongArray(7);var testedFlags=-1
         try {
             if(warmProfile>0)responseData.put("profileStartNs",System.nanoTime())
+            if(lexMode!=null)ui {
+                check(prefs.edit().putBoolean(V3Prefs.MIXED,false)
+                    .putBoolean(V3Prefs.RECOGNIZE_ENGLISH,lexMode.endsWith("-on")).commit())
+            }
             if(homophoneInputs || slips)ui {
                 prefs.edit().putBoolean(V3Prefs.CORRECTION_ENABLED,true).putBoolean(V3Prefs.CORRECT_NEAR,true)
                     .putBoolean(V3Prefs.CORRECT_SWAP,true).putBoolean(V3Prefs.CORRECT_EXTRA,true).putBoolean(V3Prefs.CORRECT_MISSING,true).commit()
@@ -105,7 +111,7 @@ object FastTypingRegression {
             val bar=ui {views().filterIsInstance<CandidateBar>().first {it.isShown && it.listener===live}}
             if(response) {
                 testedFlags=SpellingAssist.correctionFlags
-                KeyboardResponseProbe.run(i,live,keyboard,bar,output,responseData,slips,tapRefresh,prefix,backlog,frame,reverseFrames,sampleFrames,warmProfile)
+                KeyboardResponseProbe.run(i,live,keyboard,bar,output,responseData,slips,tapRefresh,prefix,backlog,frame,reverseFrames,sampleFrames,warmProfile,lexMode)
                 passed=true
                 return
             }

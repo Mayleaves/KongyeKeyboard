@@ -1,9 +1,11 @@
 package com.kongye.keyboard
 
 import android.app.Instrumentation
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.RectF
 import android.os.Bundle
 import android.os.SystemClock
@@ -13,6 +15,47 @@ import android.widget.LinearLayout
 import java.io.File
 
 object KeyboardPanelRegression {
+    private fun checkPinyinBubble(ctx:Context, folder:File) {
+        val d=ctx.resources.displayMetrics.density
+        val w=(330*d).toInt()
+        val tab=PinyinTab(ctx) {}.apply {set("ni'ha'ha'ha'h",-1)}
+        val bar=CandidateBar(ctx).apply {
+            showCandidates(listOf(CandItem("你哈哈哈哈"),CandItem("里哈哈哈哈"),CandItem("你哈")),false)
+        }
+        for(v in listOf(tab,bar)) {
+            v.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),0)
+            v.layout(0,0,v.measuredWidth,v.measuredHeight)
+        }
+        val gap=(8*d).toInt()
+        val image=Bitmap.createBitmap(2*w+gap,gap+tab.height+bar.height,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(image)
+        for(theme in listOf(Skins.KONGYE,Skins.SKY,Skins.KONGYE_NIGHT)) {
+            tab.skin=theme
+            bar.skin=theme
+            bar.setBackgroundColor(theme.kbBg)
+            image.eraseColor(Color.WHITE)
+            val oldColor=if(theme.dark) theme.popBg else Color.WHITE
+            // Compare the previous fill with the live theme on the same app background.
+            for(left in listOf(0,w+gap)) {
+                canvas.save()
+                canvas.clipRect(left,0,left+w,image.height)
+                canvas.drawColor(if(theme.dark) 0xff262626.toInt() else 0xffdfdfdf.toInt())
+                tab.bubbleColor=if(left==0) Color.argb(222,Color.red(oldColor),Color.green(oldColor),Color.blue(oldColor)) else null
+                canvas.translate(left.toFloat(),gap.toFloat())
+                canvas.save();canvas.translate(gap.toFloat(),0f);tab.draw(canvas);canvas.restore()
+                canvas.translate(0f,tab.height.toFloat());bar.draw(canvas)
+                canvas.restore()
+            }
+            val x=gap+tab.width/2
+            val y=gap+(7*d).toInt()
+            val before=image.getPixel(x,y)
+            val after=image.getPixel(w+gap+x,y)
+            check(if(theme.dark) before==after else Color.red(after)<Color.red(before)) {"Unexpected bubble fill for ${theme.id}"}
+            File(folder,"pinyin-${theme.id}.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}
+        }
+        image.recycle()
+    }
+
     fun run(i:Instrumentation,token:String) {
         check(android.os.Build.MODEL.startsWith("sdk_"))
         val ctx=i.targetContext
@@ -33,6 +76,7 @@ object KeyboardPanelRegression {
         }
         ui {
             LeafKeyRegression.run(a,folder,token)
+            checkPinyinBubble(a,folder)
             check(EmojiData.isKaomoji(recent[0])&&!EmojiData.isKaomoji(recent[2])&&!EmojiData.isKaomoji(recent[4]))
             for(width in listOf(240,360,720)) {
                 val grid=CellGridView(a).apply {columns=8;textSize=26f;adaptiveText=true;items=recent;onPick={chosen.add(recent[it])}}

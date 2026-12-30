@@ -2,6 +2,16 @@
 
 空叶键盘项目源代码按 GPL-3.0-only 分发；下列第三方组件、模型与数据保留各自许可和版权。
 
+## 4.3.35 可选生僻字手写增强包
+
+独立文件 `rare-handwriting.kyhw` 按笔画数和码点构建查找索引，保留原数据许可。包内 `manifest.json` 记录来源与摘要，`licenses/` 和 `source/` 提供许可、作者、原始五笔画码表、内置读音表及生成脚本。
+
+- 數位發展部，2026，[CNS11643中文標準交換碼全字庫](https://data.gov.tw/dataset/5961)，依[政府資料開放授權條款第1版](https://data.gov.tw/license)釋出。使用者遵守本條款規定，得為利用。使用 [Properties 20261228 和 MapingTables 20261028](https://data.cns11643.gov.tw/opendata/release.txt) 转换统一汉字笔顺、注音和汉语拼音，过滤缺少佐证的读音。
+- [Rime 五筆畫](https://github.com/rime/rime-stroke) 按 LGPL-3.0 授权，作者见包内 `source/AUTHORS`。将横、竖、撇、捺、折转成数值，合并同字的不同笔顺。
+- [汉字笔顺](https://github.com/takushun-wu/han-ideographs-stroke-order) 按 CC0 提供，用于补充大陆笔顺及备选写法。
+- [字雲 Jigmo 20250912](https://kamichikoichi.github.io/jigmo/) 按 CC0 提供，提取字形密度特征与手机字体缺字时使用的单色字形。
+- [mozillazg/pinyin-data](https://github.com/mozillazg/pinyin-data) 按 MIT 授权。复用内置读音表，保留已有多音字读法。
+
 ## 2.1.0 实际接入的输入核心
 
 | 部件 | 上游 | 许可与版本 |

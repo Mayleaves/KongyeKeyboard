@@ -55,6 +55,7 @@ class ExpandedCandidates(
         val toolGap=(4*d).toInt()
         setPadding(inset,toolGap,inset,toolGap)
         grid.onOverflow={reportOverflow()}
+        grid.fitReadings=style==Style.HANDWRITING
         grid.onVisibleWords=onVisibleWords
         scroll.isVerticalScrollBarEnabled=false
         scroll.addView(grid)
@@ -97,7 +98,10 @@ class ExpandedCandidates(
     }
     fun submit(items:List<String>,labels:List<String?> = emptyList(),spellings:List<String?> = phonetics,
                literals:List<String> = literalOptions) {
-        if(all==items && readings==labels && phonetics==spellings && literalOptions==literals && lastSelectedPinyin==pinyinSelection.selected) return
+        if(all==items && readings==labels && phonetics==spellings && literalOptions==literals && lastSelectedPinyin==pinyinSelection.selected) {
+            if (grid.fitReadings) grid.invalidate() // A missing glyph may now have an offline bitmap.
+            return
+        }
         val sameWords=all==items
         val position=scroll.scrollY
         all=items;readings=labels;phonetics=spellings;literalOptions=literals;refresh()
@@ -131,7 +135,7 @@ class ExpandedCandidates(
         val available=(width-toolParams.marginStart).coerceAtLeast(0)
         toolParams.width=maxOf((available*.16f).toInt(),(46*d).toInt().coerceAtMost(available/4))
         val height=(View.MeasureSpec.getSize(heightMeasureSpec)-paddingTop-paddingBottom).coerceAtLeast(1)
-        grid.rowHeight=height/5f
+        grid.rowHeight=if(grid.fitReadings && readings.any {it!=null})maxOf(54*d,height/5f) else height/5f
         val optionHeight=(height/4).coerceAtLeast(1)
         if(pinyinRowHeight!=optionHeight) {
             pinyinRowHeight=optionHeight
@@ -219,7 +223,7 @@ class ExpandedCandidates(
         }
         modeButton.contentDescription=if(filter==0) "词/字，当前词，点击切换字" else "词/字，当前字，点击切换词"
         grid.submit(indexes.map {all[it]},indexes.map {readings.getOrNull(it)})
-        scroll.scrollTo(0,0)
+        if (style != Style.HANDWRITING) scroll.scrollTo(0,0)
         scroll.post {updatePageButtons()}
     }
 }

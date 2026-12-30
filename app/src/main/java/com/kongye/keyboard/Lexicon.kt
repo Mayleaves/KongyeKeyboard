@@ -189,8 +189,15 @@ object Lexicon {
         private set
     private var sylSet: Set<String> = emptySet()
     // Publish the complete set and its prefixes together to the UI and decoder.
-    @Volatile private var displayTable = Pair(emptySet<String>(),emptySet<String>())
+    private class DisplayTable(val syllables:Set<String>,val prefixes:Set<String>,val swaps:Set<String>)
+    @Volatile private var displayTable = DisplayTable(emptySet(),emptySet(),emptySet())
     internal fun pinyinSyllables():List<String> = syllables
+    internal fun isSyllablePrefix(part:String) = part in displayTable.prefixes
+    internal fun isSwappedSyllable(part:String) = part in displayTable.swaps
+    internal fun streamingDisplay(raw:String):String {
+        val table=displayTable
+        return PinyinSegmentation.display(raw,table.syllables,table.prefixes)
+    }
     @Volatile var learningEnabled = true
         set(value) { synchronized(this) { if(field!=value){field=value;candidateCache.clear()} } }
     private val lastSelected = LinkedHashMap<String, Long>()
@@ -237,9 +244,17 @@ object Lexicon {
                 repairSyllables = loaded.takeIf {it.isNotEmpty()}?.let {SpellingAssist.SyllableIndex(it)}
                 syllables = loaded
                 sylSet = HashSet(syllables)
-                displayTable = sylSet to buildSet {
+                val prefixes=buildSet {
                     for(s in sylSet) for(n in 1..s.length) add(s.take(n))
                 }
+                // Display hints only. No dictionary search on the input thread.
+                val swaps=buildSet {
+                    for(s in sylSet)if(s.length in 3..6)for(i in 0 until s.lastIndex) {
+                        val variant=s.substring(0,i)+s[i+1]+s[i]+s.substring(i+2)
+                        if(variant !in prefixes)add(variant)
+                    }
+                }
+                displayTable=DisplayTable(sylSet,prefixes,swaps)
                 br.forEachLine { line ->
                     val a = line.indexOf(' ')
                     val b = line.indexOf(' ', a + 1)
@@ -402,6 +417,37 @@ object Lexicon {
                 (it.n>=raw.length || !it.correction || it.py!=reading || it.e!=null)})return null
         return Cand(entry.w,raw.length,entry,entry.sc.toFloat(),py=reading,
             inputDisplay=parts.joinToString("'"),correction=true)
+    }
+
+    // The native first page can expand an ambiguous boundary into a longer
+    // correction. Prefer a single transposition across that boundary only
+    // with a clearly stronger, unambiguous full dictionary match. This is
+    // a first-paint hint only, never an input to final scoring.
+    internal fun earlyBoundarySwap(keys:List<String>,raw:String,page:List<Cand>):Cand? {
+        if(SpellingAssist.correctionFlags and 2==0 || raw.length !in 5..12 || keys.size!=raw.length ||
+            raw.any {it !in 'a'..'z'})return null
+        val head=page.firstOrNull() ?: return null
+        val reading=head.py ?: return null
+        if(!head.correction || head.abbr || head.fuzzy || head.e!=null || head.n!=raw.length ||
+            head.w.length!=2 || reading.replace(" ","").length<=raw.length ||
+            head.nativeChoice?.schema!="fcitx/pinyin" || head.nativeChoice.source!=raw)return null
+        if(page.any {it.n==raw.length && (it.e!=null || it.py?.replace(" ","")==raw)})return null
+        val score=spellingWordFrequency(reading.replace(" ",""),head.w)
+        var best:Entry?=null
+        for(cut in 2..raw.length-2) {
+            val left=raw.substring(0,cut-1)+raw[cut]
+            if(!isCompleteSyllable(left))continue
+            val right=raw[cut-1]+raw.substring(cut+1)
+            if(!isCompleteSyllable(right))continue
+            val entry=uniqueSwapEntry(raw,left+right,false) ?: continue
+            if(entry.syl.size!=2 || entry.syl[0]!=left || entry.syl[1]!=right ||
+                entry.sc<60 || entry.sc<score+10)continue
+            if(best!=null)return null
+            best=entry
+        }
+        val entry=best ?: return null
+        if(page.any {it.w==entry.w})return null
+        return Cand(entry.w,raw.length,entry,entry.sc.toFloat(),py=entry.syl.joinToString(" "),correction=true)
     }
 
     // If the decoder split a mistyped last syllable into two, show one
@@ -916,8 +962,7 @@ object Lexicon {
     /** Re-evaluate ambiguous boundaries as letters arrive, preserving the literal keys. */
     fun streamingDisplay(keys: List<String>): String {
         if (keys.any { it.length != 1 }) return display(keys,null)
-        val table=displayTable
-        return PinyinSegmentation.display(keys.joinToString(""),table.first,table.second)
+        return streamingDisplay(keys.joinToString(""))
     }
 
     fun display(raw: String, top: Cand?): String = display(raw.map { it.toString() }, top)

@@ -53,15 +53,28 @@ object HandwritingComponentRegression {
             }
             val cases=listOf("燚" to (place(fire,0f,0f)+place(fire,140f,0f)+place(fire,0f,140f)+place(fire,140f,140f)),
                 "燚" to photographed,"燚" to dense(latest),"垚" to (place(earth,70f,0f)+place(earth,0f,140f)+place(earth,140f,140f)))
-            for((word,strokes) in cases) {
+            check(!OpenHandwriting.usingTemplate)
+            val misses=mutableListOf<String>()
+            val checks=cases + HandwritingGateSamples.positive + HandwritingGateSamples.negatives
+            for((index,sample) in checks.withIndex()) {
+                val (word,strokes)=sample
                 val done=CountDownLatch(1);var primary=emptyList<String>();var extra=emptyList<String>()
                 val start=SystemClock.elapsedRealtime()
                 ui {check(OpenHandwriting.recognize(strokes,{primary=it},{extra=it;done.countDown()}))}
                 check(done.await(30,TimeUnit.SECONDS)) {"Component recognition timeout"}
-                i.sendStatus(0,Bundle().apply {putString("stream","$word: primary=${primary.take(5)}, components=$extra, ${SystemClock.elapsedRealtime()-start} ms\n")})
-                check(word in primary+extra) {"General component recognition missed $word"}
+                val merged=HandwritingCandidates.forLanguage(primary.take(2)+extra+primary.drop(2),true)
+                val rank=merged.indexOf(word)+1
+                i.sendStatus(0,Bundle().apply {putString("stream","$word (${strokes.size} strokes): primary=${primary.take(5)}, components=$extra, rank=$rank, ${SystemClock.elapsedRealtime()-start} ms\n")})
+                if(index<cases.size)check(word in primary+extra) {"General component recognition missed $word"}
+                else if(index<cases.size+HandwritingGateSamples.positive.size && rank !in 1..5)misses.add("$word at $rank")
+                if(word!="闇" && "闇" in extra)misses.add("false positive for $word")
             }
-            i.sendStatus(0,Bundle().apply {putString("stream","HANDWRITING COMPONENTS PASSED: bundled model without download; regular, overlapping and latest dense four-fire trajectories; three-earth structure; real neural component predictions and general IDS data\n")})
+            check(misses.isEmpty()) {"Gate recognition: $misses"}
+            for((word,reading) in mapOf("闇" to "àn / ǎn / ān / yīn / yǐn","𬮴" to "àn","㐀" to "qiū",
+                "𠀀" to "hē","囦" to "yuān","银行" to "yín háng","？" to null,"……" to null)) {
+                check(HandwritingPinyin.candidateLabel(word)==reading) {"Unexpected reading for $word"}
+            }
+            i.sendStatus(0,Bundle().apply {putString("stream","HANDWRITING COMPONENTS PASSED: bundled model without download, four-fire and three-earth structures, enclosed components and negative controls\n")})
         } finally {
             ui {OpenHandwriting.release()}
             if(original==null)target.delete()else target.writeBytes(original)

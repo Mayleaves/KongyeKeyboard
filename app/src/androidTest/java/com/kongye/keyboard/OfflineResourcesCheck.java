@@ -99,6 +99,11 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("review306".equals(mode)) {Review306Regression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("update-install".equals(mode)) {UpdateRegression.testInstallation(this);report("INSTALLATION SESSION, PROGRESS AND CANCELLATION PASSED");finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-components".equals(mode)) {HandwritingComponentRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
+            if ("rare-handwriting".equals(mode)) {
+                require(!phoneUiAuthorized, "Emulator only");
+                RareHandwritingRegression.INSTANCE.run(this, corpusRunToken);
+                finish(Activity.RESULT_OK, new Bundle());return;
+            }
             if ("handwriting-touch".equals(mode)) {HandwritingTouchRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-punctuation".equals(mode)) {HandwritingPunctuationRegression.INSTANCE.run(this);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("handwriting-symbols".equals(mode)) {HandwritingSymbolsRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
@@ -118,6 +123,30 @@ public final class OfflineResourcesCheck extends Instrumentation {
             if ("sms-freshness".equals(mode)) {SmsFreshnessRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("sms-priority".equals(mode)) {SmsPriorityRegression.INSTANCE.run(this,corpusRunToken,phoneUiAuthorized);finish(Activity.RESULT_OK,new Bundle());return;}
             if ("fast-typing".equals(mode)) {FastTypingRegression.INSTANCE.run(this,corpusRunToken);finish(Activity.RESULT_OK,new Bundle());return;}
+            if (mode.startsWith("flow-")) {
+                require(!phoneUiAuthorized && android.os.Build.MODEL.startsWith("sdk_") &&
+                        "ranchu".equals(android.os.Build.HARDWARE),"Dedicated emulator only");
+                FlowProbe.INSTANCE.run(this,corpusRunToken,mode);
+                report("FLOW PROBE PASSED "+mode);
+                finish(Activity.RESULT_OK,new Bundle());return;
+            }
+            if (mode.startsWith("lex-")) {
+                require(!phoneUiAuthorized && android.os.Build.MODEL.startsWith("sdk_") &&
+                        "ranchu".equals(android.os.Build.HARDWARE),"Dedicated emulator only");
+                if ("lex-verify".equals(mode) || mode.matches("lex-(table|bytes)-(sj|yw|fan|github|memory)") ||
+                        "lex-shared-verify".equals(mode) || mode.matches("lex-shared-(table|index)-(sj|yw|fan|github|git|helo|memory)")) {
+                    ExactLookupProbe.INSTANCE.run(this,corpusRunToken,mode);
+                    report("LEX LOOKUP PASSED "+mode);
+                } else if ("lex-guards".equals(mode)) {
+                    FastSpellingUiRegression.INSTANCE.runLexGuards(this,corpusRunToken);
+                } else {
+                    require(mode.matches("lex-(control|sample)-(sj|yw)-(on|off)"),"Unknown English profile");
+                    int profile=mode.startsWith("lex-sample-") ? 6 : 5;
+                    FastTypingRegression.INSTANCE.run(this,corpusRunToken,true,false,false,true,true,false,false,true,true,false,false,profile,mode);
+                    report("LEX WINDOW PASSED "+mode);
+                }
+                finish(Activity.RESULT_OK,new Bundle());return;
+            }
             if ("layer-record".equals(mode) || "warm-repeat".equals(mode) || "warm-neutral".equals(mode) ||
                     "warm-complete".equals(mode) || "apply-sample".equals(mode) || "apply-control".equals(mode)) {
                 require(!phoneUiAuthorized,"Emulator only");

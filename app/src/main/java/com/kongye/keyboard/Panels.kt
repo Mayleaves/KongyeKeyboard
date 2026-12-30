@@ -188,10 +188,11 @@ class CellGridView(context: Context) : View(context) {
 /** 四列候选共用一块底板，行间以细线区分。 */
 class CandFlowView(context: Context, private val skin: Skin, private var items: List<String>, private var subtitles: List<String?> = emptyList(), private val onPick: (Int) -> Unit) : View(context) {
     private val d = resources.displayMetrics.density
-    private val text = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val text = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         textAlign = Paint.Align.CENTER
         textSize = CANDIDATE_TEXT_DP * d
     }
+    private val glyphBounds = RectF()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val boxes = ArrayList<RectF>()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -199,6 +200,8 @@ class CandFlowView(context: Context, private val skin: Skin, private var items: 
     private var dx = 0f
     private var dy = 0f
     var rowHeight:Float=0f
+        set(value) {if(field!=value){field=value;requestLayout()}}
+    var fitReadings=false
         set(value) {if(field!=value){field=value;requestLayout()}}
     private val cellH get() = if(rowHeight>0)rowHeight else (if(subtitles.any {it!=null}) 80 else 48)*d
     private val hintPaint=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {textSize=CANDIDATE_READING_DP*d}
@@ -209,7 +212,10 @@ class CandFlowView(context: Context, private val skin: Skin, private var items: 
     private val shown=ArrayList<String>()
     private val clipped=ArrayList<Int>()
     fun submit(items:List<String>,subtitles:List<String?> = emptyList()) {
-        this.items=items;this.subtitles=subtitles;clipped.clear();pressed=-1;requestLayout();invalidate()
+        // Late handwriting results can arrive while a finger is on the grid.
+        val held = if (fitReadings) this.items.getOrNull(pressed) else null
+        pressed = if (held == null) -1 else items.indexOf(held)
+        this.items=items;this.subtitles=subtitles;clipped.clear();requestLayout();invalidate()
     }
     fun firstClippedCandidate(top:Int,bottom:Int):Int? =
         clipped.firstOrNull {boxes[it].bottom>top && boxes[it].top<bottom}
@@ -222,16 +228,23 @@ class CandFlowView(context: Context, private val skin: Skin, private var items: 
         var column=0
         var row=0
         items.forEachIndexed { i, word ->
-            val span=ceil((text.measureText(word)+2*inset)/unit.coerceAtLeast(1f)).toInt().coerceIn(1,cols)
+            val hint=subtitles.getOrNull(i)
+            // Reserve one em even before a missing character's mask reaches the cache.
+            val single=fitReadings && word.codePointCount(0,word.length)==1
+            val wordWidth=if(single) text.textSize else text.measureText(word)
+            // Handwriting is also used to look up pronunciations. Leave room for
+            // all the readings of one character, even if it needs several cells.
+            val contentWidth=if(fitReadings && !hint.isNullOrBlank())
+                maxOf(wordWidth,ceil(hintPaint.measureText(hint))) else wordWidth
+            val span=ceil((contentWidth+2*inset)/unit.coerceAtLeast(1f)).toInt().coerceIn(1,cols)
             if(column+span>cols) {row++;column=0}
             val x=column*unit
             val y=row*cellH
             val width=span*unit
             boxes.add(RectF(x,y,x+width,y+cellH))
-            val visible=TextUtils.ellipsize(word,text,(width-2*inset).coerceAtLeast(0f),TextUtils.TruncateAt.END).toString()
+            val visible=if(single) word else TextUtils.ellipsize(word,text,(width-2*inset).coerceAtLeast(0f),TextUtils.TruncateAt.END).toString()
             shown.add(visible)
             if(visible!=word)clipped.add(i)
-            val hint=subtitles.getOrNull(i)
             hintLayouts.add(hint?.let {
                 android.text.StaticLayout.Builder.obtain(it,0,it.length,hintPaint,(width-2*inset).toInt().coerceAtLeast(1))
                     .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setMaxLines(((cellH-32*d)/(12*d)).toInt().coerceIn(1,3))
@@ -267,7 +280,9 @@ class CandFlowView(context: Context, private val skin: Skin, private var items: 
             }
             val hint=hintLayouts.getOrNull(i)
             val cy=if(hint==null)r.centerY() else r.top+cellH*.34f
-            c.drawText(shown[i],r.centerX(),cy-(fm.ascent+fm.descent)/2,text)
+            val glyph=if(fitReadings) RareHandwriting.glyph(items[i]) else null
+            if(glyph==null)c.drawText(shown[i],r.centerX(),cy-(fm.ascent+fm.descent)/2,text)
+            else c.drawCandidateGlyph(glyph,r.centerX(),cy,text,glyphBounds)
             if(hint!=null) {
                 hintPaint.color=withAlpha(skin.barFg,210)
                 c.save()

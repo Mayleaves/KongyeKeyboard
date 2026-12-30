@@ -51,7 +51,15 @@ object Ink {
                 val out = LinkedHashSet<String>()
                 if (s.isNotEmpty()) out.add(s)
                 // 每个字单独也给一个候选，长的识别结果再给前两个字
-                if (s.length > 1) { s.forEach { out.add(it.toString()) }; out.add(s.take(2)) }
+                if (s.codePointCount(0, s.length) > 1) {
+                    var i = 0
+                    while (i < s.length) {
+                        val next = s.offsetByCodePoints(i, 1)
+                        out.add(s.substring(i, next))
+                        i = next
+                    }
+                    out.add(s.substring(0, s.offsetByCodePoints(0, 2)))
+                }
                 cb(out.toList())
             }
             .addOnFailureListener { cb(emptyList()) }

@@ -426,7 +426,7 @@ class SettingExampleView(private val ctx:Context):View(ctx) {
                 paint.textSize = 12*d
                 val bubbleWidth = paint.measureText(spelling) + 16*d
                 val baseline = (top + barTop - paint.ascent() - paint.descent()) / 2
-                rounded(c, RectF(x + 8*d, top, x + 8*d + bubbleWidth, barTop + 5*d), white, 6f)
+                rounded(c, RectF(x + 8*d, top, x + 8*d + bubbleWidth, barTop + 5*d), nativeTab.resolvedBubbleColor, 6f)
                 text(c, spelling, x + 16*d, baseline, bubbleWidth - 12*d, 12f, black)
             }
             nativeCandidates.skin=Skins.KONGYE;nativeCandidates.uiScale=.7f

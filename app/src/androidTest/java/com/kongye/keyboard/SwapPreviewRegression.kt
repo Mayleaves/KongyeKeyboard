@@ -71,6 +71,13 @@ object SwapPreviewRegression {
                     val final=PinyinEngine.candidatesLive(keys,true,{SystemClock.elapsedRealtime()-start<30000}) {primary=it}
                     val before=FcitxEngine.lastRepairWork
                     val swap=Lexicon.earlySwap(keys,raw,primary)
+                    val boundary=Lexicon.earlyBoundarySwap(keys,raw,primary)
+                    val boundaryOk=boundary==null || (swap==null && flagsNow and 2!=0 &&
+                        boundary.correction && boundary.e!=null && boundary.n==raw.length &&
+                        boundary.w==final.firstOrNull()?.w && boundary.py==final.first().py &&
+                        boundary.n==final.first().n && primary.none {it.w==boundary.w} &&
+                        SpellingAssist.repairDistance(raw,boundary.py.orEmpty())==1 &&
+                        Lexicon.earlyBoundarySwap(keys,raw,primary+Cand("词",raw.length,null,0f,py=raw))==null)
                     val alternative=if(swap==null)Lexicon.earlyCompoundAlternative(keys,raw,primary){true} else null
                     val finalRank=if(alternative==null)0 else final.indexOfFirst {
                         it.w==alternative.w && it.py==alternative.py && it.n==alternative.n
@@ -113,7 +120,7 @@ object SwapPreviewRegression {
                             Lexicon.earlySwap(listOf("xie","ixe"),raw,listOf(inferred))==null)
                     }else emptyList()
                     val ok=alternativeOk && compoundGuards.all {it} && repeatGuards.all {it} && primary.isNotEmpty() && final.isNotEmpty() && (!protected || swap==null) &&
-                        matched && consistent && before==FcitxEngine.lastRepairWork
+                        matched && consistent && boundaryOk && before==FcitxEngine.lastRepairWork
                     val diagnostics=if(android.os.Build.HARDWARE=="ranchu" && (expected!=null || !ok))
                         JSONObject().put("display",Lexicon.streamingDisplay(keys)).put("fixed",Lexicon.spellingFrequency(raw))
                             .put("finalHead",JSONArray(final.take(5).map {listOf(it.w,it.n,it.py)}))
@@ -121,6 +128,7 @@ object SwapPreviewRegression {
                                 it.fuzzy,it.e!=null,Lexicon.knownWord(it.w))}))
                             .put("swapSpellings",JSONArray(SpellingAssist.transpositions(raw))) else null
                     rows.put(JSONObject().put("diagnostics",diagnostics).put("input",raw).put("profile",profile).put("mask",flagsNow)
+                        .put("boundaryPreview",boundary!=null).put("boundaryMatchesFinal",boundaryOk)
                         .put("derivedRepeat",raw in adjacent)
                         .put("alternative",alternative!=null).put("alternativeFinalRank",finalRank)
                         .put("alternativeOk",alternativeOk).put("compoundGuards",JSONArray(compoundGuards))
