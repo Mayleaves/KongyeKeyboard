@@ -424,6 +424,13 @@ public final class OfflineResourcesCheck extends Instrumentation {
                 finish(Activity.RESULT_OK, new Bundle());
                 return;
             }
+            if ("voice-appearance".equals(mode)) {
+                require(!phoneUiAuthorized && "ranchu".equals(android.os.Build.HARDWARE), "Emulator only");
+                VoiceAppearanceRegression.INSTANCE.run(this);
+                report("VOICE APPEARANCE PASSED");
+                finish(Activity.RESULT_OK, new Bundle());
+                return;
+            }
             if ("voice-ui".equals(mode)) {
                 checkVoiceUi(ctx);
                 report("ALL VOICE UI REGRESSIONS PASSED");

@@ -750,7 +750,11 @@ class VoiceBoard(
             addView(polishControls,lp(MATCH,WRAP))
         }
 
-        val footer = FrameLayout(context).apply {setPadding(inset, (4*d).toInt(), inset, (11*d).toInt())}
+        val footer = FrameLayout(context).apply {
+            // 让按钮的投影在留白内自然消退，避免沿按钮底边被裁平。
+            clipToPadding = false
+            setPadding(inset, (4*d).toInt(), inset, (11*d).toInt())
+        }
         primary.apply {
             gravity=Gravity.CENTER
             maxLines=1
@@ -839,7 +843,7 @@ class VoiceBoard(
         val fillAlpha: Float,
     )
 
-    /** 落日三色暖渐变实时频谱丝带：零背景光晕，三层谐波丝带随真实音谱流畅起伏。 */
+    /** 三层声波沿用皮肤的强调色和主按钮色，随音谱起伏。 */
     private inner class Wave : View(context) {
         private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -871,10 +875,11 @@ class VoiceBoard(
         private val fillShaders = arrayOfNulls<LinearGradient>(3)
         private var idleShader: LinearGradient? = null
 
+        private val softAccent = mix(skin.accBg, skin.kbBg, .22f)
         private val layers = arrayOf(
-            RibbonLayer(.62f, 2.1f, 2.5f, 1.5f, 1.8f, 0xFFB05C, 0xF0492C, .52f, .07f),
-            RibbonLayer(.84f, 3.1f, -2.8f, 0.6f, 2.1f, 0xF45666, 0xFF8C56, .68f, .08f),
-            RibbonLayer(1.00f, 2.6f, 3.7f, 2.4f, 2.7f, 0xF0492C, 0xFFA85E, .96f, .11f),
+            RibbonLayer(.62f, 2.1f, 2.5f, 1.5f, 1.8f, softAccent, skin.candHi, .52f, .07f),
+            RibbonLayer(.84f, 3.1f, -2.8f, 0.6f, 2.1f, skin.accBg, softAccent, .68f, .08f),
+            RibbonLayer(1.00f, 2.6f, 3.7f, 2.4f, 2.7f, skin.candHi, skin.accBg, .96f, .11f),
         )
 
         var active = false
@@ -891,8 +896,7 @@ class VoiceBoard(
                 postInvalidateOnAnimation()
             }
 
-        private fun rgb(hex: Int, alpha: Float): Int =
-            android.graphics.Color.argb((alpha * 255f).toInt().coerceIn(0, 255), (hex shr 16) and 0xFF, (hex shr 8) and 0xFF, hex and 0xFF)
+        private fun rgb(color: Int, alpha: Float): Int = withAlpha(color, (alpha * 255f).toInt())
 
         private fun ensureShaders(w: Float) {
             val wi = w.toInt()
@@ -915,7 +919,7 @@ class VoiceBoard(
                     Shader.TileMode.CLAMP,
                 )
             }
-            val idleRgb = if (skin.dark) 0xB9C0CE else 0x6E7380
+            val idleRgb = skin.candHi
             idleShader = LinearGradient(
                 w * .08f, 0f, w * .92f, 0f,
                 intArrayOf(rgb(idleRgb, 0f), rgb(idleRgb, .36f), rgb(idleRgb, 0f)),
